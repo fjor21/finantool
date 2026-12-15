@@ -1,0 +1,234 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened global primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Entity validators (anti-update-gap & strict key/type/boundary checks)
+    function isValidUserProfileFields(data, userId) {
+      return data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() <= 320
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserCreate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidUserProfileFields(data, userId);
+    }
+
+    function isValidScenario(data, userId, scenarioId) {
+      return data.keys().hasAll([
+          'id',
+          'uid',
+          'name',
+          'propertyPrice',
+          'downPaymentAvailable',
+          'expenseRatePercent',
+          'annualInterestRate',
+          'durationYears',
+          'inComparator',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'uid',
+          'name',
+          'propertyPrice',
+          'downPaymentAvailable',
+          'expenseRatePercent',
+          'annualInterestRate',
+          'durationYears',
+          'inComparator',
+          'localOriginId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == scenarioId
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.propertyPrice is number
+        && data.propertyPrice > 0
+        && data.propertyPrice <= 10000000
+        && data.downPaymentAvailable is number
+        && data.downPaymentAvailable >= 0
+        && data.downPaymentAvailable <= data.propertyPrice
+        && data.expenseRatePercent is number
+        && data.expenseRatePercent >= 0
+        && data.expenseRatePercent <= 30
+        && data.annualInterestRate is number
+        && data.annualInterestRate >= 0
+        && data.annualInterestRate <= 25
+        && data.durationYears is int
+        && data.durationYears >= 1
+        && data.durationYears <= 40
+        && data.inComparator is bool
+        && (!('localOriginId' in data) || data.localOriginId == null || (data.localOriginId is string && data.localOriginId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKitProgress(data, userId) {
+      return data.keys().hasAll(['uid', 'checkedIds', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'checkedIds', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.checkedIds is map
+        && data.checkedIds.size() <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      // Client can never set stripeCustomerId, entitlements, subscriptionStatus, or hasPurchasedKit
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserCreate(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isVerifiedUser()
+        && isValidUserProfileFields(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+        && !incoming().diff(existing()).affectedKeys().hasAny([
+          'stripeCustomerId',
+          'entitlements',
+          'subscriptionStatus',
+          'hasPurchasedKit',
+          'plan'
+        ]);
+
+      allow delete: if false;
+
+      match /scenarios/{scenarioId} {
+        allow get: if isValidId(userId) && isValidId(scenarioId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(scenarioId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidScenario(incoming(), userId, scenarioId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(scenarioId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidScenario(incoming(), userId, scenarioId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'propertyPrice',
+            'downPaymentAvailable',
+            'expenseRatePercent',
+            'annualInterestRate',
+            'durationYears',
+            'inComparator',
+            'localOriginId',
+            'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId)
+          && isValidId(scenarioId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+
+      match /kitProgress/{progressId} {
+        allow get: if isValidId(userId) && progressId == 'default' && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isValidId(userId)
+          && progressId == 'default'
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidKitProgress(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && progressId == 'default'
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidKitProgress(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['checkedIds', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if false;
+      }
+
+      match /purchases/{purchaseId} {
+        allow get: if isValidId(userId) && isValidId(purchaseId) && isOwner(userId) && isVerifiedUser();
+        allow list: if isValidId(userId) && isOwner(userId) && isVerifiedUser() && resource.data.uid == request.auth.uid;
+        allow write: if false;
+      }
+    }
+
+    match /stripeEvents/{eventId} {
+      allow read, write: if false;
+    }
+  }
+}

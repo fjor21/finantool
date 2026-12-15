@@ -72,14 +72,30 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onDownloadPdf}
-          className="inline-flex items-center justify-center gap-2 self-start sm:self-auto rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0B664B] transition-colors whitespace-nowrap shrink-0 min-h-[44px]"
-        >
-          <FileDown className="h-4 w-4" />
-          Descargar informe PDF
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('comparador')}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap min-h-[44px]"
+          >
+            Comparar viviendas
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('kit')}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap min-h-[44px]"
+          >
+            Kit de compra
+          </button>
+          <button
+            type="button"
+            onClick={onDownloadPdf}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0B664B] transition-colors whitespace-nowrap min-h-[44px]"
+          >
+            <FileDown className="h-4 w-4" />
+            Descargar informe PDF
+          </button>
+        </div>
       </div>
 
       {/* Aviso de sincronización entre módulos si difieren */}

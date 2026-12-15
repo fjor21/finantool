@@ -4,6 +4,8 @@ export type AppRoute =
   | 'hipoteca'
   | 'gastos'
   | 'ahorro'
+  | 'comparador'
+  | 'kit'
   | 'precios'
   | 'privacidad'
   | 'terminos';

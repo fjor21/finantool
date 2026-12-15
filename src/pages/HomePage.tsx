@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { type User } from 'firebase/auth';
 import { ArrowRight, ChevronDown, Home } from 'lucide-react';
 import {
   AppRoute,
@@ -26,6 +27,8 @@ interface HomePageProps {
     onboardingDismissed?: boolean;
     onboardingCompleted?: boolean;
   }) => void;
+  user?: User | null;
+  onOpenAuth?: (mode?: 'login' | 'register') => void;
 }
 
 const HERO_IMAGE_PATH = '/src/assets/images/hero_spanish_home_1797359334278.jpg';
@@ -60,6 +63,8 @@ export const HomePage: React.FC<HomePageProps> = ({
   onUpdatePurchaseCosts,
   onUpdateSavings,
   onSetOnboarding,
+  user = null,
+  onOpenAuth,
 }) => {
   const [imageError, setImageError] = useState(false);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
@@ -125,6 +130,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <span>
                   Sin registro obligatorio · Cálculo instantáneo en tu dispositivo · Datos en euros (€)
                 </span>
+                {onOpenAuth && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth(user ? 'login' : 'register')}
+                    className="font-semibold text-[#0B1B32] hover:text-[#0E7C5B] underline"
+                  >
+                    {user
+                      ? 'Mi cuenta y sincronización'
+                      : 'Crear cuenta gratis (opcional)'}
+                  </button>
+                )}
                 {state.onboardingDismissed && (
                   <button
                     type="button"

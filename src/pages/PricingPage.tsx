@@ -63,22 +63,58 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onNavigate }) => {
                 </tr>
                 <tr>
                   <td className="py-3.5 px-6 font-medium text-[#0B1B32]">
-                    Guardado de escenarios
+                    Guardado de escenarios e historial
                   </td>
                   <td className="py-3.5 px-6">1 escenario local</td>
-                  <td className="py-3.5 px-6">Hasta 5 viviendas comparadas</td>
+                  <td className="py-3.5 px-6">
+                    Comparador de hasta 5 viviendas + historial con edición y fechas
+                  </td>
                   <td className="py-3.5 px-6">1 escenario local</td>
                 </tr>
                 <tr>
                   <td className="py-3.5 px-6 font-medium text-[#0B1B32]">
-                    Checklists de arras, tasación y notaría
+                    Exportación CSV compatible con Excel
                   </td>
                   <td className="py-3.5 px-6 text-slate-400">No incluido</td>
-                  <td className="py-3.5 px-6">Incluido en panel</td>
-                  <td className="py-3.5 px-6">Kit descargable completo</td>
+                  <td className="py-3.5 px-6">Exportación de comparador e historial</td>
+                  <td className="py-3.5 px-6">Plantillas CSV editables incluidas</td>
+                </tr>
+                <tr>
+                  <td className="py-3.5 px-6 font-medium text-[#0B1B32]">
+                    Checklists, presupuesto y plan de ahorro
+                  </td>
+                  <td className="py-3.5 px-6 text-slate-400">No incluido</td>
+                  <td className="py-3.5 px-6 text-slate-500">
+                    No incluido (disponible en Kit)
+                  </td>
+                  <td className="py-3.5 px-6">
+                    Kit completo descargable (7 módulos en PDF, CSV y texto)
+                  </td>
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+            <span>
+              Estado actual: las herramientas Premium y el Kit de Compra están abiertos para prueba
+              sin pasarela de pago ni cobros activos.
+            </span>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('comparador')}
+                className="font-semibold text-[#0E7C5B] hover:underline"
+              >
+                Abrir comparador
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('kit')}
+                className="font-semibold text-[#0B1B32] hover:underline"
+              >
+                Abrir Kit de Compra
+              </button>
+            </div>
           </div>
         </div>
       </section>

@@ -125,25 +125,43 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                     </button>
                   ) : (
                     <>
+                      {onNavigate && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onNavigate(
+                              plan.id === 'premium' ? 'comparador' : 'kit'
+                            )
+                          }
+                          className={`w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors whitespace-nowrap ${
+                            isPremium
+                              ? 'bg-[#0E7C5B] hover:bg-[#0B664B]'
+                              : 'bg-[#0B1B32] hover:bg-[#162D4C]'
+                          }`}
+                        >
+                          {plan.id === 'premium'
+                            ? 'Probar comparador y CSV ahora'
+                            : 'Abrir Kit de compra ahora'}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setSelectedPlan(plan)}
-                        className={`w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors whitespace-nowrap ${
+                        className={`w-full rounded-lg border px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                           isPremium
-                            ? 'bg-[#0E7C5B] hover:bg-[#0B664B]'
-                            : 'bg-[#0B1B32] hover:bg-[#162D4C]'
+                            ? 'border-white/20 text-white hover:bg-white/10'
+                            : 'border-slate-200 text-[#0B1B32] hover:bg-slate-50'
                         }`}
                       >
-                        {plan.id === 'premium'
-                          ? 'Consultar disponibilidad · 7,99 €/mes'
-                          : 'Consultar disponibilidad · 29 €'}
+                        Estado Stripe · {plan.priceLabel}
+                        {plan.cadenceLabel}
                       </button>
                       <p
                         className={`text-center text-xs ${
                           isPremium ? 'text-slate-300' : 'text-slate-500'
                         }`}
                       >
-                        Pasarela Stripe aún no activada (sin cobro)
+                        Acceso abierto en pre-lanzamiento (Stripe aún sin activar)
                       </p>
                     </>
                   )}
@@ -229,12 +247,22 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  const target: AppRoute =
+                    selectedPlan.id === 'premium'
+                      ? 'comparador'
+                      : selectedPlan.id === 'kit'
+                        ? 'kit'
+                        : 'resumen';
                   setSelectedPlan(null);
-                  if (onNavigate) onNavigate('resumen');
+                  if (onNavigate) onNavigate(target);
                 }}
                 className="flex-1 rounded-lg bg-[#0B1B32] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#162D4C] transition-colors"
               >
-                Continuar con herramientas gratuitas
+                {selectedPlan.id === 'premium'
+                  ? 'Abrir comparador ahora'
+                  : selectedPlan.id === 'kit'
+                    ? 'Abrir Kit de compra ahora'
+                    : 'Continuar con herramientas gratuitas'}
               </button>
               <button
                 type="button"

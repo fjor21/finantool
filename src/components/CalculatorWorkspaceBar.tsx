@@ -13,6 +13,8 @@ const WORKSPACE_STEPS: { route: AppRoute; step: string; label: string }[] = [
   { route: 'gastos', step: '02.', label: 'Gastos de compra' },
   { route: 'ahorro', step: '03.', label: 'Simulador de ahorro' },
   { route: 'resumen', step: '04.', label: 'Resumen unificado' },
+  { route: 'comparador', step: '05.', label: 'Comparador (5)' },
+  { route: 'kit', step: '06.', label: 'Kit de compra' },
 ];
 
 export const CalculatorWorkspaceBar: React.FC<CalculatorWorkspaceBarProps> = ({

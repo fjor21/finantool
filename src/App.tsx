@@ -4,20 +4,28 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, User as UserIcon, X } from 'lucide-react';
 import {
   AppRoute,
   calculateMortgageAffordability,
   calculatePurchaseCosts,
 } from './utils/finance';
 import { generateFinancialReportPdf } from './utils/pdfReport';
+import { canAccessFeature, resolveUserEntitlements } from './utils/entitlements';
+import { PropertyScenarioInput } from './utils/scenarios';
 import { useFinanToolState } from './hooks/useFinanToolState';
+import { useScenariosStore } from './hooks/useScenariosStore';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AuthModal } from './components/AuthModal';
 import { CalculatorWorkspaceBar } from './components/CalculatorWorkspaceBar';
 import { HomePage } from './pages/HomePage';
 import { MortgageCalculatorPage } from './pages/MortgageCalculatorPage';
 import { PurchaseCostsPage } from './pages/PurchaseCostsPage';
 import { SavingsSimulatorPage } from './pages/SavingsSimulatorPage';
 import { SummaryDashboardPage } from './pages/SummaryDashboardPage';
+import { ComparatorPage } from './pages/ComparatorPage';
+import { HomebuyerKitPage } from './pages/HomebuyerKitPage';
 import { PricingPage } from './pages/PricingPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsOfUsePage } from './pages/TermsOfUsePage';
@@ -39,6 +47,8 @@ function routeFromHash(): AppRoute {
     hash === 'hipoteca' ||
     hash === 'gastos' ||
     hash === 'ahorro' ||
+    hash === 'comparador' ||
+    hash === 'kit' ||
     hash === 'precios' ||
     hash === 'privacidad' ||
     hash === 'terminos'
@@ -48,9 +58,19 @@ function routeFromHash(): AppRoute {
   return 'inicio';
 }
 
-export default function App() {
+function AppShell() {
   const [route, setRoute] = useState<AppRoute>(routeFromHash);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+
+  const { user, authReady, cloudProfile } = useAuth();
+
+  const openAuthModal = (mode: 'login' | 'register' = 'login') => {
+    setAuthModalMode(mode);
+    setMobileMenuOpen(false);
+    setAuthModalOpen(true);
+  };
 
   const {
     state,
@@ -60,6 +80,21 @@ export default function App() {
     setOnboardingState,
     resetSection,
   } = useFinanToolState();
+
+  const {
+    scenarios,
+    comparedScenarios,
+    syncStatus,
+    syncError,
+    addScenario,
+    importFromMortgageInputs,
+    updateScenario,
+    toggleComparator,
+    deleteScenario,
+    resetScenarios,
+  } = useScenariosStore(user, authReady);
+
+  const entitlements = resolveUserEntitlements();
 
   useEffect(() => {
     const onHashChange = () => {
@@ -122,17 +157,40 @@ export default function App() {
     generateFinancialReportPdf(state);
   };
 
+  const handleLoadScenarioIntoMortgage = (input: PropertyScenarioInput) => {
+    const rawPct =
+      input.propertyPrice > 0
+        ? ((input.propertyPrice - input.downPaymentAvailable) /
+            input.propertyPrice) *
+          100
+        : state.mortgage.financingPercentage;
+    const financingPct = Math.max(
+      1,
+      Math.min(100, Number(rawPct.toFixed(2)))
+    );
+
+    updateMortgage({
+      propertyPrice: input.propertyPrice,
+      financingPercentage: financingPct,
+      estimatedExpenseRate: input.expenseRatePercent,
+      annualInterestRate: input.annualInterestRate,
+      durationYears: input.durationYears,
+    });
+  };
+
   const isWorkspaceRoute =
     route === 'hipoteca' ||
     route === 'gastos' ||
     route === 'ahorro' ||
-    route === 'resumen';
+    route === 'resumen' ||
+    route === 'comparador' ||
+    route === 'kit';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0B1B32]">
-      {/* Barra superior (Top Bar Contract: 3 zonas con gap-8, 1 fila limpia) */}
+      {/* Barra superior (Top Bar Contract: 3 zonas, 1 fila limpia en móvil y escritorio) */}
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 sm:gap-5 lg:gap-8">
           {/* Zona 1: Wordmark limpio en una línea */}
           <a
             href="#inicio"
@@ -148,7 +206,7 @@ export default function App() {
           {/* Zona 2: 5 enlaces de navegación concisos */}
           <nav
             aria-label="Navegación principal"
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600"
+            className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium text-slate-600"
           >
             {NAV_ITEMS.map((item) => {
               const active = route === item.route;
@@ -173,12 +231,35 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zona 3: 1 acción primaria (y botón menú móvil en pantallas pequeñas) */}
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Zona 3: Acceso de cuenta visible siempre y acción primaria */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => openAuthModal('login')}
+              data-testid="header-auth-button"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 sm:px-3 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
+            >
+              <UserIcon className="h-3.5 w-3.5 text-[#0E7C5B] shrink-0" />
+              {user ? (
+                <>
+                  <span>Mi cuenta</span>
+                  <span className="hidden lg:inline text-slate-500 font-normal">
+                    ·{' '}
+                    {(
+                      cloudProfile?.displayName ||
+                      user.displayName ||
+                      ''
+                    ).split(' ')[0] || 'Activa'}
+                  </span>
+                </>
+              ) : (
+                <span>Iniciar sesión</span>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => navigateTo('hipoteca')}
-              className="hidden sm:inline-flex items-center justify-center rounded-lg bg-[#0B1B32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] transition-colors whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center justify-center rounded-lg bg-[#0B1B32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
             >
               Calcular hipoteca
             </button>
@@ -234,6 +315,48 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => navigateTo('comparador')}
+                className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-[#0B1B32]"
+              >
+                Comparador de viviendas (hasta 5)
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('kit')}
+                className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-[#0B1B32]"
+              >
+                Kit de compra descargable
+              </button>
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('login')}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-[#0B1B32]"
+                >
+                  <UserIcon className="h-3.5 w-3.5 text-[#0E7C5B]" />
+                  Mi cuenta y cerrar sesión
+                </button>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal('login')}
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-semibold text-[#0B1B32]"
+                  >
+                    <UserIcon className="h-3.5 w-3.5 text-[#0E7C5B]" />
+                    Iniciar sesión
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal('register')}
+                    className="w-full inline-flex items-center justify-center rounded-lg border border-[#0E7C5B] bg-emerald-50/60 px-3 py-2.5 text-xs font-semibold text-[#0E7C5B]"
+                  >
+                    Crear cuenta
+                  </button>
+                </div>
+              )}
+              <button
+                type="button"
                 onClick={() => navigateTo('hipoteca')}
                 className="w-full rounded-lg bg-[#0B1B32] px-4 py-2.5 text-xs font-semibold text-white"
               >
@@ -262,6 +385,8 @@ export default function App() {
             onUpdatePurchaseCosts={updatePurchaseCosts}
             onUpdateSavings={updateSavings}
             onSetOnboarding={setOnboardingState}
+            user={user}
+            onOpenAuth={openAuthModal}
           />
         )}
         {route === 'resumen' && (
@@ -298,6 +423,37 @@ export default function App() {
             onReset={() => resetSection('savings')}
             mortgageCashNeeded={mortgageResult.totalCashNeeded}
             onNavigate={navigateTo}
+          />
+        )}
+        {route === 'comparador' &&
+          canAccessFeature(entitlements, 'property_comparator') && (
+            <ComparatorPage
+              scenarios={scenarios}
+              comparedScenarios={comparedScenarios}
+              mortgageInputs={state.mortgage}
+              onAddScenario={addScenario}
+              onImportFromMortgage={importFromMortgageInputs}
+              onUpdateScenario={updateScenario}
+              onToggleComparator={toggleComparator}
+              onDeleteScenario={deleteScenario}
+              onResetScenarios={resetScenarios}
+              onLoadIntoMortgage={handleLoadScenarioIntoMortgage}
+              onNavigate={navigateTo}
+              canExportCsv={canAccessFeature(entitlements, 'csv_export')}
+              canManageHistory={canAccessFeature(entitlements, 'scenario_history')}
+              syncStatus={syncStatus}
+              syncError={syncError}
+              onOpenAuth={() => setAuthModalOpen(true)}
+            />
+          )}
+        {route === 'kit' && canAccessFeature(entitlements, 'homebuyer_kit') && (
+          <HomebuyerKitPage
+            state={state}
+            comparedScenarios={comparedScenarios}
+            onNavigate={navigateTo}
+            user={user}
+            authReady={authReady}
+            onOpenAuth={() => setAuthModalOpen(true)}
           />
         )}
         {route === 'precios' && <PricingPage onNavigate={navigateTo} />}
@@ -342,6 +498,26 @@ export default function App() {
                 Resumen
               </a>
               <a
+                href="#comparador"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('comparador');
+                }}
+                className="hover:text-[#0B1B32] whitespace-nowrap"
+              >
+                Comparador
+              </a>
+              <a
+                href="#kit"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('kit');
+                }}
+                className="hover:text-[#0B1B32] whitespace-nowrap"
+              >
+                Kit de compra
+              </a>
+              <a
                 href="#privacidad"
                 onClick={(e) => {
                   e.preventDefault();
@@ -376,6 +552,22 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        initialMode={authModalMode}
+      />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

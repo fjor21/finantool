@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil del usuario autenticado con preparación de campos comerciales protegidos.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID de Firebase Auth propietario del documento.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Correo electrónico verificado del usuario.",
+          "maxLength": 320
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nombre visible del usuario.",
+          "maxLength": 100
+        },
+        "stripeCustomerId": {
+          "type": "string",
+          "description": "Identificador de cliente en Stripe (solo escritura desde servidor).",
+          "maxLength": 128
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["none", "active", "trialing", "past_due", "canceled", "incomplete"],
+          "description": "Estado de suscripción Stripe (solo escritura desde servidor)."
+        },
+        "hasPurchasedKit": {
+          "type": "boolean",
+          "description": "Indica compra verificada del Kit de Compra (solo escritura desde servidor)."
+        },
+        "entitlements": {
+          "type": "object",
+          "description": "Permisos comerciales verificados por backend (solo escritura desde servidor)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor al crear la cuenta."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Última marca temporal del servidor."
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "PropertyScenario": {
+      "title": "PropertyScenario",
+      "description": "Escenario de compra de vivienda guardado y sincronizado por el usuario.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador único del escenario.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "UID del propietario del escenario.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nombre identificativo del inmueble o simulación.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "propertyPrice": {
+          "type": "number",
+          "description": "Precio de compra de la vivienda en EUR (> 0 y <= 10.000.000)."
+        },
+        "downPaymentAvailable": {
+          "type": "number",
+          "description": "Entrada disponible en EUR (>= 0 y <= propertyPrice)."
+        },
+        "expenseRatePercent": {
+          "type": "number",
+          "description": "Porcentaje estimado de gastos e impuestos (0 - 30)."
+        },
+        "annualInterestRate": {
+          "type": "number",
+          "description": "Tipo de interés anual (0 - 25)."
+        },
+        "durationYears": {
+          "type": "integer",
+          "description": "Plazo de la hipoteca en años enteros (1 - 40)."
+        },
+        "inComparator": {
+          "type": "boolean",
+          "description": "Si el escenario está activo en el comparador."
+        },
+        "localOriginId": {
+          "type": "string",
+          "description": "Identificador original en localStorage para evitar duplicados al migrar.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación en servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última modificación en servidor."
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "name",
+        "propertyPrice",
+        "downPaymentAvailable",
+        "expenseRatePercent",
+        "annualInterestRate",
+        "durationYears",
+        "inComparator",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KitProgress": {
+      "title": "KitProgress",
+      "description": "Progreso de los checklists del Kit de Compra de Vivienda.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID del propietario del progreso.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "checkedIds": {
+          "type": "object",
+          "description": "Mapa de ítems completados (id -> boolean)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Última actualización en servidor."
+        }
+      },
+      "required": ["uid", "checkedIds", "updatedAt"]
+    },
+    "PurchaseRecord": {
+      "title": "PurchaseRecord",
+      "description": "Registro inmutable de compras y suscripciones emitidas desde backend Stripe.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["subscription", "kit"]
+        },
+        "status": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["type", "status", "createdAt"]
+    },
+    "StripeEvent": {
+      "title": "StripeEvent",
+      "description": "Registro de idempotencia de eventos webhook Stripe (solo backend).",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "processedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["eventId", "processedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil privado del usuario y campos comerciales protegidos."
+    },
+    "/users/{userId}/scenarios/{scenarioId}": {
+      "schema": { "$ref": "#/entities/PropertyScenario" },
+      "description": "Escenarios de vivienda sincronizados del usuario."
+    },
+    "/users/{userId}/kitProgress/{progressId}": {
+      "schema": { "$ref": "#/entities/KitProgress" },
+      "description": "Progreso guardado de checklists del Kit de Compra."
+    },
+    "/users/{userId}/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/PurchaseRecord" },
+      "description": "Historial de compras verificadas por backend."
+    },
+    "/stripeEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/StripeEvent" },
+      "description": "Control de idempotencia de webhooks Stripe (solo Admin SDK)."
+    }
+  }
+}
