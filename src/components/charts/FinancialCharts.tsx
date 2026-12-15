@@ -1,0 +1,399 @@
+import React, { useState } from 'react';
+import {
+  AmortizationYearPoint,
+  SavingsSeriesPoint,
+  formatEUR,
+} from '../../utils/finance';
+
+interface AmortizationChartProps {
+  schedule: AmortizationYearPoint[];
+}
+
+export const AmortizationChart: React.FC<AmortizationChartProps> = ({
+  schedule,
+}) => {
+  const [hoveredYear, setHoveredYear] = useState<number | null>(null);
+
+  if (!schedule.length) return null;
+
+  const width = 640;
+  const height = 220;
+  const padLeft = 56;
+  const padRight = 16;
+  const padTop = 16;
+  const padBottom = 28;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const maxAnnualTotal = Math.max(
+    1,
+    ...schedule.map((d) => d.principalPaid + d.interestPaid)
+  );
+  const barGap = schedule.length > 25 ? 2 : 4;
+  const barWidth = Math.max(
+    4,
+    (plotW - barGap * (schedule.length - 1)) / schedule.length
+  );
+
+  const activePoint =
+    hoveredYear !== null
+      ? schedule.find((s) => s.year === hoveredYear) ?? null
+      : null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div className="flex items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#0B1B32]" />
+            Capital amortizado
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#0E7C5B]/60" />
+            Intereses
+          </span>
+        </div>
+        {activePoint ? (
+          <div className="font-mono tabular-nums text-[#0B1B32]">
+            Año {activePoint.year}: {formatEUR(activePoint.principalPaid)} capital ·{' '}
+            {formatEUR(activePoint.interestPaid)} intereses
+          </div>
+        ) : (
+          <div className="text-slate-500">
+            Pasa el cursor o toca una barra para ver el detalle anual
+          </div>
+        )}
+      </div>
+
+      <div className="w-full overflow-hidden">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="w-full h-auto select-none"
+          role="img"
+          aria-label="Gráfico anual de amortización de capital e intereses"
+        >
+          {[0, 0.5, 1].map((tick) => {
+            const y = padTop + plotH * (1 - tick);
+            const val = maxAnnualTotal * tick;
+            return (
+              <g key={tick}>
+                <line
+                  x1={padLeft}
+                  x2={width - padRight}
+                  y1={y}
+                  y2={y}
+                  stroke="#E2E8F0"
+                  strokeDasharray={tick === 0 ? undefined : '3 3'}
+                />
+                <text
+                  x={padLeft - 8}
+                  y={y + 4}
+                  textAnchor="end"
+                  className="fill-slate-400 text-[10px] font-mono"
+                >
+                  {formatEUR(val)}
+                </text>
+              </g>
+            );
+          })}
+
+          {schedule.map((point, idx) => {
+            const x = padLeft + idx * (barWidth + barGap);
+            const totalH =
+              ((point.principalPaid + point.interestPaid) / maxAnnualTotal) *
+              plotH;
+            const principalH = (point.principalPaid / maxAnnualTotal) * plotH;
+            const interestH = Math.max(0, totalH - principalH);
+            const yPrincipal = padTop + plotH - principalH;
+            const yInterest = yPrincipal - interestH;
+            const isHovered = hoveredYear === point.year;
+
+            return (
+              <g
+                key={point.year}
+                onMouseEnter={() => setHoveredYear(point.year)}
+                onMouseLeave={() => setHoveredYear(null)}
+                onClick={() =>
+                  setHoveredYear(isHovered ? null : point.year)
+                }
+                className="cursor-pointer"
+              >
+                <rect
+                  x={x}
+                  y={yInterest}
+                  width={barWidth}
+                  height={interestH}
+                  rx={1.5}
+                  fill={isHovered ? '#0E7C5B' : 'rgba(14, 124, 91, 0.55)'}
+                />
+                <rect
+                  x={x}
+                  y={yPrincipal}
+                  width={barWidth}
+                  height={principalH}
+                  rx={1.5}
+                  fill={isHovered ? '#162D4C' : '#0B1B32'}
+                />
+                {(point.year === 1 ||
+                  point.year === schedule.length ||
+                  (point.year % 5 === 0 && schedule.length - point.year >= 2)) && (
+                  <text
+                    x={x + barWidth / 2}
+                    y={height - 8}
+                    textAnchor="middle"
+                    className="fill-slate-500 text-[10px] font-mono"
+                  >
+                    {point.year}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </div>
+  );
+};
+
+interface SavingsProgressionChartProps {
+  series: SavingsSeriesPoint[];
+  targetAmount: number;
+  selectedDateMonths: number;
+}
+
+export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = ({
+  series,
+  targetAmount,
+  selectedDateMonths,
+}) => {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  if (series.length < 2) return null;
+
+  const width = 680;
+  const height = 260;
+  const padLeft = 64;
+  const padRight = 20;
+  const padTop = 20;
+  const padBottom = 34;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const maxSeriesVal = Math.max(
+    targetAmount,
+    ...series.map((s) => s.totalBalance),
+    1000
+  );
+  const maxVal = maxSeriesVal * 1.08;
+  const maxMonth = series[series.length - 1].month || 1;
+
+  const xForMonth = (m: number) => padLeft + (m / maxMonth) * plotW;
+  const yForVal = (v: number) => padTop + plotH - (v / maxVal) * plotH;
+
+  const totalPath = series
+    .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xForMonth(pt.month).toFixed(1)} ${yForVal(pt.totalBalance).toFixed(1)}`)
+    .join(' ');
+
+  const contributedPath = series
+    .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xForMonth(pt.month).toFixed(1)} ${yForVal(pt.totalContributed).toFixed(1)}`)
+    .join(' ');
+
+  const areaPath = `${totalPath} L ${xForMonth(series[series.length - 1].month).toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${xForMonth(0).toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`;
+
+  const targetY = yForVal(targetAmount);
+  const selectedX =
+    selectedDateMonths > 0 && selectedDateMonths <= maxMonth
+      ? xForMonth(selectedDateMonths)
+      : null;
+
+  const activeIndex = hoveredIdx !== null ? hoveredIdx : series.length - 1;
+  const activePoint = series[activeIndex] ?? series[series.length - 1];
+
+  const updateHoverFromClientX = (
+    svgEl: SVGSVGElement,
+    clientX: number
+  ) => {
+    const rect = svgEl.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const relX = ((clientX - rect.left) / rect.width) * width;
+    const clampedX = Math.max(padLeft, Math.min(width - padRight, relX));
+    const ratio = (clampedX - padLeft) / plotW;
+    const targetM = Math.round(ratio * maxMonth);
+    const idx = series.findIndex((s) => s.month >= targetM);
+    setHoveredIdx(idx === -1 ? series.length - 1 : idx);
+  };
+
+  const handlePointerMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    updateHoverFromClientX(e.currentTarget, e.clientX);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<SVGSVGElement>) => {
+    if (e.touches.length > 0) {
+      updateHoverFromClientX(e.currentTarget, e.touches[0].clientX);
+    }
+  };
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1];
+  const xLabelStep = Math.max(1, Math.floor(maxMonth / 5));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 border border-slate-200 px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-slate-600">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#0E7C5B]" />
+            Saldo proyectado
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-3.5 bg-[#0B1B32]" />
+            Aportaciones propias
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-amber-700" />
+            Objetivo ({formatEUR(targetAmount)})
+          </span>
+        </div>
+        <div className="font-mono tabular-nums text-[#0B1B32]">
+          Mes {activePoint.month} ({activePoint.label}):{' '}
+          <span className="font-semibold text-[#0E7C5B]">
+            {formatEUR(activePoint.totalBalance)}
+          </span>{' '}
+          · Intereses: {formatEUR(activePoint.interestEarned)}
+        </div>
+      </div>
+
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full h-auto cursor-crosshair select-none touch-pan-y"
+        onMouseMove={handlePointerMove}
+        onTouchStart={handleTouchMove}
+        onTouchMove={handleTouchMove}
+        onMouseLeave={() => setHoveredIdx(null)}
+        role="img"
+        aria-label="Evolución del ahorro acumulado frente al objetivo"
+      >
+        <defs>
+          <linearGradient id="savingsAreaFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0E7C5B" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#0E7C5B" stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+
+        {yTicks.map((tick) => {
+          const val = maxVal * tick;
+          const y = yForVal(val);
+          return (
+            <g key={tick}>
+              <line
+                x1={padLeft}
+                x2={width - padRight}
+                y1={y}
+                y2={y}
+                stroke="#E2E8F0"
+                strokeDasharray={tick === 0 ? undefined : '3 3'}
+              />
+              <text
+                x={padLeft - 8}
+                y={y + 4}
+                textAnchor="end"
+                className="fill-slate-400 text-[10px] font-mono"
+              >
+                {formatEUR(val)}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Línea objetivo */}
+        {targetAmount > 0 && targetY >= padTop && targetY <= padTop + plotH && (
+          <line
+            x1={padLeft}
+            x2={width - padRight}
+            y1={targetY}
+            y2={targetY}
+            stroke="#B45309"
+            strokeWidth={1.5}
+            strokeDasharray="5 4"
+          />
+        )}
+
+        {/* Fecha objetivo seleccionada */}
+        {selectedX !== null && (
+          <line
+            x1={selectedX}
+            x2={selectedX}
+            y1={padTop}
+            y2={padTop + plotH}
+            stroke="#94A3B8"
+            strokeWidth={1}
+            strokeDasharray="3 3"
+          />
+        )}
+
+        <path d={areaPath} fill="url(#savingsAreaFill)" />
+        <path
+          d={contributedPath}
+          fill="none"
+          stroke="#0B1B32"
+          strokeWidth={1.75}
+          strokeDasharray="4 3"
+        />
+        <path
+          d={totalPath}
+          fill="none"
+          stroke="#0E7C5B"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* Marcador activo */}
+        <line
+          x1={xForMonth(activePoint.month)}
+          x2={xForMonth(activePoint.month)}
+          y1={padTop}
+          y2={padTop + plotH}
+          stroke="#CBD5E1"
+          strokeWidth={1}
+        />
+        <circle
+          cx={xForMonth(activePoint.month)}
+          cy={yForVal(activePoint.totalBalance)}
+          r={4.5}
+          fill="#0E7C5B"
+          stroke="#FFFFFF"
+          strokeWidth={2}
+        />
+        <circle
+          cx={xForMonth(activePoint.month)}
+          cy={yForVal(activePoint.totalContributed)}
+          r={3.5}
+          fill="#0B1B32"
+          stroke="#FFFFFF"
+          strokeWidth={1.5}
+        />
+
+        {/* Etiquetas eje X */}
+        {series
+          .filter(
+            (pt) =>
+              pt.month === 0 ||
+              pt.month === maxMonth ||
+              (pt.month % xLabelStep === 0 &&
+                maxMonth - pt.month >= Math.max(2, Math.round(xLabelStep * 0.5)))
+          )
+          .map((pt) => (
+            <text
+              key={pt.month}
+              x={xForMonth(pt.month)}
+              y={height - 10}
+              textAnchor="middle"
+              className="fill-slate-500 text-[10px] font-mono"
+            >
+              M{pt.month}
+            </text>
+          ))}
+      </svg>
+    </div>
+  );
+};
