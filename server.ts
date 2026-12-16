@@ -13,6 +13,14 @@ import {
   createAccountRouter,
   type AccountRouterDeps,
 } from './src/server/accountRoutes.ts';
+import {
+  createStripeRouter,
+  type StripeRouterDeps,
+} from './src/server/stripeRoutes.ts';
+import {
+  createStripeWebhookRouter,
+  type StripeWebhookDeps,
+} from './src/server/stripeWebhook.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,6 +29,8 @@ export interface ServerOptions {
   production?: boolean;
   distDir?: string;
   accountDeps?: AccountRouterDeps;
+  stripeDeps?: StripeRouterDeps;
+  stripeWebhookDeps?: StripeWebhookDeps;
 }
 
 export function resolvePort(rawPort = process.env.PORT): number {
@@ -70,6 +80,13 @@ export async function createApp(
   });
 
   app.use('/api/account', createAccountRouter(options.accountDeps));
+
+  // Stripe webhook MUST stay mounted before any express.json() middleware
+  app.use(
+    '/api/stripe/webhook',
+    createStripeWebhookRouter(options.stripeWebhookDeps)
+  );
+  app.use('/api/stripe', createStripeRouter(options.stripeDeps));
 
   // Ensure unmatched /api/* routes return JSON 404 instead of falling back to index.html
   app.all('/api/*', (_req: Request, res: Response) => {

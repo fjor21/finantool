@@ -130,6 +130,36 @@ function normalizeSubscriptionStatus(raw: unknown): ServerSubscriptionStatus {
   }
 }
 
+export interface ServerStripeUserProfileFields {
+  uid?: string;
+  email?: string;
+  displayName?: string;
+  stripeCustomerId?: string | null;
+  stripeSubscriptionId?: string | null;
+  plan?: ServerPlanId;
+  subscriptionStatus?: ServerSubscriptionStatus;
+  hasPurchasedKit?: boolean;
+  cancelAtPeriodEnd?: boolean;
+  currentPeriodEnd?: string | null;
+  lastSubscriptionEventAt?: number;
+  lastKitEventAt?: number;
+  entitlements?: ServerAccountEntitlements['entitlements'];
+}
+
+export function computeEntitlementFlags(
+  plan: ServerPlanId,
+  hasPurchasedKit: boolean
+): ServerAccountEntitlements['entitlements'] {
+  const hasPremiumAccess = plan === 'premium';
+  return {
+    propertyComparator: hasPremiumAccess,
+    csvExport: hasPremiumAccess,
+    scenarioHistory: hasPremiumAccess,
+    // Premium NO incluye el Kit; el Kit NO concede Premium.
+    homebuyerKit: hasPurchasedKit,
+  };
+}
+
 export function resolveServerEntitlementsFromUserData(
   uid: string,
   data: Record<string, unknown> | undefined
@@ -143,28 +173,12 @@ export function resolveServerEntitlementsFromUserData(
     data?.plan === 'premium' && isSubscriptionActive ? 'premium' : 'free';
   const hasPurchasedKit = Boolean(data?.hasPurchasedKit);
 
-  const storedEntitlements =
-    data?.entitlements && typeof data.entitlements === 'object'
-      ? (data.entitlements as Record<string, unknown>)
-      : undefined;
-
-  const hasPremiumAccess = plan === 'premium';
-  const hasKitAccess =
-    hasPurchasedKit ||
-    hasPremiumAccess ||
-    Boolean(storedEntitlements?.homebuyerKit && hasPurchasedKit);
-
   return {
     uid,
     plan,
     subscriptionStatus,
     hasPurchasedKit,
-    entitlements: {
-      propertyComparator: hasPremiumAccess,
-      csvExport: hasPremiumAccess,
-      scenarioHistory: hasPremiumAccess,
-      homebuyerKit: hasKitAccess,
-    },
+    entitlements: computeEntitlementFlags(plan, hasPurchasedKit),
     source: 'firestore_server',
   };
 }

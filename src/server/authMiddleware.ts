@@ -64,3 +64,28 @@ export function createFirebaseAuthMiddleware(
 }
 
 export const requireFirebaseAuth = createFirebaseAuthMiddleware();
+
+export function requireEmailVerified(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  if (!req.auth?.uid) {
+    res.status(401).json({
+      error: 'Autenticación requerida.',
+      code: 'AUTH_REQUIRED',
+    });
+    return;
+  }
+
+  if (!req.auth.emailVerified) {
+    res.status(403).json({
+      error:
+        'Debes verificar tu correo electrónico antes de iniciar un pago o gestionar tu suscripción.',
+      code: 'EMAIL_NOT_VERIFIED',
+    });
+    return;
+  }
+
+  next();
+}

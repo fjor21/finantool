@@ -27,6 +27,16 @@
           "description": "Identificador de cliente en Stripe (solo escritura desde servidor).",
           "maxLength": 128
         },
+        "stripeSubscriptionId": {
+          "type": "string",
+          "description": "Identificador de suscripción activa o previa en Stripe (solo escritura desde servidor).",
+          "maxLength": 128
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "premium"],
+          "description": "Plan comercial activo resuelto por el servidor (solo escritura desde servidor)."
+        },
         "subscriptionStatus": {
           "type": "string",
           "enum": ["none", "active", "trialing", "past_due", "canceled", "incomplete"],
@@ -35,6 +45,23 @@
         "hasPurchasedKit": {
           "type": "boolean",
           "description": "Indica compra verificada del Kit de Compra (solo escritura desde servidor)."
+        },
+        "cancelAtPeriodEnd": {
+          "type": "boolean",
+          "description": "Indica si la suscripción se cancelará al finalizar el periodo actual (solo escritura desde servidor)."
+        },
+        "currentPeriodEnd": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de fin de periodo de facturación actual (solo escritura desde servidor)."
+        },
+        "lastSubscriptionEventAt": {
+          "type": "integer",
+          "description": "Timestamp Unix del último evento Stripe de suscripción procesado."
+        },
+        "lastKitEventAt": {
+          "type": "integer",
+          "description": "Timestamp Unix del último evento Stripe del Kit procesado."
         },
         "entitlements": {
           "type": "object",

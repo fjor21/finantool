@@ -79,7 +79,7 @@ async function run() {
   assert.equal(activePrem.entitlements.propertyComparator, true);
   assert.equal(activePrem.entitlements.csvExport, true);
   assert.equal(activePrem.entitlements.scenarioHistory, true);
-  assert.equal(activePrem.entitlements.homebuyerKit, true);
+  assert.equal(activePrem.entitlements.homebuyerKit, false);
 
   const canceledPrem = resolveServerEntitlementsFromUserData('u_canc', {
     plan: 'premium',
