@@ -21,6 +21,7 @@ import { AuthModal } from './components/AuthModal';
 import { CalculatorWorkspaceBar } from './components/CalculatorWorkspaceBar';
 import { FeaturePaywall } from './components/FeaturePaywall';
 import { type CheckoutReturnState } from './components/PricingSection';
+import { type StripeProductChoice } from './lib/billingApi';
 import { HomePage } from './pages/HomePage';
 import { MortgageCalculatorPage } from './pages/MortgageCalculatorPage';
 import { PurchaseCostsPage } from './pages/PurchaseCostsPage';
@@ -108,6 +109,16 @@ function AppShell() {
     setAuthContextMessage(contextMessage ?? null);
     setMobileMenuOpen(false);
     setAuthModalOpen(true);
+  };
+
+  const handleRequireAuthForProduct = (product?: StripeProductChoice) => {
+    const contextMessage =
+      product === 'premium'
+        ? 'Inicia sesión o crea tu cuenta gratuita para contratar FinanTool Premium (7,99 €/mes).'
+        : product === 'kit'
+          ? 'Inicia sesión o crea tu cuenta gratuita para comprar el Kit de Compra (29 € pago único).'
+          : 'Inicia sesión o crea tu cuenta gratuita para continuar con Stripe Checkout.';
+    openAuthModal('login', contextMessage);
   };
 
   const {
@@ -437,6 +448,7 @@ function AppShell() {
             onSetOnboarding={setOnboardingState}
             user={user}
             onOpenAuth={openAuthModal}
+            onRequireAuth={handleRequireAuthForProduct}
           />
         )}
         {route === 'resumen' && (
@@ -524,6 +536,7 @@ function AppShell() {
           <PricingPage
             onNavigate={navigateTo}
             onOpenAuth={openAuthModal}
+            onRequireAuth={handleRequireAuthForProduct}
             checkoutReturn={checkoutReturn}
             onClearCheckoutReturn={clearCheckoutReturn}
           />

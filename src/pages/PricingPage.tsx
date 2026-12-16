@@ -5,10 +5,12 @@ import {
   type CheckoutReturnState,
 } from '../components/PricingSection';
 import { useAuth } from '../contexts/AuthContext';
+import { type StripeProductChoice } from '../lib/billingApi';
 
 interface PricingPageProps {
   onNavigate: (route: AppRoute) => void;
   onOpenAuth?: (mode?: 'login' | 'register', contextMessage?: string) => void;
+  onRequireAuth?: (product?: StripeProductChoice) => void;
   checkoutReturn?: CheckoutReturnState | null;
   onClearCheckoutReturn?: () => void;
 }
@@ -16,6 +18,7 @@ interface PricingPageProps {
 export const PricingPage: React.FC<PricingPageProps> = ({
   onNavigate,
   onOpenAuth,
+  onRequireAuth,
   checkoutReturn = null,
   onClearCheckoutReturn,
 }) => {
@@ -47,6 +50,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
       <PricingSection
         onNavigate={onNavigate}
         onOpenAuth={onOpenAuth}
+        onRequireAuth={onRequireAuth}
         checkoutReturn={checkoutReturn}
         onClearCheckoutReturn={onClearCheckoutReturn}
       />

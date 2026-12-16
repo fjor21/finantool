@@ -1233,8 +1233,10 @@ async function run() {
         getIdToken: async () => token,
       }) as unknown as User;
 
+    let checkoutFetchCount = 0;
     const apiDeps = {
       fetchFn: (input: RequestInfo | URL, init?: RequestInit) => {
+        checkoutFetchCount += 1;
         const target =
           typeof input === 'string' && input.startsWith('/')
             ? `${baseUrl}${input}`
@@ -1245,12 +1247,15 @@ async function run() {
     };
 
     // Unauthenticated client checkout blocked before HTTP call
+    checkoutFetchCount = 0;
     await assert.rejects(
       () => startStripeCheckout(null, 'premium', apiDeps),
       (err: unknown) => err instanceof BillingApiError && err.code === 'AUTH_REQUIRED'
     );
+    assert.equal(checkoutFetchCount, 0);
 
     // Unverified client checkout blocked before HTTP call
+    checkoutFetchCount = 0;
     const unverifiedClientUser = makeFakeFirebaseUser(
       'uid_unverified',
       false,
@@ -1261,6 +1266,89 @@ async function run() {
       (err: unknown) =>
         err instanceof BillingApiError && err.code === 'EMAIL_NOT_VERIFIED'
     );
+    assert.equal(checkoutFetchCount, 0);
+
+    // Verified client checkout for Premium & Kit sends exact contract and redirects to Stripe URL
+    const verifiedCheckoutUser = makeFakeFirebaseUser(
+      'uid_prem_only',
+      true,
+      'token_prem_only'
+    );
+    const capturedRequests: Array<{
+      url: string;
+      method: string;
+      auth: string | null;
+      body: string;
+    }> = [];
+    let redirectedCheckoutUrl = '';
+
+    const premiumRedirectUrl = await startStripeCheckout(
+      verifiedCheckoutUser,
+      'premium',
+      {
+        fetchFn: async (input, init) => {
+          const headers = new Headers(init?.headers);
+          capturedRequests.push({
+            url: String(input),
+            method: init?.method ?? 'GET',
+            auth: headers.get('Authorization'),
+            body: String(init?.body ?? ''),
+          });
+          return new Response(
+            JSON.stringify({ url: 'https://checkout.stripe.com/c/pay/cs_test_premium_ui' }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        },
+        redirectFn: (url) => {
+          redirectedCheckoutUrl = url;
+        },
+      }
+    );
+    assert.equal(
+      premiumRedirectUrl,
+      'https://checkout.stripe.com/c/pay/cs_test_premium_ui'
+    );
+    assert.equal(redirectedCheckoutUrl, premiumRedirectUrl);
+    assert.deepEqual(capturedRequests[0], {
+      url: '/api/stripe/create-checkout-session',
+      method: 'POST',
+      auth: 'Bearer token_prem_only',
+      body: JSON.stringify({ product: 'premium' }),
+    });
+
+    const kitRedirectUrl = await startStripeCheckout(
+      verifiedCheckoutUser,
+      'kit',
+      {
+        fetchFn: async (input, init) => {
+          const headers = new Headers(init?.headers);
+          capturedRequests.push({
+            url: String(input),
+            method: init?.method ?? 'GET',
+            auth: headers.get('Authorization'),
+            body: String(init?.body ?? ''),
+          });
+          return new Response(
+            JSON.stringify({ url: 'https://checkout.stripe.com/c/pay/cs_test_kit_ui' }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        },
+        redirectFn: (url) => {
+          redirectedCheckoutUrl = url;
+        },
+      }
+    );
+    assert.equal(
+      kitRedirectUrl,
+      'https://checkout.stripe.com/c/pay/cs_test_kit_ui'
+    );
+    assert.equal(redirectedCheckoutUrl, kitRedirectUrl);
+    assert.deepEqual(capturedRequests[1], {
+      url: '/api/stripe/create-checkout-session',
+      method: 'POST',
+      auth: 'Bearer token_prem_only',
+      body: JSON.stringify({ product: 'kit' }),
+    });
 
     // Portal without hasBillingCustomer blocked before HTTP call
     const verifiedNoCustomerUser = makeFakeFirebaseUser(

@@ -16,6 +16,7 @@ import {
 import { FinanToolPersistedState } from '../hooks/useFinanToolState';
 import { PricingSection } from '../components/PricingSection';
 import { OnboardingGuide } from '../components/OnboardingGuide';
+import { type StripeProductChoice } from '../lib/billingApi';
 
 interface HomePageProps {
   state: FinanToolPersistedState;
@@ -29,6 +30,7 @@ interface HomePageProps {
   }) => void;
   user?: User | null;
   onOpenAuth?: (mode?: 'login' | 'register', contextMessage?: string) => void;
+  onRequireAuth?: (product?: StripeProductChoice) => void;
 }
 
 const HERO_IMAGE_PATH = '/src/assets/images/hero_spanish_home_1797359334278.jpg';
@@ -65,6 +67,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onSetOnboarding,
   user = null,
   onOpenAuth,
+  onRequireAuth,
 }) => {
   const [imageError, setImageError] = useState(false);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
@@ -472,6 +475,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         compact
         onNavigate={onNavigate}
         onOpenAuth={onOpenAuth}
+        onRequireAuth={onRequireAuth}
       />
     </div>
   );

@@ -31,16 +31,18 @@ export interface CheckoutReturnState {
 interface PricingSectionProps {
   onNavigate?: (route: AppRoute) => void;
   onOpenAuth?: (mode?: 'login' | 'register', contextMessage?: string) => void;
+  onRequireAuth?: (product?: StripeProductChoice) => void;
   compact?: boolean;
   checkoutReturn?: CheckoutReturnState | null;
   onClearCheckoutReturn?: () => void;
 }
 
-type BusyAction = 'premium' | 'kit' | 'portal' | 'verify_session' | null;
+type BusyAction = 'premium' | 'kit' | 'portal' | 'verify_session' | 'refresh_auth' | null;
 
 export const PricingSection: React.FC<PricingSectionProps> = ({
   onNavigate,
   onOpenAuth,
+  onRequireAuth,
   compact = false,
   checkoutReturn = null,
   onClearCheckoutReturn,
@@ -52,10 +54,13 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
     entitlements,
     entitlementsStatus,
     billingAccount,
+    refreshAuthUser,
     refreshEntitlements,
   } = useAuth();
 
   const [busyAction, setBusyAction] = useState<BusyAction>(null);
+  const [pendingProduct, setPendingProduct] =
+    useState<StripeProductChoice | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [sessionCheck, setSessionCheck] =
     useState<CheckoutSessionStatusResponse | null>(null);
@@ -70,6 +75,17 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
   const hasKitPurchased =
     entitlements.source === 'stripe_verified' &&
     entitlements.hasPurchasedKit === true;
+
+  // Clear pending product automatically if the signed-in account already owns it
+  useEffect(() => {
+    if (!user || !pendingProduct || entitlementsStatus !== 'loaded') return;
+    if (
+      (pendingProduct === 'premium' && isPremiumActive) ||
+      (pendingProduct === 'kit' && hasKitPurchased)
+    ) {
+      setPendingProduct(null);
+    }
+  }, [user, pendingProduct, entitlementsStatus, isPremiumActive, hasKitPurchased]);
 
   // Handle return from Stripe Checkout (?checkout=success&session_id=...) or Customer Portal (?portal=return)
   useEffect(() => {
@@ -171,6 +187,39 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
     }
   };
 
+  const triggerAuthModal = (
+    product?: StripeProductChoice,
+    customMessage?: string
+  ) => {
+    if (onRequireAuth) {
+      onRequireAuth(product);
+      return;
+    }
+    if (onOpenAuth) {
+      onOpenAuth('login', customMessage);
+    }
+  };
+
+  const handleRefreshVerificationStatus = async () => {
+    if (!user || busyAction) return;
+    setBusyAction('refresh_auth');
+    setActionError(null);
+    try {
+      const reloaded = await refreshAuthUser();
+      if (!reloaded?.emailVerified) {
+        setActionError(
+          'Tu correo electrónico todavía figura como pendiente de verificación. Abre el enlace enviado a tu bandeja de entrada y vuelve a intentarlo.'
+        );
+      }
+    } catch {
+      setActionError(
+        'No se pudo actualizar el estado de verificación de tu cuenta. Inténtalo de nuevo.'
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleCheckout = async (product: StripeProductChoice) => {
     if (busyAction) return;
     setActionError(null);
@@ -181,9 +230,10 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
         : 'Kit de compra de vivienda (29 € pago único)';
 
     if (!user) {
-      if (onOpenAuth) {
-        onOpenAuth(
-          'login',
+      setPendingProduct(product);
+      if (onRequireAuth || onOpenAuth) {
+        triggerAuthModal(
+          product,
           `Inicia sesión o crea tu cuenta gratuita para adquirir ${productLabel}.`
         );
       } else {
@@ -192,23 +242,31 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
       return;
     }
 
+    let checkoutUser = user;
     if (!emailVerified) {
-      if (onOpenAuth) {
-        onOpenAuth(
-          'login',
-          'Verifica tu correo electrónico antes de iniciar el pago en Stripe.'
-        );
-      } else {
-        setActionError(
-          'Verifica tu correo electrónico antes de iniciar el pago.'
-        );
+      setBusyAction(product);
+      try {
+        const reloaded = await refreshAuthUser();
+        if (reloaded) {
+          checkoutUser = reloaded;
+        }
+      } catch {
+        // Keep current user state if reload fails
       }
-      return;
+
+      if (!checkoutUser.emailVerified) {
+        setBusyAction(null);
+        setPendingProduct(product);
+        setActionError(
+          `Debes verificar tu correo electrónico (${checkoutUser.email || 'tu cuenta'}) antes de iniciar el pago. Revisa tu bandeja de entrada, confirma el enlace y vuelve a intentarlo.`
+        );
+        return;
+      }
     }
 
     setBusyAction(product);
     try {
-      await startStripeCheckout(user, product);
+      await startStripeCheckout(checkoutUser, product);
     } catch (err) {
       const msg =
         err instanceof BillingApiError
@@ -224,9 +282,9 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
     setActionError(null);
 
     if (!user || !emailVerified) {
-      if (onOpenAuth) {
-        onOpenAuth(
-          'login',
+      if (onRequireAuth || onOpenAuth) {
+        triggerAuthModal(
+          undefined,
           'Inicia sesión con tu correo verificado para acceder al portal de facturación.'
         );
       }
@@ -488,6 +546,86 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
           </div>
         )}
 
+        {pendingProduct &&
+          user &&
+          !((pendingProduct === 'premium' && isPremiumActive) || (pendingProduct === 'kit' && hasKitPurchased)) && (
+            <div className="rounded-xl border border-slate-200 bg-white px-4 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5 text-xs sm:text-sm text-[#0B1B32]">
+                <p className="font-semibold">
+                  {pendingProduct === 'premium'
+                    ? 'Producto seleccionado: FinanTool Premium (7,99 €/mes)'
+                    : 'Producto seleccionado: Kit de Compra (29 € pago único)'}
+                </p>
+                <p className="text-slate-600">
+                  {emailVerified
+                    ? 'Tu cuenta está lista y verificada. Continúa directamente al pago en Stripe.'
+                    : 'Verifica primero tu correo electrónico y pulsa "Ya verifiqué mi correo" para continuar al pago.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {emailVerified ? (
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={() => void handleCheckout(pendingProduct)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B664B] disabled:opacity-60"
+                  >
+                    {busyAction === pendingProduct ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Abriendo Stripe...
+                      </>
+                    ) : (
+                      <>
+                        Continuar a Stripe Checkout
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={handleRefreshVerificationStatus}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1B32] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] disabled:opacity-60"
+                    >
+                      {busyAction === 'refresh_auth' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      )}
+                      Ya verifiqué mi correo
+                    </button>
+                    {(onRequireAuth || onOpenAuth) && (
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() =>
+                          triggerAuthModal(
+                            pendingProduct,
+                            'Abre tu cuenta para reenviar o comprobar el enlace de verificación.'
+                          )
+                        }
+                        className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50"
+                      >
+                        Abrir cuenta
+                      </button>
+                    )}
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPendingProduct(null)}
+                  aria-label="Descartar selección"
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
           {BILLING_PLANS.map((plan) => {
             const isPremium = plan.id === 'premium';
@@ -495,6 +633,9 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
             const isPlanBusy =
               (isPremium && busyAction === 'premium') ||
               (isKit && busyAction === 'kit');
+            const isPendingSelected =
+              (isPremium && pendingProduct === 'premium') ||
+              (isKit && pendingProduct === 'kit');
 
             return (
               <article
@@ -503,7 +644,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                   isPremium
                     ? 'bg-[#0B1B32] text-white'
                     : 'border border-slate-200 bg-white text-[#0B1B32]'
-                }`}
+                } ${isPendingSelected ? 'ring-2 ring-[#0E7C5B]' : ''}`}
               >
                 <div className="space-y-5">
                   <div>
@@ -609,14 +750,19 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                                 <Loader2 className="h-4 w-4 animate-spin" />
                                 Abriendo Stripe...
                               </>
-                            ) : !user ? (
-                              'Suscribirme · 7,99 €/mes'
-                            ) : !emailVerified ? (
-                              'Verificar correo para suscribirme'
                             ) : (
-                              'Suscribirme a Premium · 7,99 €/mes'
+                              'Contratar Premium'
                             )}
                           </button>
+                          {onNavigate && (
+                            <button
+                              type="button"
+                              onClick={() => onNavigate('comparador')}
+                              className="w-full rounded-lg border border-white/20 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap"
+                            >
+                              Explorar comparador
+                            </button>
+                          )}
                           {user && emailVerified && billingAccount.hasBillingCustomer && (
                             <button
                               type="button"
@@ -630,10 +776,10 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                           )}
                           <p className="text-center text-xs text-slate-300">
                             {!user
-                              ? 'Requiere cuenta verificada · Cancela cuando quieras'
+                              ? '7,99 €/mes · Requiere cuenta verificada · No incluye el Kit'
                               : billingAccount.subscriptionStatus === 'past_due'
                                 ? 'Pago pendiente de regularizar · No incluye el Kit'
-                                : 'No incluye el Kit de Compra · Pago seguro con Stripe'}
+                                : '7,99 €/mes · No incluye el Kit de Compra · Cancela cuando quieras'}
                           </p>
                         </>
                       )}
@@ -670,16 +816,21 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                                 <Loader2 className="h-4 w-4 animate-spin" />
                                 Abriendo Stripe...
                               </>
-                            ) : !user ? (
-                              'Comprar Kit · 29 € pago único'
-                            ) : !emailVerified ? (
-                              'Verificar correo para comprar'
                             ) : (
-                              'Comprar Kit · 29 € pago único'
+                              'Comprar Kit'
                             )}
                           </button>
+                          {onNavigate && (
+                            <button
+                              type="button"
+                              onClick={() => onNavigate('kit')}
+                              className="w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap"
+                            >
+                              Explorar Kit de compra
+                            </button>
+                          )}
                           <p className="text-center text-xs text-slate-500">
-                            Pago único independiente · No concede suscripción Premium
+                            29 € pago único independiente · No concede suscripción Premium
                           </p>
                         </>
                       )}
