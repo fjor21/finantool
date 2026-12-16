@@ -100,7 +100,8 @@ function loadScenarios(): SavedScenarioRecord[] {
 
 export function useScenariosStore(
   user: User | null = null,
-  authReady = true
+  authReady = true,
+  canSyncCloud = false
 ) {
   const [scenarios, setScenarios] =
     useState<SavedScenarioRecord[]>(loadScenarios);
@@ -123,7 +124,7 @@ export function useScenariosStore(
     }
   }, [scenarios]);
 
-  // Cloud merge on authenticated & verified session start
+  // Cloud merge on authenticated, verified & Premium-entitled session start
   useEffect(() => {
     if (!authReady) return;
 
@@ -141,7 +142,14 @@ export function useScenariosStore(
       return;
     }
 
-    const sessionKey = `${user.uid}:verified`;
+    if (!canSyncCloud) {
+      lastSyncedSessionKeyRef.current = null;
+      setSyncStatus('local');
+      setSyncError(null);
+      return;
+    }
+
+    const sessionKey = `${user.uid}:verified:premium`;
     if (lastSyncedSessionKeyRef.current === sessionKey) {
       return;
     }
@@ -169,11 +177,11 @@ export function useScenariosStore(
     return () => {
       cancelled = true;
     };
-  }, [user, user?.uid, user?.emailVerified, authReady]);
+  }, [user, user?.uid, user?.emailVerified, authReady, canSyncCloud]);
 
   const runCloudMutation = useCallback(
     async (action: () => Promise<void>) => {
-      if (!user || !user.emailVerified) return;
+      if (!user || !user.emailVerified || !canSyncCloud) return;
       setSyncStatus('syncing');
       setSyncError(null);
       try {
@@ -187,7 +195,7 @@ export function useScenariosStore(
         );
       }
     },
-    [user]
+    [user, canSyncCloud]
   );
 
   const comparedScenarios = scenarios
@@ -321,7 +329,7 @@ export function useScenariosStore(
   const resetScenarios = () => {
     const defaults = getDefaultScenarios();
     setScenarios(defaults);
-    if (user && user.emailVerified) {
+    if (user && user.emailVerified && canSyncCloud) {
       void runCloudMutation(async () => {
         for (const item of defaults) {
           await upsertScenarioInCloud(user, item, false);

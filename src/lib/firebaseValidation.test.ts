@@ -59,7 +59,9 @@ async function run() {
   assert.ok(rulesText.includes("'hasPurchasedKit'"));
   assert.ok(rulesText.includes('match /stripeEvents/{eventId}'));
   assert.ok(rulesText.includes('allow get: if isValidId(userId) && isOwner(userId);'));
-  assert.ok(rulesText.includes('allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;'));
+  assert.ok(rulesText.includes('resource.data.uid == request.auth.uid'));
+  assert.ok(rulesText.includes('hasActiveServerPremium(userId)'));
+  assert.ok(rulesText.includes('hasServerPurchasedKit(userId)'));
 
   // 5. Validate firestoreSync.ts query enforcement & race-condition deduplication
   const syncText = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/firestoreSync.ts'), 'utf8');

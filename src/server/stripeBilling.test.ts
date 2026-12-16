@@ -27,6 +27,14 @@ import type {
   StripeWebhookStore,
   WebhookTransactionContext,
 } from './stripeWebhook.ts';
+import {
+  BillingApiError,
+  fetchAccountEntitlements,
+  fetchCheckoutSessionStatus,
+  openStripePortal,
+  startStripeCheckout,
+} from '../lib/billingApi.ts';
+import type { User } from 'firebase/auth';
 
 interface InMemoryUserRecord extends ServerStripeUserProfileFields {
   uid: string;
@@ -282,6 +290,19 @@ async function run() {
     Array<{ id: string; status: string }>
   >();
 
+  const mockedCheckoutSessions = new Map<
+    string,
+    {
+      id: string;
+      status: string | null;
+      payment_status: string;
+      mode: string | null;
+      client_reference_id: string | null;
+      metadata?: Record<string, string> | null;
+      livemode?: boolean;
+    }
+  >();
+
   const mockStripeCheckoutClient: StripeCheckoutApiClient = {
     customers: {
       create: async (params) => {
@@ -293,10 +314,27 @@ async function run() {
       sessions: {
         create: async (params) => {
           capturedCheckoutParams.push(params);
+          const id = `cs_test_${capturedCheckoutParams.length}`;
+          mockedCheckoutSessions.set(id, {
+            id,
+            status: 'complete',
+            payment_status: 'paid',
+            mode: String(params.mode || 'payment'),
+            client_reference_id: String(params.client_reference_id || ''),
+            metadata: (params.metadata as Record<string, string>) ?? null,
+            livemode: false,
+          });
           return {
-            id: `cs_test_${capturedCheckoutParams.length}`,
-            url: `https://checkout.stripe.com/c/pay/cs_test_${capturedCheckoutParams.length}`,
+            id,
+            url: `https://checkout.stripe.com/c/pay/${id}`,
           };
+        },
+        retrieve: async (id) => {
+          const found = mockedCheckoutSessions.get(id);
+          if (!found) {
+            throw new Error(`Session ${id} not found`);
+          }
+          return found;
         },
       },
     },
@@ -329,6 +367,20 @@ async function run() {
         emailVerified: true,
       };
     }
+    if (token === 'token_prem_only') {
+      return {
+        uid: 'uid_prem_only',
+        email: 'prem@finantool.es',
+        emailVerified: true,
+      };
+    }
+    if (token === 'token_kit_only') {
+      return {
+        uid: 'uid_kit_only',
+        email: 'kit@finantool.es',
+        emailVerified: true,
+      };
+    }
     if (token === 'token_unverified') {
       return {
         uid: 'uid_unverified',
@@ -339,16 +391,18 @@ async function run() {
     throw new Error('Invalid Firebase ID token');
   };
 
+  const readStoreEntitlements = async (uid: string) =>
+    resolveServerEntitlementsFromUserData(
+      uid,
+      (await store.getUserProfile(uid)) as Record<string, unknown> | undefined
+    );
+
   const { app } = await createApp({
     production: true,
     distDir: path.resolve(process.cwd(), 'dist'),
     accountDeps: {
       verifyToken: verifyTokenMock,
-      readEntitlements: async (uid: string) =>
-        resolveServerEntitlementsFromUserData(
-          uid,
-          (await store.getUserProfile(uid)) as Record<string, unknown> | undefined
-        ),
+      readEntitlements: readStoreEntitlements,
     },
     stripeDeps: {
       verifyToken: verifyTokenMock,
@@ -357,6 +411,7 @@ async function run() {
         config: testConfig,
       }),
       store,
+      readEntitlements: readStoreEntitlements,
     },
     stripeWebhookDeps: {
       getWebhookConfig: () => ({
@@ -364,6 +419,14 @@ async function run() {
         webhookSecret,
       }),
       store,
+    },
+    kitDeps: {
+      verifyToken: verifyTokenMock,
+      readEntitlements: readStoreEntitlements,
+    },
+    comparatorDeps: {
+      verifyToken: verifyTokenMock,
+      readEntitlements: readStoreEntitlements,
     },
   });
 
@@ -918,6 +981,360 @@ async function run() {
     assert.equal(testKitRebuyRes.body.received, true);
     assert.equal(store.processedEvents.has('evt_test_livemode_false'), true);
     assert.equal(store.users.get('uid_verified')?.hasPurchasedKit, true);
+
+    // 7b. Checkout session status verification (pending webhook vs completed, ownership, livemode)
+    const pendingBeforeWebhook = await jsonRequest(
+      baseUrl,
+      'GET',
+      '/api/stripe/checkout-session-status?session_id=cs_test_2',
+      { headers: { Authorization: 'Bearer token_verified' } }
+    );
+    // uid_verified already received Premium above, so let's check a fresh session for uid_prem_only (free/canceled at this point)
+    mockedCheckoutSessions.set('cs_test_pending_sub', {
+      id: 'cs_test_pending_sub',
+      status: 'complete',
+      payment_status: 'paid',
+      mode: 'subscription',
+      client_reference_id: 'uid_prem_only',
+      metadata: { firebaseUid: 'uid_prem_only', product: 'premium' },
+      livemode: false,
+    });
+    const pendingPremStatus = await jsonRequest(
+      baseUrl,
+      'GET',
+      '/api/stripe/checkout-session-status?session_id=cs_test_pending_sub',
+      { headers: { Authorization: 'Bearer token_prem_only' } }
+    );
+    assert.equal(pendingPremStatus.status, 200);
+    assert.equal(pendingPremStatus.body.webhookConfirmed, false);
+    assert.equal(pendingPremStatus.body.state, 'pending_webhook');
+    assert.equal(
+      (pendingPremStatus.body.entitlements as { plan: string }).plan,
+      'free'
+    );
+    assert.equal(pendingBeforeWebhook.status, 200);
+
+    // Ownership check: uid_verified cannot inspect uid_prem_only's session
+    const forbiddenSessionRes = await jsonRequest(
+      baseUrl,
+      'GET',
+      '/api/stripe/checkout-session-status?session_id=cs_test_pending_sub',
+      { headers: { Authorization: 'Bearer token_verified' } }
+    );
+    assert.equal(forbiddenSessionRes.status, 403);
+    assert.equal(forbiddenSessionRes.body.code, 'CHECKOUT_SESSION_FORBIDDEN');
+
+    // Reject cs_live_ session id
+    const liveSessionStatusRes = await jsonRequest(
+      baseUrl,
+      'GET',
+      '/api/stripe/checkout-session-status?session_id=cs_live_hack',
+      { headers: { Authorization: 'Bearer token_verified' } }
+    );
+    assert.equal(liveSessionStatusRes.status, 403);
+    assert.equal(liveSessionStatusRes.body.code, 'STRIPE_LIVE_EVENT_REJECTED');
+
+    // 7c. Protected backend endpoints (/api/kit/* and /api/comparator/export-csv)
+    // Unauthenticated -> 401
+    const kitContentNoAuth = await jsonRequest(baseUrl, 'GET', '/api/kit/content');
+    assert.equal(kitContentNoAuth.status, 401);
+
+    // Unverified -> 403 EMAIL_NOT_VERIFIED
+    const kitContentUnverified = await jsonRequest(baseUrl, 'GET', '/api/kit/content', {
+      headers: { Authorization: 'Bearer token_unverified' },
+    });
+    assert.equal(kitContentUnverified.status, 403);
+    assert.equal(kitContentUnverified.body.code, 'EMAIL_NOT_VERIFIED');
+
+    // Free user (uid_prem_only is currently canceled/free without Kit) -> 403 on both Kit and CSV
+    const kitFreeRes = await jsonRequest(baseUrl, 'GET', '/api/kit/content', {
+      headers: { Authorization: 'Bearer token_prem_only' },
+    });
+    assert.equal(kitFreeRes.status, 403);
+    assert.equal(kitFreeRes.body.code, 'KIT_PURCHASE_REQUIRED');
+
+    const csvFreeRes = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/comparator/export-csv',
+      {
+        headers: { Authorization: 'Bearer token_prem_only' },
+        body: { mode: 'compared', records: [] },
+      }
+    );
+    assert.equal(csvFreeRes.status, 403);
+    assert.equal(csvFreeRes.body.code, 'PREMIUM_REQUIRED');
+
+    // Re-activate Premium ONLY on uid_prem_only -> CSV works, Kit STILL returns 403!
+    await sendSignedWebhook({
+      id: 'evt_prem_reactivated_for_gate_test',
+      object: 'event',
+      type: 'customer.subscription.updated',
+      created: 5000,
+      data: {
+        object: {
+          ...subCreatedEvt.data.object,
+          status: 'active',
+        },
+      },
+    });
+    const kitWithPremiumOnly = await jsonRequest(baseUrl, 'GET', '/api/kit/content', {
+      headers: { Authorization: 'Bearer token_prem_only' },
+    });
+    assert.equal(kitWithPremiumOnly.status, 403);
+    assert.equal(kitWithPremiumOnly.body.code, 'KIT_PURCHASE_REQUIRED');
+
+    const sampleScenariosPayload = [
+      {
+        id: 's1',
+        input: {
+          name: 'Piso Centro',
+          propertyPrice: 240000,
+          downPaymentAvailable: 48000,
+          expenseRatePercent: 10,
+          annualInterestRate: 3.1,
+          durationYears: 30,
+        },
+        inComparator: true,
+        createdAt: '2026-01-10T10:00:00.000Z',
+        updatedAt: '2026-01-10T10:00:00.000Z',
+      },
+    ];
+    const csvWithPremium = await fetch(`${baseUrl}/api/comparator/export-csv`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token_prem_only',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ mode: 'compared', records: sampleScenariosPayload }),
+    });
+    assert.equal(csvWithPremium.status, 200);
+    const csvBytes = new Uint8Array(await csvWithPremium.arrayBuffer());
+    assert.equal(csvBytes[0], 0xef);
+    assert.equal(csvBytes[1], 0xbb);
+    assert.equal(csvBytes[2], 0xbf);
+    const csvText = new TextDecoder('utf-8').decode(csvBytes);
+    assert.ok(csvText.includes('Piso Centro'));
+
+    // Kit-only user: Kit endpoints succeed, CSV export returns 403 PREMIUM_REQUIRED
+    store.seedUser('uid_kit_only', {
+      uid: 'uid_kit_only',
+      email: 'kit@finantool.es',
+      plan: 'free',
+      hasPurchasedKit: true,
+    });
+    const kitOnlyAccount = await jsonRequest(
+      baseUrl,
+      'GET',
+      '/api/account/entitlements',
+      { headers: { Authorization: 'Bearer token_kit_only' } }
+    );
+    assert.equal(kitOnlyAccount.status, 200);
+    assert.equal(kitOnlyAccount.body.plan, 'free');
+    assert.equal(kitOnlyAccount.body.hasPurchasedKit, true);
+    assert.deepEqual(kitOnlyAccount.body.entitlements, {
+      propertyComparator: false,
+      csvExport: false,
+      scenarioHistory: false,
+      homebuyerKit: true,
+    });
+
+    const csvWithKitOnly = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/comparator/export-csv',
+      {
+        headers: { Authorization: 'Bearer token_kit_only' },
+        body: { mode: 'compared', records: sampleScenariosPayload },
+      }
+    );
+    assert.equal(csvWithKitOnly.status, 403);
+    assert.equal(csvWithKitOnly.body.code, 'PREMIUM_REQUIRED');
+
+    const kitContentKitOnly = await jsonRequest(baseUrl, 'GET', '/api/kit/content', {
+      headers: { Authorization: 'Bearer token_kit_only' },
+    });
+    assert.equal(kitContentKitOnly.status, 200);
+
+    // User with BOTH (uid_verified) or Kit-only can fetch Kit content and download PDF/CSV/TXT
+    const kitContentOk = await jsonRequest(baseUrl, 'GET', '/api/kit/content', {
+      headers: { Authorization: 'Bearer token_verified' },
+    });
+    assert.equal(kitContentOk.status, 200);
+    assert.ok(Array.isArray(kitContentOk.body.sections));
+    assert.equal((kitContentOk.body.sections as unknown[]).length, 4);
+
+    const kitPdfRes = await fetch(`${baseUrl}/api/kit/download`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token_verified',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        format: 'pdf',
+        state: {},
+        comparedScenarios: sampleScenariosPayload,
+      }),
+    });
+    assert.equal(kitPdfRes.status, 200);
+    assert.equal(kitPdfRes.headers.get('content-type'), 'application/pdf');
+    const pdfArrayBuf = await kitPdfRes.arrayBuffer();
+    assert.equal(
+      new TextDecoder().decode(new Uint8Array(pdfArrayBuf.slice(0, 5))),
+      '%PDF-'
+    );
+
+    const kitCsvRes = await fetch(`${baseUrl}/api/kit/download`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token_kit_only',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        format: 'csv',
+        state: {},
+        comparedScenarios: sampleScenariosPayload,
+      }),
+    });
+    assert.equal(kitCsvRes.status, 200);
+    assert.ok(kitCsvRes.headers.get('content-type')?.includes('text/csv'));
+    const kitCsvBytes = new Uint8Array(await kitCsvRes.arrayBuffer());
+    assert.equal(kitCsvBytes[0], 0xef);
+    assert.equal(kitCsvBytes[1], 0xbb);
+    assert.equal(kitCsvBytes[2], 0xbf);
+
+    const kitTxtRes = await fetch(`${baseUrl}/api/kit/download`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token_kit_only',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        format: 'txt',
+        state: {},
+        comparedScenarios: sampleScenariosPayload,
+      }),
+    });
+    assert.equal(kitTxtRes.status, 200);
+    assert.ok(kitTxtRes.headers.get('content-type')?.includes('text/plain'));
+    const kitTxt = await kitTxtRes.text();
+    assert.ok(kitTxt.includes('FINANTOOL'));
+
+    // 7d. Frontend billingApi client integration & security guard tests
+    const makeFakeFirebaseUser = (
+      uid: string,
+      emailVerified: boolean,
+      token: string
+    ) =>
+      ({
+        uid,
+        email: `${uid}@finantool.es`,
+        emailVerified,
+        getIdToken: async () => token,
+      }) as unknown as User;
+
+    const apiDeps = {
+      fetchFn: (input: RequestInfo | URL, init?: RequestInit) => {
+        const target =
+          typeof input === 'string' && input.startsWith('/')
+            ? `${baseUrl}${input}`
+            : input;
+        return fetch(target, init);
+      },
+      redirectFn: (_url: string) => {},
+    };
+
+    // Unauthenticated client checkout blocked before HTTP call
+    await assert.rejects(
+      () => startStripeCheckout(null, 'premium', apiDeps),
+      (err: unknown) => err instanceof BillingApiError && err.code === 'AUTH_REQUIRED'
+    );
+
+    // Unverified client checkout blocked before HTTP call
+    const unverifiedClientUser = makeFakeFirebaseUser(
+      'uid_unverified',
+      false,
+      'token_unverified'
+    );
+    await assert.rejects(
+      () => startStripeCheckout(unverifiedClientUser, 'kit', apiDeps),
+      (err: unknown) =>
+        err instanceof BillingApiError && err.code === 'EMAIL_NOT_VERIFIED'
+    );
+
+    // Portal without hasBillingCustomer blocked before HTTP call
+    const verifiedNoCustomerUser = makeFakeFirebaseUser(
+      'uid_no_cus',
+      true,
+      'token_verified'
+    );
+    await assert.rejects(
+      () => openStripePortal(verifiedNoCustomerUser, false, apiDeps),
+      (err: unknown) =>
+        err instanceof BillingApiError &&
+        err.code === 'STRIPE_CUSTOMER_NOT_FOUND'
+    );
+
+    // Valid client entitlements & session status calls against real Express server
+    const verifiedClientUser = makeFakeFirebaseUser(
+      'uid_prem_only',
+      true,
+      'token_prem_only'
+    );
+    const clientEnt = await fetchAccountEntitlements(verifiedClientUser, {}, apiDeps);
+    assert.equal(clientEnt.entitlements.activePlan, 'premium');
+    assert.equal(clientEnt.entitlements.hasPurchasedKit, false);
+    assert.equal(clientEnt.billing.hasBillingCustomer, true);
+
+    const clientSessionStatus = await fetchCheckoutSessionStatus(
+      verifiedClientUser,
+      'cs_test_pending_sub',
+      apiDeps
+    );
+    assert.equal(clientSessionStatus.webhookConfirmed, true);
+    assert.equal(clientSessionStatus.state, 'completed');
+
+    // Network failure propagation in billingApi
+    await assert.rejects(
+      () =>
+        startStripeCheckout(verifiedClientUser, 'kit', {
+          fetchFn: async () => {
+            throw new Error('ECONNREFUSED');
+          },
+          redirectFn: () => {},
+        }),
+      (err: unknown) => err instanceof BillingApiError && err.code === 'NETWORK_ERROR'
+    );
+
+    // Redirect host validation rejects non-Stripe redirect URLs
+    await assert.rejects(
+      () =>
+        startStripeCheckout(verifiedClientUser, 'kit', {
+          fetchFn: async () =>
+            new Response(JSON.stringify({ url: 'https://evil.example.com/pay' }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          redirectFn: () => {},
+        }),
+      (err: unknown) =>
+        err instanceof BillingApiError && err.code === 'INVALID_CHECKOUT_URL'
+    );
+
+    // Portal redirect host validation rejects non-Stripe portal URLs & succeeds on real server
+    let redirectedPortalUrl = '';
+    const portalRedirectUrl = await openStripePortal(
+      verifiedClientUser,
+      true,
+      {
+        ...apiDeps,
+        redirectFn: (url) => {
+          redirectedPortalUrl = url;
+        },
+      }
+    );
+    assert.ok(portalRedirectUrl.startsWith('https://billing.stripe.com/'));
+    assert.equal(redirectedPortalUrl, portalRedirectUrl);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

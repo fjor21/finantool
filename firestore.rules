@@ -123,6 +123,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function hasActiveServerPremium(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && ('plan' in get(/databases/$(database)/documents/users/$(userId)).data)
+        && ('subscriptionStatus' in get(/databases/$(database)/documents/users/$(userId)).data)
+        && get(/databases/$(database)/documents/users/$(userId)).data.plan == 'premium'
+        && (
+          get(/databases/$(database)/documents/users/$(userId)).data.subscriptionStatus == 'active'
+          || get(/databases/$(database)/documents/users/$(userId)).data.subscriptionStatus == 'trialing'
+        );
+    }
+
+    function hasServerPurchasedKit(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && ('hasPurchasedKit' in get(/databases/$(database)/documents/users/$(userId)).data)
+        && get(/databases/$(database)/documents/users/$(userId)).data.hasPurchasedKit == true;
+    }
+
     // 4. Collection rules
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -145,17 +162,30 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
         && !incoming().diff(existing()).affectedKeys().hasAny([
           'stripeCustomerId',
+          'stripeSubscriptionId',
           'entitlements',
           'subscriptionStatus',
           'hasPurchasedKit',
-          'plan'
+          'plan',
+          'cancelAtPeriodEnd',
+          'currentPeriodEnd',
+          'lastSubscriptionEventAt',
+          'lastKitEventAt'
         ]);
 
       allow delete: if false;
 
       match /scenarios/{scenarioId} {
-        allow get: if isValidId(userId) && isValidId(scenarioId) && isOwner(userId);
-        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow get: if isValidId(userId)
+          && isValidId(scenarioId)
+          && isOwner(userId)
+          && isVerifiedUser()
+          && hasActiveServerPremium(userId);
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && isVerifiedUser()
+          && resource.data.uid == request.auth.uid
+          && hasActiveServerPremium(userId);
 
         allow create: if isValidId(userId)
           && isValidId(scenarioId)
@@ -164,7 +194,7 @@ service cloud.firestore {
           && isValidScenario(incoming(), userId, scenarioId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
+          && hasActiveServerPremium(userId);
 
         allow update: if isValidId(userId)
           && isValidId(scenarioId)
@@ -186,17 +216,21 @@ service cloud.firestore {
             'localOriginId',
             'updatedAt'
           ])
-          && exists(/databases/$(database)/documents/users/$(userId));
+          && hasActiveServerPremium(userId);
 
         allow delete: if isValidId(userId)
           && isValidId(scenarioId)
           && isVerifiedUser()
           && isOwner(userId)
-          && exists(/databases/$(database)/documents/users/$(userId));
+          && hasActiveServerPremium(userId);
       }
 
       match /kitProgress/{progressId} {
-        allow get: if isValidId(userId) && progressId == 'default' && isOwner(userId);
+        allow get: if isValidId(userId)
+          && progressId == 'default'
+          && isOwner(userId)
+          && isVerifiedUser()
+          && hasServerPurchasedKit(userId);
         allow list: if false;
 
         allow create: if isValidId(userId)
@@ -205,7 +239,7 @@ service cloud.firestore {
           && isOwner(userId)
           && isValidKitProgress(incoming(), userId)
           && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/users/$(userId));
+          && hasServerPurchasedKit(userId);
 
         allow update: if isValidId(userId)
           && progressId == 'default'
@@ -215,7 +249,7 @@ service cloud.firestore {
           && incoming().uid == existing().uid
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['checkedIds', 'updatedAt'])
-          && exists(/databases/$(database)/documents/users/$(userId));
+          && hasServerPurchasedKit(userId);
 
         allow delete: if false;
       }

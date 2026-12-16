@@ -3,6 +3,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Cloud,
+  CreditCard,
   KeyRound,
   LogOut,
   Mail,
@@ -23,6 +24,7 @@ import {
 } from '../lib/firebase';
 import { ensureUserProfileDocument } from '../lib/firestoreSync';
 import { useAuth } from '../contexts/AuthContext';
+import { BillingApiError, openStripePortal } from '../lib/billingApi';
 
 type AuthMode = 'login' | 'register' | 'reset';
 
@@ -30,20 +32,31 @@ interface AuthModalProps {
   open: boolean;
   onClose: () => void;
   initialMode?: AuthMode;
+  contextMessage?: string | null;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   open,
   onClose,
   initialMode = 'login',
+  contextMessage = null,
 }) => {
-  const { user, emailVerified, cloudProfile, refreshAuthUser } = useAuth();
+  const {
+    user,
+    emailVerified,
+    cloudProfile,
+    entitlements,
+    entitlementsStatus,
+    billingAccount,
+    refreshAuthUser,
+  } = useAuth();
 
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -226,6 +239,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  const handleOpenBillingPortal = async () => {
+    if (!user || !emailVerified || !billingAccount.hasBillingCustomer || portalLoading) {
+      return;
+    }
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setPortalLoading(true);
+    try {
+      await openStripePortal(user, billingAccount.hasBillingCustomer);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof BillingApiError
+          ? err.message
+          : 'No se pudo abrir el portal de gestión de suscripción.'
+      );
+      setPortalLoading(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
@@ -267,6 +299,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
 
         <div className="p-5 sm:p-6 space-y-5">
+          {contextMessage && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700 leading-relaxed">
+              {contextMessage}
+            </div>
+          )}
+
           {!isFirebaseConfigured && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
               La configuración de Firebase no está disponible en este entorno. Las calculadoras siguen funcionando localmente.
@@ -356,20 +394,69 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <div className="border-t border-slate-200 pt-3 flex items-start gap-2 text-xs text-slate-600">
                     <Cloud className="h-4 w-4 text-[#0E7C5B] shrink-0 mt-0.5" />
                     <span>
-                      Tus escenarios del comparador y el progreso de los checklists del Kit se sincronizan automáticamente con tu cuenta.
+                      Tu correo está verificado. La sincronización en la nube se habilita automáticamente con Premium (escenarios) y Kit de Compra (checklists).
                     </span>
                   </div>
                 )}
               </div>
 
               {/* Estado de acceso comercial */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600 space-y-1">
-                <div className="font-semibold text-[#0B1B32]">
-                  Modalidad comercial actual
+              <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#0B1B32]">
+                    Estado comercial verificado
+                  </span>
+                  {entitlementsStatus === 'loading' && (
+                    <span className="text-[11px] text-slate-400">Comprobando...</span>
+                  )}
                 </div>
-                <p>
-                  Acceso completo en fase previa a la activación de pagos con Stripe. Cuando se habilite el checkout, tu cuenta conservará tus escenarios e historial.
-                </p>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span>Suscripción Premium (7,99 €/mes)</span>
+                    <span
+                      className={`font-semibold ${
+                        entitlements.activePlan === 'premium'
+                          ? 'text-[#0E7C5B]'
+                          : 'text-slate-500'
+                      }`}
+                    >
+                      {entitlements.activePlan === 'premium' ? 'Activa' : 'Plan Gratis'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Kit de compra de vivienda (29 € único)</span>
+                    <span
+                      className={`font-semibold ${
+                        entitlements.hasPurchasedKit
+                          ? 'text-[#0E7C5B]'
+                          : 'text-slate-500'
+                      }`}
+                    >
+                      {entitlements.hasPurchasedKit ? 'Adquirido' : 'No adquirido'}
+                    </span>
+                  </div>
+                </div>
+
+                {billingAccount.cancelAtPeriodEnd && entitlements.activePlan === 'premium' && (
+                  <p className="text-[11px] text-amber-800">
+                    Tu suscripción tiene cancelación programada al finalizar el periodo actual.
+                  </p>
+                )}
+
+                {emailVerified && billingAccount.hasBillingCustomer && (
+                  <button
+                    type="button"
+                    disabled={portalLoading || submitting}
+                    onClick={handleOpenBillingPortal}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-100 disabled:opacity-50 transition-colors"
+                  >
+                    <CreditCard className="h-3.5 w-3.5 text-[#0E7C5B]" />
+                    {portalLoading
+                      ? 'Abriendo portal de Stripe...'
+                      : 'Gestionar suscripción y facturación'}
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-3 pt-1">

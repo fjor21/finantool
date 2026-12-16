@@ -21,6 +21,12 @@ import {
   createStripeWebhookRouter,
   type StripeWebhookDeps,
 } from './src/server/stripeWebhook.ts';
+import {
+  createComparatorRouter,
+  createKitRouter,
+  type ComparatorRouterDeps,
+  type KitRouterDeps,
+} from './src/server/commercialFeatureRoutes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,6 +37,8 @@ export interface ServerOptions {
   accountDeps?: AccountRouterDeps;
   stripeDeps?: StripeRouterDeps;
   stripeWebhookDeps?: StripeWebhookDeps;
+  kitDeps?: KitRouterDeps;
+  comparatorDeps?: ComparatorRouterDeps;
 }
 
 export function resolvePort(rawPort = process.env.PORT): number {
@@ -87,6 +95,8 @@ export async function createApp(
     createStripeWebhookRouter(options.stripeWebhookDeps)
   );
   app.use('/api/stripe', createStripeRouter(options.stripeDeps));
+  app.use('/api/kit', createKitRouter(options.kitDeps));
+  app.use('/api/comparator', createComparatorRouter(options.comparatorDeps));
 
   // Ensure unmatched /api/* routes return JSON 404 instead of falling back to index.html
   app.all('/api/*', (_req: Request, res: Response) => {

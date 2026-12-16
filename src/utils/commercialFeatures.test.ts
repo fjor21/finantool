@@ -178,14 +178,28 @@ function approxEqual(actual: number, expected: number, tolerance = 0.02, label =
   assert.ok(lines[1].includes('250000,00'), 'Debe usar coma decimal española');
 }
 
-// 3. Sistema de permisos (Entitlements)
+// 3. Sistema de permisos (Entitlements estrictos verificados por servidor)
 {
-  const prelaunch = resolveUserEntitlements();
-  assert.equal(prelaunch.source, 'prelaunch_open');
-  assert.equal(canAccessFeature(prelaunch, 'property_comparator'), true);
-  assert.equal(canAccessFeature(prelaunch, 'csv_export'), true);
-  assert.equal(canAccessFeature(prelaunch, 'scenario_history'), true);
-  assert.equal(canAccessFeature(prelaunch, 'homebuyer_kit'), true);
+  const unauthenticated = resolveUserEntitlements();
+  assert.equal(unauthenticated.source, 'unauthenticated');
+  assert.equal(unauthenticated.activePlan, 'free');
+  assert.equal(unauthenticated.hasPurchasedKit, false);
+  assert.equal(canAccessFeature(unauthenticated, 'property_comparator'), false);
+  assert.equal(canAccessFeature(unauthenticated, 'csv_export'), false);
+  assert.equal(canAccessFeature(unauthenticated, 'scenario_history'), false);
+  assert.equal(canAccessFeature(unauthenticated, 'cloud_sync'), false);
+  assert.equal(canAccessFeature(unauthenticated, 'homebuyer_kit'), false);
+
+  // Intento de manipulación en cliente sin source='stripe_verified'
+  const tamperedClient = resolveUserEntitlements({
+    activePlan: 'premium',
+    hasPurchasedKit: true,
+    source: 'unauthenticated',
+  });
+  assert.equal(tamperedClient.activePlan, 'free');
+  assert.equal(tamperedClient.hasPurchasedKit, false);
+  assert.equal(canAccessFeature(tamperedClient, 'property_comparator'), false);
+  assert.equal(canAccessFeature(tamperedClient, 'homebuyer_kit'), false);
 
   const freeVerified = resolveUserEntitlements({
     source: 'stripe_verified',
@@ -194,16 +208,23 @@ function approxEqual(actual: number, expected: number, tolerance = 0.02, label =
   });
   assert.equal(canAccessFeature(freeVerified, 'property_comparator'), false);
   assert.equal(canAccessFeature(freeVerified, 'csv_export'), false);
+  assert.equal(canAccessFeature(freeVerified, 'scenario_history'), false);
+  assert.equal(canAccessFeature(freeVerified, 'cloud_sync'), false);
   assert.equal(canAccessFeature(freeVerified, 'homebuyer_kit'), false);
 
+  // Kit adquirido NO concede Premium
   const kitVerified = resolveUserEntitlements({
     source: 'stripe_verified',
     activePlan: 'free',
     hasPurchasedKit: true,
   });
   assert.equal(canAccessFeature(kitVerified, 'property_comparator'), false);
+  assert.equal(canAccessFeature(kitVerified, 'csv_export'), false);
+  assert.equal(canAccessFeature(kitVerified, 'scenario_history'), false);
+  assert.equal(canAccessFeature(kitVerified, 'cloud_sync'), false);
   assert.equal(canAccessFeature(kitVerified, 'homebuyer_kit'), true);
 
+  // Premium activo NO incluye el Kit
   const premiumVerified = resolveUserEntitlements({
     source: 'stripe_verified',
     activePlan: 'premium',
@@ -212,6 +233,17 @@ function approxEqual(actual: number, expected: number, tolerance = 0.02, label =
   assert.equal(canAccessFeature(premiumVerified, 'property_comparator'), true);
   assert.equal(canAccessFeature(premiumVerified, 'csv_export'), true);
   assert.equal(canAccessFeature(premiumVerified, 'scenario_history'), true);
+  assert.equal(canAccessFeature(premiumVerified, 'cloud_sync'), true);
+  assert.equal(canAccessFeature(premiumVerified, 'homebuyer_kit'), false);
+
+  // Ambos adquiridos
+  const bothVerified = resolveUserEntitlements({
+    source: 'stripe_verified',
+    activePlan: 'premium',
+    hasPurchasedKit: true,
+  });
+  assert.equal(canAccessFeature(bothVerified, 'property_comparator'), true);
+  assert.equal(canAccessFeature(bothVerified, 'homebuyer_kit'), true);
 }
 
 // 4. Kit de Compra (7 módulos, PDF, CSV y TXT) + Regresión de calculadoras gratuitas

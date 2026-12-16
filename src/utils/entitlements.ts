@@ -4,9 +4,13 @@ export type FeatureKey =
   | 'property_comparator'
   | 'csv_export'
   | 'scenario_history'
+  | 'cloud_sync'
   | 'homebuyer_kit';
 
-export type EntitlementSource = 'prelaunch_open' | 'stripe_verified';
+export type EntitlementSource =
+  | 'stripe_verified'
+  | 'unauthenticated'
+  | 'error';
 
 export interface UserEntitlements {
   activePlan: BillingPlanId;
@@ -14,24 +18,32 @@ export interface UserEntitlements {
   source: EntitlementSource;
 }
 
+export const EMPTY_FREE_ENTITLEMENTS: UserEntitlements = {
+  activePlan: 'free',
+  hasPurchasedKit: false,
+  source: 'unauthenticated',
+};
+
 const PREMIUM_FEATURES: ReadonlySet<FeatureKey> = new Set([
   'property_comparator',
   'csv_export',
   'scenario_history',
+  'cloud_sync',
 ]);
 
 /**
- * Resuelve los permisos activos del usuario.
- * En fase previa a la activación de Stripe y autenticación, todas las utilidades
- * están habilitadas sin restricciones de pago. Al conectar Stripe + Auth,
- * bastará con pasar el estado verificado del backend con source = 'stripe_verified'.
+ * Resuelve los permisos activos exclusivamente a partir del estado verificado
+ * por el servidor (`source === 'stripe_verified'`).
+ * Cualquier otro estado mantiene bloqueadas las funciones de pago.
  */
 export function resolveUserEntitlements(
-  serverState?: Partial<UserEntitlements>
+  serverState?: Partial<UserEntitlements> | null
 ): UserEntitlements {
   if (serverState?.source === 'stripe_verified') {
+    const activePlan: BillingPlanId =
+      serverState.activePlan === 'premium' ? 'premium' : 'free';
     return {
-      activePlan: serverState.activePlan ?? 'free',
+      activePlan,
       hasPurchasedKit: Boolean(serverState.hasPurchasedKit),
       source: 'stripe_verified',
     };
@@ -40,7 +52,7 @@ export function resolveUserEntitlements(
   return {
     activePlan: 'free',
     hasPurchasedKit: false,
-    source: 'prelaunch_open',
+    source: serverState?.source === 'error' ? 'error' : 'unauthenticated',
   };
 }
 
@@ -48,15 +60,17 @@ export function canAccessFeature(
   entitlements: UserEntitlements,
   feature: FeatureKey
 ): boolean {
-  if (entitlements.source === 'prelaunch_open') {
-    return true;
+  if (entitlements.source !== 'stripe_verified') {
+    return false;
   }
 
   if (feature === 'homebuyer_kit') {
-    return entitlements.hasPurchasedKit || entitlements.activePlan === 'premium';
+    // Regla comercial: el Kit (29 €) es independiente; Premium NO lo incluye.
+    return entitlements.hasPurchasedKit === true;
   }
 
   if (PREMIUM_FEATURES.has(feature)) {
+    // Regla comercial: comprar el Kit NO concede Premium.
     return entitlements.activePlan === 'premium';
   }
 

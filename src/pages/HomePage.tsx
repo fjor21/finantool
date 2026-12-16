@@ -28,7 +28,7 @@ interface HomePageProps {
     onboardingCompleted?: boolean;
   }) => void;
   user?: User | null;
-  onOpenAuth?: (mode?: 'login' | 'register') => void;
+  onOpenAuth?: (mode?: 'login' | 'register', contextMessage?: string) => void;
 }
 
 const HERO_IMAGE_PATH = '/src/assets/images/hero_spanish_home_1797359334278.jpg';
@@ -468,7 +468,11 @@ export const HomePage: React.FC<HomePageProps> = ({
       </section>
 
       {/* Precios en Home */}
-      <PricingSection compact onNavigate={onNavigate} />
+      <PricingSection
+        compact
+        onNavigate={onNavigate}
+        onOpenAuth={onOpenAuth}
+      />
     </div>
   );
 };

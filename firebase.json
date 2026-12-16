@@ -1,0 +1,7 @@
+{
+  "firestore": {
+    "database": "ai-studio-finantool-ed3fd040-1212-4181-9736-de5c621d3534",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}

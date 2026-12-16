@@ -11,7 +11,7 @@ import {
   calculatePurchaseCosts,
 } from './utils/finance';
 import { generateFinancialReportPdf } from './utils/pdfReport';
-import { canAccessFeature, resolveUserEntitlements } from './utils/entitlements';
+import { canAccessFeature } from './utils/entitlements';
 import { PropertyScenarioInput } from './utils/scenarios';
 import { useFinanToolState } from './hooks/useFinanToolState';
 import { useScenariosStore } from './hooks/useScenariosStore';
@@ -19,6 +19,8 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthModal } from './components/AuthModal';
 import { CalculatorWorkspaceBar } from './components/CalculatorWorkspaceBar';
+import { FeaturePaywall } from './components/FeaturePaywall';
+import { type CheckoutReturnState } from './components/PricingSection';
 import { HomePage } from './pages/HomePage';
 import { MortgageCalculatorPage } from './pages/MortgageCalculatorPage';
 import { PurchaseCostsPage } from './pages/PurchaseCostsPage';
@@ -38,36 +40,72 @@ const NAV_ITEMS: { route: AppRoute; label: string }[] = [
   { route: 'precios', label: 'Precios' },
 ];
 
-function routeFromHash(): AppRoute {
-  if (typeof window === 'undefined') return 'inicio';
-  const hash = window.location.hash.replace('#', '').toLowerCase();
-  if (
-    hash === 'inicio' ||
-    hash === 'resumen' ||
-    hash === 'hipoteca' ||
-    hash === 'gastos' ||
-    hash === 'ahorro' ||
-    hash === 'comparador' ||
-    hash === 'kit' ||
-    hash === 'precios' ||
-    hash === 'privacidad' ||
-    hash === 'terminos'
-  ) {
-    return hash;
+const VALID_ROUTES = new Set<AppRoute>([
+  'inicio',
+  'resumen',
+  'hipoteca',
+  'gastos',
+  'ahorro',
+  'comparador',
+  'kit',
+  'precios',
+  'privacidad',
+  'terminos',
+]);
+
+function parseLocationRouteAndReturn(): {
+  route: AppRoute;
+  checkoutReturn: CheckoutReturnState | null;
+} {
+  if (typeof window === 'undefined') {
+    return { route: 'inicio', checkoutReturn: null };
   }
-  return 'inicio';
+
+  const rawHash = window.location.hash.replace(/^#/, '');
+  const [hashPathPart, hashQueryPart] = rawHash.split('?');
+  const normalizedRoute = (hashPathPart || '').toLowerCase() as AppRoute;
+  const route: AppRoute = VALID_ROUTES.has(normalizedRoute)
+    ? normalizedRoute
+    : 'inicio';
+
+  const params = new URLSearchParams(
+    hashQueryPart || window.location.search.replace(/^\?/, '')
+  );
+  const checkoutParam = params.get('checkout');
+  const sessionIdParam = params.get('session_id');
+  const portalParam = params.get('portal');
+
+  let checkoutReturn: CheckoutReturnState | null = null;
+  if (checkoutParam === 'success' || checkoutParam === 'cancel') {
+    checkoutReturn = {
+      checkout: checkoutParam,
+      sessionId: sessionIdParam,
+    };
+  } else if (portalParam === 'return') {
+    checkoutReturn = { portalReturn: true };
+  }
+
+  return { route, checkoutReturn };
 }
 
 function AppShell() {
-  const [route, setRoute] = useState<AppRoute>(routeFromHash);
+  const initialLocation = parseLocationRouteAndReturn();
+  const [route, setRoute] = useState<AppRoute>(initialLocation.route);
+  const [checkoutReturn, setCheckoutReturn] =
+    useState<CheckoutReturnState | null>(initialLocation.checkoutReturn);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const [authContextMessage, setAuthContextMessage] = useState<string | null>(null);
 
-  const { user, authReady, cloudProfile } = useAuth();
+  const { user, authReady, emailVerified, cloudProfile, entitlements } = useAuth();
 
-  const openAuthModal = (mode: 'login' | 'register' = 'login') => {
+  const openAuthModal = (
+    mode: 'login' | 'register' = 'login',
+    contextMessage?: string
+  ) => {
     setAuthModalMode(mode);
+    setAuthContextMessage(contextMessage ?? null);
     setMobileMenuOpen(false);
     setAuthModalOpen(true);
   };
@@ -81,6 +119,9 @@ function AppShell() {
     resetSection,
   } = useFinanToolState();
 
+  const canSyncCloudScenarios =
+    emailVerified && canAccessFeature(entitlements, 'cloud_sync');
+
   const {
     scenarios,
     comparedScenarios,
@@ -92,17 +133,26 @@ function AppShell() {
     toggleComparator,
     deleteScenario,
     resetScenarios,
-  } = useScenariosStore(user, authReady);
-
-  const entitlements = resolveUserEntitlements();
+  } = useScenariosStore(user, authReady, canSyncCloudScenarios);
 
   useEffect(() => {
     const onHashChange = () => {
-      setRoute(routeFromHash());
+      const parsed = parseLocationRouteAndReturn();
+      setRoute(parsed.route);
+      if (parsed.checkoutReturn) {
+        setCheckoutReturn(parsed.checkoutReturn);
+      }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  const clearCheckoutReturn = () => {
+    setCheckoutReturn(null);
+    if (typeof window !== 'undefined') {
+      window.location.hash = 'precios';
+    }
+  };
 
   const navigateTo = (target: AppRoute) => {
     setRoute(target);
@@ -426,7 +476,7 @@ function AppShell() {
           />
         )}
         {route === 'comparador' &&
-          canAccessFeature(entitlements, 'property_comparator') && (
+          (canAccessFeature(entitlements, 'property_comparator') ? (
             <ComparatorPage
               scenarios={scenarios}
               comparedScenarios={comparedScenarios}
@@ -443,20 +493,41 @@ function AppShell() {
               canManageHistory={canAccessFeature(entitlements, 'scenario_history')}
               syncStatus={syncStatus}
               syncError={syncError}
-              onOpenAuth={() => setAuthModalOpen(true)}
+              onOpenAuth={() => openAuthModal('login')}
             />
-          )}
-        {route === 'kit' && canAccessFeature(entitlements, 'homebuyer_kit') && (
-          <HomebuyerKitPage
-            state={state}
-            comparedScenarios={comparedScenarios}
+          ) : (
+            <FeaturePaywall
+              feature="comparator"
+              onNavigate={navigateTo}
+              onOpenAuth={openAuthModal}
+            />
+          ))}
+        {route === 'kit' &&
+          (canAccessFeature(entitlements, 'homebuyer_kit') ? (
+            <HomebuyerKitPage
+              state={state}
+              comparedScenarios={comparedScenarios}
+              onNavigate={navigateTo}
+              user={user}
+              authReady={authReady}
+              hasKitEntitlement
+              onOpenAuth={() => openAuthModal('login')}
+            />
+          ) : (
+            <FeaturePaywall
+              feature="kit"
+              onNavigate={navigateTo}
+              onOpenAuth={openAuthModal}
+            />
+          ))}
+        {route === 'precios' && (
+          <PricingPage
             onNavigate={navigateTo}
-            user={user}
-            authReady={authReady}
-            onOpenAuth={() => setAuthModalOpen(true)}
+            onOpenAuth={openAuthModal}
+            checkoutReturn={checkoutReturn}
+            onClearCheckoutReturn={clearCheckoutReturn}
           />
         )}
-        {route === 'precios' && <PricingPage onNavigate={navigateTo} />}
         {route === 'privacidad' && (
           <PrivacyPolicyPage onNavigate={navigateTo} />
         )}
@@ -555,8 +626,12 @@ function AppShell() {
 
       <AuthModal
         open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setAuthContextMessage(null);
+        }}
         initialMode={authModalMode}
+        contextMessage={authContextMessage}
       />
     </div>
   );

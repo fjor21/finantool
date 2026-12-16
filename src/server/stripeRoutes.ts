@@ -9,6 +9,9 @@ import {
 import {
   classifyFirestoreServerError,
   getAdminDb,
+  readUserEntitlementsFromFirestore,
+  resolveServerEntitlementsFromUserData,
+  type ServerAccountEntitlements,
   type ServerStripeUserProfileFields,
 } from './firebaseAdmin.ts';
 import {
@@ -20,6 +23,16 @@ import {
   type StripeServerConfig,
 } from './stripeClient.ts';
 
+export interface StripeCheckoutSessionRetrieveResult {
+  id: string;
+  status: string | null;
+  payment_status: string;
+  mode: string | null;
+  client_reference_id: string | null;
+  metadata?: Record<string, string> | null;
+  livemode?: boolean;
+}
+
 export interface StripeCheckoutApiClient {
   customers: {
     create: (
@@ -30,6 +43,7 @@ export interface StripeCheckoutApiClient {
   checkout: {
     sessions: {
       create: (params: Record<string, unknown>) => Promise<{ id: string; url: string | null }>;
+      retrieve?: (id: string) => Promise<StripeCheckoutSessionRetrieveResult>;
     };
   };
   billingPortal: {
@@ -59,6 +73,7 @@ export interface StripeRouterDeps {
   verifyToken?: VerifyIdTokenFn;
   getStripe?: () => { stripe: StripeCheckoutApiClient; config: StripeServerConfig };
   store?: StripeUserStore;
+  readEntitlements?: (uid: string) => Promise<ServerAccountEntitlements>;
 }
 
 function createFirestoreStripeUserStore(): StripeUserStore {
@@ -146,6 +161,15 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
         config: StripeServerConfig;
       });
   const store = deps.store ?? createFirestoreStripeUserStore();
+  const readEntitlements =
+    deps.readEntitlements ??
+    (deps.store
+      ? async (uid: string) =>
+          resolveServerEntitlementsFromUserData(
+            uid,
+            (await store.getUserProfile(uid)) as Record<string, unknown> | undefined
+          )
+      : readUserEntitlementsFromFirestore);
 
   router.use(express.json({ limit: '16kb' }));
 
@@ -402,6 +426,130 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
         res.status(502).json({
           error: 'No se pudo abrir el portal de gestión de suscripción.',
           code: 'STRIPE_PORTAL_ERROR',
+        });
+      }
+    }
+  );
+
+  router.get(
+    '/checkout-session-status',
+    authMiddleware,
+    requireEmailVerified,
+    async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+      const uid = req.auth?.uid;
+      if (!uid) {
+        res.status(401).json({
+          error: 'Autenticación requerida.',
+          code: 'AUTH_REQUIRED',
+        });
+        return;
+      }
+
+      const rawSessionId =
+        typeof req.query.session_id === 'string' ? req.query.session_id.trim() : '';
+
+      if (/^cs_live_/i.test(rawSessionId)) {
+        res.status(403).json({
+          error: 'Las sesiones LIVE de Stripe están bloqueadas en modo TEST.',
+          code: 'STRIPE_LIVE_EVENT_REJECTED',
+        });
+        return;
+      }
+
+      if (!/^cs_test_[a-zA-Z0-9_]+$/.test(rawSessionId)) {
+        res.status(400).json({
+          error: 'El parámetro session_id no es una sesión de prueba válida.',
+          code: 'INVALID_CHECKOUT_SESSION_ID',
+        });
+        return;
+      }
+
+      try {
+        const { stripe } = resolveStripe();
+        if (typeof stripe.checkout.sessions.retrieve !== 'function') {
+          res.status(503).json({
+            error: 'La consulta de sesión de Stripe no está disponible en este entorno.',
+            code: 'STRIPE_RETRIEVE_UNAVAILABLE',
+          });
+          return;
+        }
+
+        const session = await stripe.checkout.sessions.retrieve(rawSessionId);
+        if (session.livemode === true) {
+          res.status(403).json({
+            error: 'Las sesiones LIVE de Stripe están bloqueadas en modo TEST.',
+            code: 'STRIPE_LIVE_EVENT_REJECTED',
+          });
+          return;
+        }
+
+        const sessionOwner =
+          session.client_reference_id || session.metadata?.firebaseUid || null;
+        if (sessionOwner !== uid) {
+          res.status(403).json({
+            error: 'La sesión de pago no pertenece a la cuenta autenticada.',
+            code: 'CHECKOUT_SESSION_FORBIDDEN',
+          });
+          return;
+        }
+
+        const rawProduct = session.metadata?.product;
+        const product: StripeProductKey | null =
+          rawProduct === 'premium' || rawProduct === 'kit'
+            ? rawProduct
+            : session.mode === 'subscription'
+              ? 'premium'
+              : session.mode === 'payment'
+                ? 'kit'
+                : null;
+
+        // Read-only: entitlements MUST ONLY come from Firestore as written by webhook.
+        const entitlements = await readEntitlements(uid);
+        const webhookConfirmed =
+          product === 'premium'
+            ? entitlements.plan === 'premium'
+            : product === 'kit'
+              ? entitlements.hasPurchasedKit === true
+              : false;
+
+        const state: 'completed' | 'pending_webhook' | 'expired' =
+          webhookConfirmed
+            ? 'completed'
+            : session.status === 'expired'
+              ? 'expired'
+              : 'pending_webhook';
+
+        res.status(200).json({
+          sessionId: session.id,
+          product,
+          checkoutStatus: session.status,
+          paymentStatus: session.payment_status,
+          webhookConfirmed,
+          state,
+          entitlements,
+        });
+      } catch (error) {
+        if (error instanceof StripeConfigError) {
+          res.status(error.httpStatus).json({
+            error: error.message,
+            code: error.code,
+          });
+          return;
+        }
+
+        const fsErr = classifyFirestoreServerError(error);
+        if (fsErr.isPermissionOrAdcError) {
+          res.status(503).json({
+            error:
+              'El backend no dispone de permisos IAM suficientes sobre Firestore.',
+            code: fsErr.code,
+          });
+          return;
+        }
+
+        res.status(502).json({
+          error: 'No se pudo consultar el estado de la sesión de pago.',
+          code: 'STRIPE_SESSION_STATUS_ERROR',
         });
       }
     }

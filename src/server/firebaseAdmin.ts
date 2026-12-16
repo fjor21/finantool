@@ -63,6 +63,9 @@ export interface ServerAccountEntitlements {
   plan: ServerPlanId;
   subscriptionStatus: ServerSubscriptionStatus;
   hasPurchasedKit: boolean;
+  hasBillingCustomer: boolean;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: string | null;
   entitlements: {
     propertyComparator: boolean;
     csvExport: boolean;
@@ -172,12 +175,24 @@ export function resolveServerEntitlementsFromUserData(
   const plan: ServerPlanId =
     data?.plan === 'premium' && isSubscriptionActive ? 'premium' : 'free';
   const hasPurchasedKit = Boolean(data?.hasPurchasedKit);
+  const hasBillingCustomer =
+    typeof data?.stripeCustomerId === 'string' &&
+    data.stripeCustomerId.trim().length > 0;
+  const cancelAtPeriodEnd = Boolean(data?.cancelAtPeriodEnd);
+  const currentPeriodEnd =
+    typeof data?.currentPeriodEnd === 'string' &&
+    data.currentPeriodEnd.trim().length > 0
+      ? data.currentPeriodEnd.trim()
+      : null;
 
   return {
     uid,
     plan,
     subscriptionStatus,
     hasPurchasedKit,
+    hasBillingCustomer,
+    cancelAtPeriodEnd,
+    currentPeriodEnd,
     entitlements: computeEntitlementFlags(plan, hasPurchasedKit),
     source: 'firestore_server',
   };

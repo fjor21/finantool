@@ -16,6 +16,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { CloudSyncStatus } from '../hooks/useScenariosStore';
+import { useAuth } from '../contexts/AuthContext';
+import { BillingApiError, downloadProtectedComparatorCsv } from '../lib/billingApi';
 import {
   AppRoute,
   MortgageInputs,
@@ -27,7 +29,6 @@ import {
   PropertyScenarioInput,
   SavedScenarioRecord,
   calculatePropertyScenario,
-  downloadScenariosCsv,
   formatIsoDateES,
   validatePropertyScenario,
 } from '../utils/scenarios';
@@ -89,11 +90,15 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
   syncError = null,
   onOpenAuth,
 }) => {
+  const { user } = useAuth();
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formState, setFormState] =
     useState<PropertyScenarioInput>(EMPTY_SCENARIO_FORM);
   const [addToComparatorOnCreate, setAddToComparatorOnCreate] = useState(true);
+  const [exportingMode, setExportingMode] = useState<'compared' | 'all' | null>(
+    null
+  );
   const [feedback, setFeedback] = useState<{
     type: 'info' | 'warning' | 'success';
     text: string;
@@ -205,24 +210,31 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
     }
   };
 
-  const handleExportCsv = (mode: 'compared' | 'all') => {
+  const handleExportCsv = async (mode: 'compared' | 'all') => {
+    if (exportingMode) return;
     const dataset = mode === 'compared' ? comparedScenarios : scenarios;
     if (dataset.length === 0) {
       showNotice('warning', 'No hay escenarios disponibles para exportar.');
       return;
     }
-    downloadScenariosCsv(
-      dataset,
-      mode === 'compared'
-        ? 'FinanTool-Comparador-Viviendas'
-        : 'FinanTool-Historial-Escenarios'
-    );
-    showNotice(
-      'success',
-      `Exportado archivo CSV compatible con Excel (${dataset.length} ${
-        dataset.length === 1 ? 'escenario' : 'escenarios'
-      }).`
-    );
+    setExportingMode(mode);
+    try {
+      await downloadProtectedComparatorCsv(user, mode, dataset);
+      showNotice(
+        'success',
+        `Exportado archivo CSV compatible con Excel (${dataset.length} ${
+          dataset.length === 1 ? 'escenario' : 'escenarios'
+        }).`
+      );
+    } catch (error) {
+      const msg =
+        error instanceof BillingApiError
+          ? error.message
+          : 'No se pudo exportar el archivo CSV desde el servidor.';
+      showNotice('warning', msg);
+    } finally {
+      setExportingMode(null);
+    }
   };
 
   return (
@@ -231,7 +243,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 border-b border-slate-200 pb-6">
         <div className="space-y-2 max-w-2xl">
           <p className="text-xs font-medium text-[#0E7C5B]">
-            Herramientas Premium · Acceso abierto previo a la activación de Stripe
+            FinanTool Premium · Comparador e historial en la nube
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32] text-balance">
             Comparador de hasta 5 viviendas e historial de escenarios
@@ -533,21 +545,25 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => handleExportCsv('compared')}
-                disabled={comparedItems.length === 0}
+                onClick={() => void handleExportCsv('compared')}
+                disabled={comparedItems.length === 0 || exportingMode !== null}
                 className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-[#0E7C5B]" />
-                Exportar comparador CSV
+                {exportingMode === 'compared'
+                  ? 'Exportando...'
+                  : 'Exportar comparador CSV'}
               </button>
               <button
                 type="button"
-                onClick={() => handleExportCsv('all')}
-                disabled={scenarios.length === 0}
+                onClick={() => void handleExportCsv('all')}
+                disabled={scenarios.length === 0 || exportingMode !== null}
                 className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5 text-slate-600" />
-                Exportar historial completo CSV
+                {exportingMode === 'all'
+                  ? 'Exportando...'
+                  : 'Exportar historial completo CSV'}
               </button>
             </div>
           )}

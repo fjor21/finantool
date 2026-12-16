@@ -22,7 +22,7 @@ export const TermsOfUsePage: React.FC<TermsOfUsePageProps> = ({
 
       <header className="border-b border-slate-200 pb-6 space-y-2">
         <p className="text-xs font-medium text-slate-500">
-          Documento informativo provisional · Versión previa al lanzamiento comercial
+          Condiciones generales de uso · FinanTool
         </p>
         <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32]">
           Términos de Uso
@@ -37,8 +37,7 @@ export const TermsOfUsePage: React.FC<TermsOfUsePageProps> = ({
           <p>
             FinanTool ofrece calculadoras y simuladores de planificación financiera personal
             orientados a estimar capacidad hipotecaria, gastos orientativos de compraventa de
-            vivienda en España y plazos de ahorro. Estos términos provisionales serán actualizados
-            con los datos registrales completos antes del lanzamiento comercial de pago.
+            vivienda en España y plazos de ahorro.
           </p>
         </section>
 
@@ -68,12 +67,15 @@ export const TermsOfUsePage: React.FC<TermsOfUsePageProps> = ({
 
         <section className="space-y-2">
           <h2 className="font-display text-base font-semibold text-[#0B1B32]">
-            4. Planes y estado de los pagos
+            4. Planes gratuitos, suscripción Premium y Kit de compra
           </h2>
           <p>
-            El acceso a las calculadoras básicas es gratuito. Las modalidades Premium y Kit de
-            compra se muestran con carácter informativo y no permiten realizar cobros ni
-            contrataciones reales hasta que se active oficialmente la pasarela de pago.
+            Las calculadoras básicas, el resumen financiero y el informe PDF básico son gratuitos y no
+            requieren registro. La suscripción FinanTool Premium (7,99 €/mes) desbloquea el comparador
+            de hasta 5 viviendas, historial, exportación CSV y sincronización en la nube, y no incluye
+            el Kit de compra. El Kit de compra de vivienda (29 € pago único) se adquiere de forma
+            independiente y no concede acceso a Premium. Los cobros en entorno de pruebas se gestionan
+            exclusivamente a través de Stripe Checkout y el portal de cliente.
           </p>
         </section>
       </div>
