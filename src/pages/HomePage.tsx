@@ -112,21 +112,28 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => onNavigate('hipoteca')}
+                  onClick={() => onNavigate('plan')}
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0E7C5B] px-6 py-3.5 text-sm font-semibold text-white hover:bg-[#0B664B] transition-colors whitespace-nowrap shrink-0"
                 >
-                  Calcula cuánto puedes comprar
+                  Crear mi plan de compra
                   <ArrowRight className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate('resumen')}
+                  onClick={() => onNavigate('hipoteca')}
                   className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
                 >
-                  Resumen financiero
+                  Calcular hipoteca
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('resumen')}
+                  className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-sm font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                >
+                  Resumen
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">

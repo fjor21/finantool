@@ -14,6 +14,12 @@ import {
   translateFirebaseAuthError,
 } from './firebase';
 import { sanitizeFirestoreId } from './firestoreSync';
+import {
+  mergePurchasePlansSnapshot,
+  mergeSavingsSnapshots,
+  sanitizeCompletedTasksForTier,
+} from './purchasePlanSync';
+import { createDefaultPurchasePlanInputs } from '../utils/purchasePlanEngine';
 
 const EXPECTED_PROJECT_ID = 'canvas-smile-8vg3r';
 const EXPECTED_AUTH_DOMAIN = 'canvas-smile-8vg3r.firebaseapp.com';
@@ -62,11 +68,112 @@ async function run() {
   assert.ok(rulesText.includes('resource.data.uid == request.auth.uid'));
   assert.ok(rulesText.includes('hasActiveServerPremium(userId)'));
   assert.ok(rulesText.includes('hasServerPurchasedKit(userId)'));
+  assert.ok(rulesText.includes('match /purchasePlans/{planId}'));
+  assert.ok(rulesText.includes('match /savingsHistory/{entryId}'));
+  assert.ok(rulesText.includes("planId == 'primary' || hasActiveServerPremium(userId)"));
+  assert.ok(rulesText.includes('incoming().completedTaskIds.size() <= 3 || hasActiveServerPremium(userId)'));
 
-  // 5. Validate firestoreSync.ts query enforcement & race-condition deduplication
+  // 5. Validate firestoreSync.ts and purchasePlanSync.ts query enforcement & isolation
   const syncText = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/firestoreSync.ts'), 'utf8');
   assert.ok(syncText.includes("where('uid', '==', user.uid)"));
   assert.ok(syncText.includes('inFlightProfileEnsures'));
+
+  const planSyncText = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/purchasePlanSync.ts'), 'utf8');
+  assert.ok(planSyncText.includes("where('uid', '==', user.uid)"));
+  assert.ok(planSyncText.includes("doc(db, 'users', user.uid, 'purchasePlans', 'primary')"));
+
+  // 5b. Safe purchasePlanSync local-to-cloud migration & deduplication invariants
+  const localPrimary = createDefaultPurchasePlanInputs({
+    id: 'primary',
+    name: 'Plan local editado',
+    targetPropertyPrice: 265000,
+    wizardCompleted: true,
+    updatedAt: '2026-12-02T10:00:00.000Z',
+  });
+  const localDraftOnly = createDefaultPurchasePlanInputs({
+    id: 'primary',
+    name: 'Borrador editado',
+    wizardCompleted: false,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:05:00.000Z',
+  });
+  const emptyCloudFirstSync = mergePurchasePlansSnapshot({
+    cloudPlans: [],
+    localPlans: [localDraftOnly],
+    isPremium: false,
+    syncMeta: {
+      migratedPlanIds: [],
+      dirtyPlanIds: [],
+      pendingDeletedPlanIds: [],
+      dirtySnapshotsByPlanId: {},
+      lastSyncedAt: '',
+    },
+  });
+  assert.equal(emptyCloudFirstSync.mergedPlans.length, 1);
+  assert.equal(emptyCloudFirstSync.plansToUpload.length, 1);
+  assert.equal(emptyCloudFirstSync.plansToUpload[0].plan.id, 'primary');
+
+  // Preserve dirty local edits made during rules_pending even if cloud already has older doc, without duplicating
+  const cloudPrimaryOld = createDefaultPurchasePlanInputs({
+    id: 'primary',
+    name: 'Plan antiguo en nube',
+    targetPropertyPrice: 220000,
+    wizardCompleted: true,
+    updatedAt: '2026-12-01T08:00:00.000Z',
+  });
+  const localSecondaryPending = createDefaultPurchasePlanInputs({
+    id: 'plan_local_sec',
+    name: 'Piso secundario creado en rules_pending',
+    targetPropertyPrice: 310000,
+    wizardCompleted: true,
+  });
+  const alreadyDeletedSec = createDefaultPurchasePlanInputs({
+    id: 'plan_deleted_elsewhere',
+    name: 'Eliminado en otro dispositivo',
+    wizardCompleted: true,
+  });
+  const rulesPendingRecovery = mergePurchasePlansSnapshot({
+    cloudPlans: [cloudPrimaryOld],
+    localPlans: [localPrimary, localSecondaryPending, alreadyDeletedSec],
+    isPremium: true,
+    syncMeta: {
+      migratedPlanIds: ['primary', 'plan_deleted_elsewhere'],
+      dirtyPlanIds: ['primary', 'plan_local_sec'],
+      pendingDeletedPlanIds: [],
+      dirtySnapshotsByPlanId: {},
+      lastSyncedAt: '2026-12-01T09:00:00.000Z',
+    },
+  });
+  assert.equal(rulesPendingRecovery.mergedPlans.length, 2);
+  assert.equal(rulesPendingRecovery.mergedPlans[0].targetPropertyPrice, 265000);
+  assert.ok(rulesPendingRecovery.mergedPlans.some((p) => p.id === 'plan_local_sec'));
+  assert.ok(!rulesPendingRecovery.mergedPlans.some((p) => p.id === 'plan_deleted_elsewhere'));
+  assert.equal(rulesPendingRecovery.plansToUpload.length, 2);
+
+  // Merge savings snapshots without duplicates or losing pending rules_pending snapshots
+  const mergedSnaps = mergeSavingsSnapshots(
+    [{ id: 'sav_1', monthLabel: '2026-10', amountEur: 20000, note: 'Oct', recordedAt: '2026-10-01T00:00:00.000Z' }],
+    [],
+    [
+      { id: 'sav_1', monthLabel: '2026-10', amountEur: 20000, note: 'Oct', recordedAt: '2026-10-01T00:00:00.000Z' },
+      { id: 'sav_2', monthLabel: '2026-11', amountEur: 21500, note: 'Nov', recordedAt: '2026-11-01T00:00:00.000Z' },
+    ]
+  );
+  assert.equal(mergedSnaps.merged.length, 2);
+  assert.equal(mergedSnaps.entriesToUpload.length, 1);
+  assert.equal(mergedSnaps.entriesToUpload[0].id, 'sav_2');
+
+  // Downgrade task sanitization prioritizes free tasks so Free user keeps valid <=3 tasks
+  const downgradedTasks = sanitizeCompletedTasksForTier(
+    ['task-compare-mortgages', 'task-savings-goal', 'task-verify-regional-tax', 'task-financing-capacity', 'task-documentation-base'],
+    false
+  );
+  assert.equal(downgradedTasks.length, 3);
+  assert.deepEqual(downgradedTasks, [
+    'task-savings-goal',
+    'task-financing-capacity',
+    'task-documentation-base',
+  ]);
 
   // 5. Non-destructive live Firestore probe (expects permission-denied on /test/connection due to default-deny rule)
   let firestoreProbeResult = 'unknown';

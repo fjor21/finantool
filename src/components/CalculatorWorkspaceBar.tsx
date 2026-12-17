@@ -9,6 +9,7 @@ interface CalculatorWorkspaceBarProps {
 }
 
 const WORKSPACE_STEPS: { route: AppRoute; step: string; label: string }[] = [
+  { route: 'plan', step: '00.', label: 'Mi plan' },
   { route: 'hipoteca', step: '01.', label: 'Hipoteca' },
   { route: 'gastos', step: '02.', label: 'Gastos de compra' },
   { route: 'ahorro', step: '03.', label: 'Simulador de ahorro' },

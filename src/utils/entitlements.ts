@@ -5,7 +5,12 @@ export type FeatureKey =
   | 'csv_export'
   | 'scenario_history'
   | 'cloud_sync'
-  | 'homebuyer_kit';
+  | 'homebuyer_kit'
+  | 'purchase_plan_multi'
+  | 'purchase_plan_advanced'
+  | 'purchase_plan_pdf'
+  | 'purchase_plan_history'
+  | 'purchase_plan_tasks_full';
 
 export type EntitlementSource =
   | 'stripe_verified'
@@ -29,6 +34,11 @@ const PREMIUM_FEATURES: ReadonlySet<FeatureKey> = new Set([
   'csv_export',
   'scenario_history',
   'cloud_sync',
+  'purchase_plan_multi',
+  'purchase_plan_advanced',
+  'purchase_plan_pdf',
+  'purchase_plan_history',
+  'purchase_plan_tasks_full',
 ]);
 
 /**

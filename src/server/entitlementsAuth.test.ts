@@ -121,6 +121,20 @@ async function run() {
             emailVerified: true,
           };
         }
+        if (token === 'valid-kit-only-token') {
+          return {
+            uid: 'uid_kit',
+            email: 'kit@example.es',
+            emailVerified: true,
+          };
+        }
+        if (token === 'unverified-alice-token') {
+          return {
+            uid: 'uid_alice',
+            email: 'alice@example.es',
+            emailVerified: false,
+          };
+        }
         throw new Error('Invalid or expired Firebase ID token');
       },
       readEntitlements: async (uid: string) => {
@@ -135,6 +149,63 @@ async function run() {
             plan: 'premium',
             subscriptionStatus: 'active',
             hasPurchasedKit: false,
+          });
+        }
+        if (uid === 'uid_kit') {
+          return resolveServerEntitlementsFromUserData('uid_kit', {
+            plan: 'free',
+            subscriptionStatus: 'none',
+            hasPurchasedKit: true,
+          });
+        }
+        return resolveServerEntitlementsFromUserData(uid, undefined);
+      },
+    },
+    purchasePlanDeps: {
+      verifyToken: async (token: string) => {
+        if (token === 'valid-alice-token') {
+          return {
+            uid: 'uid_alice',
+            email: 'alice@example.es',
+            emailVerified: true,
+          };
+        }
+        if (token === 'valid-bob-token') {
+          return {
+            uid: 'uid_bob',
+            email: 'bob@example.es',
+            emailVerified: true,
+          };
+        }
+        if (token === 'valid-kit-only-token') {
+          return {
+            uid: 'uid_kit',
+            email: 'kit@example.es',
+            emailVerified: true,
+          };
+        }
+        if (token === 'unverified-alice-token') {
+          return {
+            uid: 'uid_alice',
+            email: 'alice@example.es',
+            emailVerified: false,
+          };
+        }
+        throw new Error('Invalid or expired Firebase ID token');
+      },
+      readEntitlements: async (uid: string) => {
+        if (uid === 'uid_alice') {
+          return resolveServerEntitlementsFromUserData('uid_alice', {
+            plan: 'premium',
+            subscriptionStatus: 'active',
+            hasPurchasedKit: false,
+          });
+        }
+        if (uid === 'uid_kit') {
+          return resolveServerEntitlementsFromUserData('uid_kit', {
+            plan: 'free',
+            subscriptionStatus: 'none',
+            hasPurchasedKit: true,
           });
         }
         return resolveServerEntitlementsFromUserData(uid, undefined);
@@ -219,6 +290,68 @@ async function run() {
     const serialized = JSON.stringify(permRes.body);
     assert.ok(!serialized.includes('metadata.google.internal'));
     assert.ok(!serialized.includes('private_key'));
+
+    // 4f. Mi plan de compra PDF endpoint security (strict verified Premium only)
+    simulatePermissionError = false;
+    const pdfPayload = JSON.stringify({
+      entitlements: { activePlan: 'premium', source: 'stripe_verified' },
+      plan: {
+        name: 'Plan auditoría',
+        targetPropertyPrice: 230000,
+        desiredFinancingPercent: '',
+      },
+      snapshots: [],
+    });
+
+    const pdfNoAuth = await fetch(`${baseUrl}/api/purchase-plan/report-pdf`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: pdfPayload,
+    });
+    assert.equal(pdfNoAuth.status, 401);
+
+    const pdfUnverified = await fetch(`${baseUrl}/api/purchase-plan/report-pdf`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer unverified-alice-token',
+        'Content-Type': 'application/json',
+      },
+      body: pdfPayload,
+    });
+    assert.equal(pdfUnverified.status, 403);
+    const pdfUnverifiedBody = (await pdfUnverified.json()) as { code?: string };
+    assert.equal(pdfUnverifiedBody.code, 'EMAIL_NOT_VERIFIED');
+
+    // Free user & Kit-only user cannot generate PDF even with tampered body claims
+    for (const token of ['valid-bob-token', 'valid-kit-only-token']) {
+      const pdfForbidden = await fetch(`${baseUrl}/api/purchase-plan/report-pdf`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: pdfPayload,
+      });
+      assert.equal(pdfForbidden.status, 403);
+      const body = (await pdfForbidden.json()) as { code?: string };
+      assert.equal(body.code, 'PREMIUM_REQUIRED');
+    }
+
+    // Verified Premium user gets real PDF bytes
+    const pdfAllowed = await fetch(`${baseUrl}/api/purchase-plan/report-pdf`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer valid-alice-token',
+        'Content-Type': 'application/json',
+      },
+      body: pdfPayload,
+    });
+    assert.equal(pdfAllowed.status, 200);
+    assert.equal(pdfAllowed.headers.get('content-type'), 'application/pdf');
+    const pdfBytes = new Uint8Array(await pdfAllowed.arrayBuffer());
+    const pdfHeader = new TextDecoder().decode(pdfBytes.slice(0, 5));
+    assert.equal(pdfHeader, '%PDF-');
+    assert.ok(pdfBytes.byteLength > 1000);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

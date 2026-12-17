@@ -123,6 +123,194 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPurchasePlan(data, userId, planId) {
+      return data.keys().hasAll([
+          'id',
+          'uid',
+          'name',
+          'monthlyNetHouseholdIncome',
+          'currentSavings',
+          'monthlyHabitualExpenses',
+          'plannedMonthlySavings',
+          'buyersCount',
+          'community',
+          'targetPropertyPrice',
+          'propertyType',
+          'targetPurchaseDate',
+          'desiredFinancingPercent',
+          'annualInterestRate',
+          'durationYears',
+          'annualSavingsYieldPercent',
+          'itpRatePercent',
+          'ivaRatePercent',
+          'ajdRatePercent',
+          'notaryFee',
+          'registryFee',
+          'agencyFee',
+          'appraisalFee',
+          'otherFees',
+          'completedTaskIds',
+          'wizardCompleted',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'uid',
+          'name',
+          'monthlyNetHouseholdIncome',
+          'currentSavings',
+          'monthlyHabitualExpenses',
+          'plannedMonthlySavings',
+          'buyersCount',
+          'community',
+          'targetPropertyPrice',
+          'propertyType',
+          'targetPurchaseDate',
+          'desiredFinancingPercent',
+          'annualInterestRate',
+          'durationYears',
+          'annualSavingsYieldPercent',
+          'itpRatePercent',
+          'ivaRatePercent',
+          'ajdRatePercent',
+          'notaryFee',
+          'registryFee',
+          'agencyFee',
+          'appraisalFee',
+          'otherFees',
+          'completedTaskIds',
+          'wizardCompleted',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == planId
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.monthlyNetHouseholdIncome is number
+        && data.monthlyNetHouseholdIncome > 0
+        && data.monthlyNetHouseholdIncome <= 1000000
+        && data.currentSavings is number
+        && data.currentSavings >= 0
+        && data.currentSavings <= 50000000
+        && data.monthlyHabitualExpenses is number
+        && data.monthlyHabitualExpenses >= 0
+        && data.monthlyHabitualExpenses <= 1000000
+        && data.plannedMonthlySavings is number
+        && data.plannedMonthlySavings >= 0
+        && data.plannedMonthlySavings <= 1000000
+        && data.buyersCount is int
+        && (data.buyersCount == 1 || data.buyersCount == 2)
+        && data.community is string
+        && data.community.size() >= 2
+        && data.community.size() <= 60
+        && data.targetPropertyPrice is number
+        && data.targetPropertyPrice >= 10000
+        && data.targetPropertyPrice <= 10000000
+        && data.propertyType is string
+        && (data.propertyType == 'second-hand' || data.propertyType == 'new')
+        && data.targetPurchaseDate is string
+        && data.targetPurchaseDate.size() == 7
+        && data.targetPurchaseDate.matches('^\\d{4}-(0[1-9]|1[0-2])$')
+        && (
+          data.desiredFinancingPercent == null
+          || (
+            data.desiredFinancingPercent is number
+            && data.desiredFinancingPercent >= 1
+            && data.desiredFinancingPercent <= 100
+          )
+        )
+        && data.annualInterestRate is number
+        && data.annualInterestRate >= 0
+        && data.annualInterestRate <= 25
+        && data.durationYears is int
+        && data.durationYears >= 1
+        && data.durationYears <= 40
+        && data.annualSavingsYieldPercent is number
+        && data.annualSavingsYieldPercent >= 0
+        && data.annualSavingsYieldPercent <= 25
+        && data.itpRatePercent is number
+        && data.itpRatePercent >= 0
+        && data.itpRatePercent <= 25
+        && data.ivaRatePercent is number
+        && data.ivaRatePercent >= 0
+        && data.ivaRatePercent <= 25
+        && data.ajdRatePercent is number
+        && data.ajdRatePercent >= 0
+        && data.ajdRatePercent <= 10
+        && data.notaryFee is number
+        && data.notaryFee >= 0
+        && data.notaryFee <= 200000
+        && data.registryFee is number
+        && data.registryFee >= 0
+        && data.registryFee <= 200000
+        && data.agencyFee is number
+        && data.agencyFee >= 0
+        && data.agencyFee <= 200000
+        && data.appraisalFee is number
+        && data.appraisalFee >= 0
+        && data.appraisalFee <= 200000
+        && data.otherFees is number
+        && data.otherFees >= 0
+        && data.otherFees <= 200000
+        && data.completedTaskIds is list
+        && data.completedTaskIds.size() <= 25
+        && (
+          data.completedTaskIds.size() == 0
+          || (data.completedTaskIds[0] is string && data.completedTaskIds[0].size() <= 64)
+        )
+        && data.wizardCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPurchasePlanSavingsEntry(data, userId, planId, entryId) {
+      return data.keys().hasAll([
+          'id',
+          'uid',
+          'planId',
+          'monthLabel',
+          'amountEur',
+          'note',
+          'recordedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'uid',
+          'planId',
+          'monthLabel',
+          'amountEur',
+          'note',
+          'recordedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == entryId
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.planId is string
+        && isValidId(data.planId)
+        && data.planId == planId
+        && data.monthLabel is string
+        && data.monthLabel.size() == 7
+        && data.monthLabel.matches('^\\d{4}-(0[1-9]|1[0-2])$')
+        && data.amountEur is number
+        && data.amountEur >= 0
+        && data.amountEur <= 50000000
+        && data.note is string
+        && data.note.size() <= 120
+        && data.recordedAt is timestamp;
+    }
+
     function hasActiveServerPremium(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
         && ('plan' in get(/databases/$(database)/documents/users/$(userId)).data)
@@ -252,6 +440,107 @@ service cloud.firestore {
           && hasServerPurchasedKit(userId);
 
         allow delete: if false;
+      }
+
+      match /purchasePlans/{planId} {
+        allow get: if isValidId(userId)
+          && isValidId(planId)
+          && isOwner(userId)
+          && isVerifiedUser()
+          && (planId == 'primary' || hasActiveServerPremium(userId));
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && isVerifiedUser()
+          && resource.data.uid == request.auth.uid
+          && hasActiveServerPremium(userId);
+
+        allow create: if isValidId(userId)
+          && isValidId(planId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && (planId == 'primary' || hasActiveServerPremium(userId))
+          && isValidPurchasePlan(incoming(), userId, planId)
+          && (incoming().completedTaskIds.size() <= 3 || hasActiveServerPremium(userId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(planId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && (planId == 'primary' || hasActiveServerPremium(userId))
+          && isValidPurchasePlan(incoming(), userId, planId)
+          && (incoming().completedTaskIds.size() <= 3 || hasActiveServerPremium(userId))
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'monthlyNetHouseholdIncome',
+            'currentSavings',
+            'monthlyHabitualExpenses',
+            'plannedMonthlySavings',
+            'buyersCount',
+            'community',
+            'targetPropertyPrice',
+            'propertyType',
+            'targetPurchaseDate',
+            'desiredFinancingPercent',
+            'annualInterestRate',
+            'durationYears',
+            'annualSavingsYieldPercent',
+            'itpRatePercent',
+            'ivaRatePercent',
+            'ajdRatePercent',
+            'notaryFee',
+            'registryFee',
+            'agencyFee',
+            'appraisalFee',
+            'otherFees',
+            'completedTaskIds',
+            'wizardCompleted',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId)
+          && isValidId(planId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && (planId == 'primary' || hasActiveServerPremium(userId));
+
+        match /savingsHistory/{entryId} {
+          allow get: if isValidId(userId)
+            && isValidId(planId)
+            && isValidId(entryId)
+            && isOwner(userId)
+            && isVerifiedUser()
+            && hasActiveServerPremium(userId);
+          allow list: if isValidId(userId)
+            && isValidId(planId)
+            && isOwner(userId)
+            && isVerifiedUser()
+            && resource.data.uid == request.auth.uid
+            && hasActiveServerPremium(userId);
+
+          allow create: if isValidId(userId)
+            && isValidId(planId)
+            && isValidId(entryId)
+            && isVerifiedUser()
+            && isOwner(userId)
+            && hasActiveServerPremium(userId)
+            && isValidPurchasePlanSavingsEntry(incoming(), userId, planId, entryId)
+            && incoming().recordedAt == request.time;
+
+          allow update: if false;
+
+          allow delete: if isValidId(userId)
+            && isValidId(planId)
+            && isValidId(entryId)
+            && isVerifiedUser()
+            && isOwner(userId)
+            && hasActiveServerPremium(userId);
+        }
       }
 
       match /purchases/{purchaseId} {

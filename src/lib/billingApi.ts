@@ -2,6 +2,10 @@ import { type User } from 'firebase/auth';
 import { type FinanToolPersistedState } from '../hooks/useFinanToolState';
 import { type SavedScenarioRecord } from '../utils/scenarios';
 import {
+  type PurchasePlanInputs,
+  type PurchasePlanSavingsSnapshot,
+} from '../utils/purchasePlanEngine';
+import {
   EMPTY_FREE_ENTITLEMENTS,
   resolveUserEntitlements,
   type UserEntitlements,
@@ -578,6 +582,48 @@ export async function downloadProtectedComparatorCsv(
   const filename = extractFilenameFromHeader(
     res.headers.get('Content-Disposition'),
     fallback
+  );
+  triggerBrowserBlobDownload(blob, filename);
+}
+
+export async function downloadProtectedPurchasePlanPdf(
+  user: User | null | undefined,
+  plan: PurchasePlanInputs,
+  snapshots: PurchasePlanSavingsSnapshot[] = [],
+  deps: BillingApiDeps = {}
+): Promise<void> {
+  const verifiedUser = requireVerifiedAuthContext(user);
+  const fetchFn = deps.fetchFn ?? fetch;
+  const getIdTokenFn = deps.getIdTokenFn ?? defaultGetIdToken;
+  const token = await getIdTokenFn(verifiedUser, false);
+
+  let res: Response;
+  try {
+    res = await fetchFn('/api/purchase-plan/report-pdf', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ plan, snapshots }),
+    });
+  } catch {
+    throw new BillingApiError(
+      'NETWORK_ERROR',
+      'Error de red al descargar el informe PDF personalizado de Mi plan de compra.',
+      0
+    );
+  }
+
+  if (!res.ok) {
+    throw await parseErrorResponse(res);
+  }
+
+  const blob = await res.blob();
+  const datePart = new Date().toISOString().slice(0, 10);
+  const filename = extractFilenameFromHeader(
+    res.headers.get('Content-Disposition'),
+    `FinanTool-Mi-Plan-Compra-${datePart}.pdf`
   );
   triggerBrowserBlobDownload(blob, filename);
 }

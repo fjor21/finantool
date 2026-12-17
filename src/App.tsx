@@ -29,20 +29,22 @@ import { SavingsSimulatorPage } from './pages/SavingsSimulatorPage';
 import { SummaryDashboardPage } from './pages/SummaryDashboardPage';
 import { ComparatorPage } from './pages/ComparatorPage';
 import { HomebuyerKitPage } from './pages/HomebuyerKitPage';
+import { PurchasePlanPage } from './pages/PurchasePlanPage';
 import { PricingPage } from './pages/PricingPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsOfUsePage } from './pages/TermsOfUsePage';
 
 const NAV_ITEMS: { route: AppRoute; label: string }[] = [
   { route: 'inicio', label: 'Inicio' },
+  { route: 'plan', label: 'Mi plan' },
   { route: 'hipoteca', label: 'Hipoteca' },
   { route: 'gastos', label: 'Gastos' },
-  { route: 'ahorro', label: 'Ahorro' },
   { route: 'precios', label: 'Precios' },
 ];
 
 const VALID_ROUTES = new Set<AppRoute>([
   'inicio',
+  'plan',
   'resumen',
   'hipoteca',
   'gastos',
@@ -240,6 +242,7 @@ function AppShell() {
   };
 
   const isWorkspaceRoute =
+    route === 'plan' ||
     route === 'hipoteca' ||
     route === 'gastos' ||
     route === 'ahorro' ||
@@ -369,6 +372,13 @@ function AppShell() {
             <div className="pt-2 space-y-2">
               <button
                 type="button"
+                onClick={() => navigateTo('ahorro')}
+                className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-[#0B1B32]"
+              >
+                Simulador de ahorro
+              </button>
+              <button
+                type="button"
                 onClick={() => navigateTo('resumen')}
                 className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-[#0B1B32]"
               >
@@ -449,6 +459,13 @@ function AppShell() {
             user={user}
             onOpenAuth={openAuthModal}
             onRequireAuth={handleRequireAuthForProduct}
+          />
+        )}
+        {route === 'plan' && (
+          <PurchasePlanPage
+            finanToolState={state}
+            onNavigate={navigateTo}
+            onOpenAuth={openAuthModal}
           />
         )}
         {route === 'resumen' && (
@@ -571,6 +588,16 @@ function AppShell() {
                   {item.label}
                 </a>
               ))}
+              <a
+                href="#ahorro"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('ahorro');
+                }}
+                className="hover:text-[#0B1B32] whitespace-nowrap"
+              >
+                Ahorro
+              </a>
               <a
                 href="#resumen"
                 onClick={(e) => {

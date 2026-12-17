@@ -428,6 +428,10 @@ async function run() {
       verifyToken: verifyTokenMock,
       readEntitlements: readStoreEntitlements,
     },
+    purchasePlanDeps: {
+      verifyToken: verifyTokenMock,
+      readEntitlements: readStoreEntitlements,
+    },
   });
 
   const server = http.createServer(app);
@@ -1219,6 +1223,89 @@ async function run() {
     assert.ok(kitTxtRes.headers.get('content-type')?.includes('text/plain'));
     const kitTxt = await kitTxtRes.text();
     assert.ok(kitTxt.includes('FINANTOOL'));
+
+    // 7c-bis. Protected «Mi plan de compra» PDF report (/api/purchase-plan/report-pdf)
+    const samplePlanPayload = {
+      plan: {
+        id: 'primary',
+        name: 'Plan Primer Piso Madrid',
+        buyersCount: 2,
+        monthlyNetHouseholdIncome: 3400,
+        currentSavings: 30000,
+        monthlyHabitualExpenses: 1800,
+        plannedMonthlySavings: 1100,
+        community: 'Madrid (Comunidad de)',
+        targetPropertyPrice: 240000,
+        propertyType: 'second-hand',
+        targetPurchaseDate: '2028-06',
+        desiredFinancingPercent: 80,
+        annualInterestRate: 3.1,
+        durationYears: 30,
+        annualSavingsYieldPercent: 2,
+        itpRatePercent: 6,
+        ivaRatePercent: 10,
+        ajdRatePercent: 1,
+        notaryFee: 950,
+        registryFee: 600,
+        agencyFee: 450,
+        appraisalFee: 400,
+        otherFees: 150,
+        completedTaskIds: ['task-savings-goal'],
+      },
+      snapshots: [
+        { monthLabel: '2026-12', amountEur: 30000, note: 'Saldo inicial' },
+      ],
+    };
+
+    const planPdfNoAuth = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/purchase-plan/report-pdf',
+      { body: samplePlanPayload }
+    );
+    assert.equal(planPdfNoAuth.status, 401);
+
+    const planPdfUnverified = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/purchase-plan/report-pdf',
+      {
+        headers: { Authorization: 'Bearer token_unverified' },
+        body: samplePlanPayload,
+      }
+    );
+    assert.equal(planPdfUnverified.status, 403);
+    assert.equal(planPdfUnverified.body.code, 'EMAIL_NOT_VERIFIED');
+
+    // Kit-only user MUST NOT access Premium «Mi plan de compra» PDF!
+    const planPdfKitOnly = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/purchase-plan/report-pdf',
+      {
+        headers: { Authorization: 'Bearer token_kit_only' },
+        body: samplePlanPayload,
+      }
+    );
+    assert.equal(planPdfKitOnly.status, 403);
+    assert.equal(planPdfKitOnly.body.code, 'PREMIUM_REQUIRED');
+
+    // Premium user receives valid PDF
+    const planPdfPremium = await fetch(`${baseUrl}/api/purchase-plan/report-pdf`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token_prem_only',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(samplePlanPayload),
+    });
+    assert.equal(planPdfPremium.status, 200);
+    assert.equal(planPdfPremium.headers.get('content-type'), 'application/pdf');
+    const planPdfBuf = await planPdfPremium.arrayBuffer();
+    assert.equal(
+      new TextDecoder().decode(new Uint8Array(planPdfBuf.slice(0, 5))),
+      '%PDF-'
+    );
 
     // 7d. Frontend billingApi client integration & security guard tests
     const makeFakeFirebaseUser = (
