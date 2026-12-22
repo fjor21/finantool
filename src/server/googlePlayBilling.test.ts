@@ -320,6 +320,21 @@ async function run() {
     if (token === 'id_eve') {
       return { uid: 'uid_eve', email: 'eve@finantool.es', emailVerified: true };
     }
+    if (token === 'id_rest_m') {
+      return { uid: 'uid_rest_m', email: 'restm@finantool.es', emailVerified: true };
+    }
+    if (token === 'id_rest_a') {
+      return { uid: 'uid_rest_a', email: 'resta@finantool.es', emailVerified: true };
+    }
+    if (token === 'id_rest_null_m') {
+      return { uid: 'uid_rest_null_m', email: 'restnm@finantool.es', emailVerified: true };
+    }
+    if (token === 'id_rest_null_a') {
+      return { uid: 'uid_rest_null_a', email: 'restna@finantool.es', emailVerified: true };
+    }
+    if (token === 'id_rest_err') {
+      return { uid: 'uid_rest_err', email: 'resterr@finantool.es', emailVerified: true };
+    }
     throw new Error('Invalid Firebase ID token');
   };
 
@@ -1840,6 +1855,301 @@ async function run() {
     assert.equal(rtdnLinkedEarly.body.planTier, 'PREMIUM');
     assert.equal(ackCalls, ackBeforeLinkedRtdn + 1);
     assert.equal(docs.get('users/uid_eve')!.planTier, 'PREMIUM');
+
+    // -----------------------------------------------------------------------
+    // Case 16 (Sprint 4C.3A): Restoration without basePlanId / with basePlanId: null,
+    // explicit BASE_PLAN_MISMATCH preservation, and UNSUPPORTED_BASE_PLAN handling
+    // -----------------------------------------------------------------------
+    // 16.1 Monthly restoration WITHOUT basePlanId -> 200 + monthly + ack
+    const tokenRestMonthlyOmitted = 'SECRET_PLAY_TOKEN_REST_MONTHLY_OMITTED';
+    secretTokensUsed.push(tokenRestMonthlyOmitted);
+    mockPlayDb.set(tokenRestMonthlyOmitted, {
+      subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+      acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
+      latestOrderId: 'GPA.7700-0001',
+      externalAccountIdentifiers: {
+        obfuscatedExternalAccountId: hashFirebaseUid('uid_rest_m'),
+      },
+      lineItems: [
+        {
+          productId: 'finantool_premium',
+          expiryTime: '2027-02-01T00:00:00.000Z',
+          offerDetails: { basePlanId: 'monthly' },
+          autoRenewingPlan: { autoRenewEnabled: true },
+        },
+      ],
+    });
+    const restMonthlyOmittedRes = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/v1/billing/google-play/verify',
+      {
+        headers: authHeaders('id_rest_m'),
+        body: {
+          purchaseToken: tokenRestMonthlyOmitted,
+          productId: 'finantool_premium',
+        },
+      }
+    );
+    assert.equal(restMonthlyOmittedRes.status, 200);
+    assert.equal(restMonthlyOmittedRes.body.planTier, 'PREMIUM');
+    assert.equal(restMonthlyOmittedRes.body.acknowledged, true);
+    assert.equal(
+      (restMonthlyOmittedRes.body.googlePlaySubscription as Record<string, unknown>)
+        .basePlanId,
+      'monthly'
+    );
+
+    // 16.2 Annual restoration WITHOUT basePlanId -> 200 + annual (never monthly)
+    const tokenRestAnnualOmitted = 'SECRET_PLAY_TOKEN_REST_ANNUAL_OMITTED';
+    secretTokensUsed.push(tokenRestAnnualOmitted);
+    mockPlayDb.set(tokenRestAnnualOmitted, {
+      subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+      acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+      latestOrderId: 'GPA.7700-0002',
+      externalAccountIdentifiers: {
+        obfuscatedExternalAccountId: hashFirebaseUid('uid_rest_a'),
+      },
+      lineItems: [
+        {
+          productId: 'finantool_premium',
+          expiryTime: '2027-12-22T00:00:00.000Z',
+          offerDetails: { basePlanId: 'annual' },
+          autoRenewingPlan: { autoRenewEnabled: true },
+        },
+      ],
+    });
+    const restAnnualOmittedRes = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/v1/billing/google-play/verify',
+      {
+        headers: authHeaders('id_rest_a'),
+        body: {
+          purchaseToken: tokenRestAnnualOmitted,
+          productId: 'finantool_premium',
+        },
+      }
+    );
+    assert.equal(restAnnualOmittedRes.status, 200);
+    assert.equal(restAnnualOmittedRes.body.planTier, 'PREMIUM');
+    assert.equal(
+      (restAnnualOmittedRes.body.googlePlaySubscription as Record<string, unknown>)
+        .basePlanId,
+      'annual'
+    );
+
+    // 16.3 Monthly restoration WITH basePlanId: null -> 200 + monthly
+    const tokenRestMonthlyNull = 'SECRET_PLAY_TOKEN_REST_MONTHLY_NULL';
+    secretTokensUsed.push(tokenRestMonthlyNull);
+    mockPlayDb.set(tokenRestMonthlyNull, {
+      subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+      acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+      latestOrderId: 'GPA.7700-0003',
+      externalAccountIdentifiers: {
+        obfuscatedExternalAccountId: hashFirebaseUid('uid_rest_null_m'),
+      },
+      lineItems: [
+        {
+          productId: 'finantool_premium',
+          expiryTime: '2027-02-01T00:00:00.000Z',
+          offerDetails: { basePlanId: 'monthly' },
+          autoRenewingPlan: { autoRenewEnabled: true },
+        },
+      ],
+    });
+    const restMonthlyNullRes = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/v1/billing/google-play/verify',
+      {
+        headers: authHeaders('id_rest_null_m'),
+        body: {
+          purchaseToken: tokenRestMonthlyNull,
+          productId: 'finantool_premium',
+          basePlanId: null,
+        },
+      }
+    );
+    assert.equal(restMonthlyNullRes.status, 200);
+    assert.equal(restMonthlyNullRes.body.planTier, 'PREMIUM');
+    assert.equal(
+      (restMonthlyNullRes.body.googlePlaySubscription as Record<string, unknown>)
+        .basePlanId,
+      'monthly'
+    );
+
+    // 16.4 Annual restoration WITH basePlanId: null -> 200 + annual
+    const tokenRestAnnualNull = 'SECRET_PLAY_TOKEN_REST_ANNUAL_NULL';
+    secretTokensUsed.push(tokenRestAnnualNull);
+    mockPlayDb.set(tokenRestAnnualNull, {
+      subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+      acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+      latestOrderId: 'GPA.7700-0004',
+      externalAccountIdentifiers: {
+        obfuscatedExternalAccountId: hashFirebaseUid('uid_rest_null_a'),
+      },
+      lineItems: [
+        {
+          productId: 'finantool_premium',
+          expiryTime: '2027-12-22T00:00:00.000Z',
+          offerDetails: { basePlanId: 'annual' },
+          autoRenewingPlan: { autoRenewEnabled: true },
+        },
+      ],
+    });
+    const restAnnualNullRes = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/v1/billing/google-play/verify',
+      {
+        headers: authHeaders('id_rest_null_a'),
+        body: {
+          purchaseToken: tokenRestAnnualNull,
+          productId: 'finantool_premium',
+          basePlanId: null,
+        },
+      }
+    );
+    assert.equal(restAnnualNullRes.status, 200);
+    assert.equal(restAnnualNullRes.body.planTier, 'PREMIUM');
+    assert.equal(
+      (restAnnualNullRes.body.googlePlaySubscription as Record<string, unknown>)
+        .basePlanId,
+      'annual'
+    );
+
+    // 16.5 Explicit mismatch: annual token + explicit basePlanId: "monthly" -> 400 BASE_PLAN_MISMATCH (no ack, no Premium)
+    const tokenErrAnnual = 'SECRET_PLAY_TOKEN_ERR_ANNUAL_MISMATCH';
+    const tokenErrMonthly = 'SECRET_PLAY_TOKEN_ERR_MONTHLY_MISMATCH';
+    const tokenErrMissingBasePlan = 'SECRET_PLAY_TOKEN_ERR_NO_BASEPLAN';
+    const tokenErrUnsupportedPlan = 'SECRET_PLAY_TOKEN_ERR_UNSUPPORTED_PLAN';
+    secretTokensUsed.push(
+      tokenErrAnnual,
+      tokenErrMonthly,
+      tokenErrMissingBasePlan,
+      tokenErrUnsupportedPlan
+    );
+
+    mockPlayDb.set(tokenErrAnnual, {
+      subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+      acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
+      lineItems: [
+        {
+          productId: 'finantool_premium',
+          expiryTime: '2027-12-22T00:00:00.000Z',
+          offerDetails: { basePlanId: 'annual' },
+          autoRenewingPlan: { autoRenewEnabled: true },
+        },
+      ],
+    });
+    mockPlayDb.set(tokenErrMonthly, {
+      subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+      acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
+      lineItems: [
+        {
+          productId: 'finantool_premium',
+          expiryTime: '2027-02-01T00:00:00.000Z',
+          offerDetails: { basePlanId: 'monthly' },
+          autoRenewingPlan: { autoRenewEnabled: true },
+        },
+      ],
+    });
+    mockPlayDb.set(tokenErrMissingBasePlan, {
+      subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+      acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
+      lineItems: [
+        {
+          productId: 'finantool_premium',
+          expiryTime: '2027-12-22T00:00:00.000Z',
+          autoRenewingPlan: { autoRenewEnabled: true },
+        },
+      ],
+    });
+    mockPlayDb.set(tokenErrUnsupportedPlan, {
+      subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+      acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
+      lineItems: [
+        {
+          productId: 'finantool_premium',
+          expiryTime: '2027-12-22T00:00:00.000Z',
+          offerDetails: { basePlanId: 'quarterly_legacy' },
+          autoRenewingPlan: { autoRenewEnabled: true },
+        },
+      ],
+    });
+
+    const ackBeforeErrCases = ackCalls;
+
+    const explicitAnnualAsMonthly = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/v1/billing/google-play/verify',
+      {
+        headers: authHeaders('id_rest_err'),
+        body: {
+          purchaseToken: tokenErrAnnual,
+          productId: 'finantool_premium',
+          basePlanId: 'monthly',
+        },
+      }
+    );
+    assert.equal(explicitAnnualAsMonthly.status, 400);
+    assert.equal(explicitAnnualAsMonthly.body.code, 'BASE_PLAN_MISMATCH');
+
+    // 16.6 Explicit mismatch: monthly token + explicit basePlanId: "annual" -> 400 BASE_PLAN_MISMATCH
+    const explicitMonthlyAsAnnual = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/v1/billing/google-play/verify',
+      {
+        headers: authHeaders('id_rest_err'),
+        body: {
+          purchaseToken: tokenErrMonthly,
+          productId: 'finantool_premium',
+          basePlanId: 'annual',
+        },
+      }
+    );
+    assert.equal(explicitMonthlyAsAnnual.status, 400);
+    assert.equal(explicitMonthlyAsAnnual.body.code, 'BASE_PLAN_MISMATCH');
+
+    // 16.7 Play response without offerDetails.basePlanId -> 400 UNSUPPORTED_BASE_PLAN
+    const missingPlayBasePlan = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/v1/billing/google-play/verify',
+      {
+        headers: authHeaders('id_rest_err'),
+        body: {
+          purchaseToken: tokenErrMissingBasePlan,
+          productId: 'finantool_premium',
+        },
+      }
+    );
+    assert.equal(missingPlayBasePlan.status, 400);
+    assert.equal(missingPlayBasePlan.body.code, 'UNSUPPORTED_BASE_PLAN');
+
+    // 16.8 Play response with unsupported basePlanId -> 400 UNSUPPORTED_BASE_PLAN
+    const unsupportedPlayBasePlan = await jsonRequest(
+      baseUrl,
+      'POST',
+      '/api/v1/billing/google-play/verify',
+      {
+        headers: authHeaders('id_rest_err'),
+        body: {
+          purchaseToken: tokenErrUnsupportedPlan,
+          productId: 'finantool_premium',
+          basePlanId: null,
+        },
+      }
+    );
+    assert.equal(unsupportedPlayBasePlan.status, 400);
+    assert.equal(unsupportedPlayBasePlan.body.code, 'UNSUPPORTED_BASE_PLAN');
+
+    // 16.9 Failed verification cases MUST NEVER acknowledge nor grant Premium
+    assert.equal(ackCalls, ackBeforeErrCases);
+    assert.equal(docs.get('users/uid_rest_err'), undefined);
 
     // -----------------------------------------------------------------------
     // Security invariant: raw purchaseTokens MUST NEVER appear in logs or Firestore

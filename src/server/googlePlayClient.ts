@@ -264,14 +264,18 @@ export function resolveGooglePlayConfig(
   };
 }
 
+export interface ValidatedGooglePlayCatalogSelection {
+  productId: typeof GOOGLE_PLAY_PREMIUM_PRODUCT_ID;
+  basePlanId: GooglePlayBasePlanId | null;
+  catalogPlan: GooglePlayCatalogPlan | null;
+}
+
 export function validateCatalogSelection(
   rawProductId: unknown,
-  rawBasePlanId: unknown
-): GooglePlayCatalogPlan {
+  rawBasePlanId?: unknown
+): ValidatedGooglePlayCatalogSelection {
   const productId =
     typeof rawProductId === 'string' ? rawProductId.trim() : '';
-  const basePlanId =
-    typeof rawBasePlanId === 'string' ? rawBasePlanId.trim().toLowerCase() : '';
 
   if (productId !== GOOGLE_PLAY_PREMIUM_PRODUCT_ID) {
     throw new GooglePlayValidationError(
@@ -281,6 +285,23 @@ export function validateCatalogSelection(
     );
   }
 
+  if (rawBasePlanId === undefined || rawBasePlanId === null) {
+    return {
+      productId: GOOGLE_PLAY_PREMIUM_PRODUCT_ID,
+      basePlanId: null,
+      catalogPlan: null,
+    };
+  }
+
+  if (typeof rawBasePlanId !== 'string') {
+    throw new GooglePlayValidationError(
+      'INVALID_BASE_PLAN_ID',
+      'El identificador basePlanId debe ser "monthly", "annual" o null.',
+      400
+    );
+  }
+
+  const basePlanId = rawBasePlanId.trim().toLowerCase();
   if (basePlanId !== 'monthly' && basePlanId !== 'annual') {
     throw new GooglePlayValidationError(
       'INVALID_BASE_PLAN_ID',
@@ -289,7 +310,11 @@ export function validateCatalogSelection(
     );
   }
 
-  return GOOGLE_PLAY_CATALOG[basePlanId];
+  return {
+    productId: GOOGLE_PLAY_PREMIUM_PRODUCT_ID,
+    basePlanId,
+    catalogPlan: GOOGLE_PLAY_CATALOG[basePlanId],
+  };
 }
 
 let cachedAuth: GoogleAuth | null = null;
@@ -665,8 +690,7 @@ export function evaluateGooglePlaySubscriptionV2(params: {
       ? 'annual'
       : actualBasePlanRaw === 'monthly'
         ? 'monthly'
-        : params.expectedBasePlanId ??
-          (() => {
+        : (() => {
             throw new GooglePlayValidationError(
               'UNSUPPORTED_BASE_PLAN',
               'La suscripción de Google Play no pertenece a los planes monthly o annual.',

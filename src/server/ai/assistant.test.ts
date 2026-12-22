@@ -671,6 +671,43 @@ async function run() {
 
     // T4: Usuario sin consentimiento RGPD (no reserva cuota ni llama a Gemini)
     geminiCallCount = 0;
+    const usageBeforeConsent = await apiJson(baseUrl, 'GET', '/api/v1/assistant/usage', {
+      headers: {
+        'X-Firebase-AppCheck': 'appcheck_valid_android',
+        Authorization: 'Bearer tok_no_consent',
+      },
+    });
+    assert.equal(usageBeforeConsent.status, 200);
+    const consentBefore = usageBeforeConsent.body.consent as Record<string, unknown>;
+    assert.equal(consentBefore.accepted, false);
+    assert.equal(consentBefore.policyVersion, null);
+    assert.equal(consentBefore.updatedAt, null);
+    assert.equal('granted' in consentBefore, false);
+    assert.equal('version' in consentBefore, false);
+
+    // Reject payloads attempting legacy/wrong keys: granted or version
+    for (const badConsentKeys of [
+      { granted: true },
+      { granted: true, policyVersion: '2026-12' },
+      { accepted: true, version: '2026-12' },
+      { granted: true, version: '2026-12' },
+    ]) {
+      const rejectLegacyConsent = await apiJson(
+        baseUrl,
+        'POST',
+        '/api/v1/assistant/consent',
+        {
+          headers: {
+            'X-Firebase-AppCheck': 'appcheck_valid_android',
+            Authorization: 'Bearer tok_no_consent',
+          },
+          body: badConsentKeys,
+        }
+      );
+      assert.equal(rejectLegacyConsent.status, 400);
+      assert.equal(rejectLegacyConsent.body.code, 'INVALID_CONSENT_PAYLOAD');
+    }
+
     const noConsentRes = await apiJson(baseUrl, 'POST', '/api/v1/assistant/chat', {
       headers: {
         'X-Firebase-AppCheck': 'appcheck_valid_android',
@@ -682,7 +719,7 @@ async function run() {
     assert.equal(noConsentRes.body.code, 'GDPR_CONSENT_REQUIRED');
     assert.equal(geminiCallCount, 0);
 
-    // Grant consent via POST /consent -> then chat succeeds -> revoke -> blocked again
+    // Grant consent via POST /consent -> verify GET /usage -> then chat succeeds -> revoke -> blocked again
     const grantConsent = await apiJson(baseUrl, 'POST', '/api/v1/assistant/consent', {
       headers: {
         'X-Firebase-AppCheck': 'appcheck_valid_android',
@@ -691,7 +728,36 @@ async function run() {
       body: { accepted: true, policyVersion: '2026-12' },
     });
     assert.equal(grantConsent.status, 200);
-    assert.equal((grantConsent.body.consent as { accepted: boolean }).accepted, true);
+    const consentGranted = grantConsent.body.consent as Record<string, unknown>;
+    assert.equal(consentGranted.accepted, true);
+    assert.equal(consentGranted.policyVersion, '2026-12');
+    assert.equal(typeof consentGranted.updatedAt, 'string');
+    assert.ok(Number.isFinite(Date.parse(String(consentGranted.updatedAt))));
+    assert.equal(
+      new Date(String(consentGranted.updatedAt)).toISOString(),
+      consentGranted.updatedAt
+    );
+    assert.equal('granted' in consentGranted, false);
+    assert.equal('version' in consentGranted, false);
+
+    const usageAfterConsent = await apiJson(baseUrl, 'GET', '/api/v1/assistant/usage', {
+      headers: {
+        'X-Firebase-AppCheck': 'appcheck_valid_android',
+        Authorization: 'Bearer tok_no_consent',
+      },
+    });
+    assert.equal(usageAfterConsent.status, 200);
+    const consentAfter = usageAfterConsent.body.consent as Record<string, unknown>;
+    assert.equal(consentAfter.accepted, true);
+    assert.equal(consentAfter.policyVersion, '2026-12');
+    assert.equal(typeof consentAfter.updatedAt, 'string');
+    assert.ok(Number.isFinite(Date.parse(String(consentAfter.updatedAt))));
+    assert.equal(
+      new Date(String(consentAfter.updatedAt)).toISOString(),
+      consentAfter.updatedAt
+    );
+    assert.equal('granted' in consentAfter, false);
+    assert.equal('version' in consentAfter, false);
 
     const afterConsent = await apiJson(baseUrl, 'POST', '/api/v1/assistant/chat', {
       headers: {

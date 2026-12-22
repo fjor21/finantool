@@ -244,9 +244,12 @@ export function createGooglePlayRouter(deps: GooglePlayRouterDeps = {}): Router 
         }
       }
 
-      let catalogPlan;
+      let catalogSelection;
       try {
-        catalogPlan = validateCatalogSelection(req.body.productId, req.body.basePlanId);
+        catalogSelection = validateCatalogSelection(
+          req.body.productId,
+          req.body.basePlanId
+        );
       } catch (error) {
         if (error instanceof GooglePlayValidationError) {
           res.status(error.httpStatus).json({ error: error.message, code: error.code });
@@ -277,8 +280,10 @@ export function createGooglePlayRouter(deps: GooglePlayRouterDeps = {}): Router 
         const evaluation = evaluateGooglePlaySubscriptionV2({
           subscription: purchaseV2,
           expectedPackageName: config.packageName,
-          expectedProductId: catalogPlan.productId,
-          expectedBasePlanId: catalogPlan.basePlanId,
+          expectedProductId: catalogSelection.productId,
+          ...(catalogSelection.basePlanId
+            ? { expectedBasePlanId: catalogSelection.basePlanId }
+            : {}),
           purchaseTokenHash: tokenHash,
           nowMs,
         });
@@ -311,7 +316,7 @@ export function createGooglePlayRouter(deps: GooglePlayRouterDeps = {}): Router 
         if (evaluation.shouldAcknowledge) {
           await apiClient.acknowledgeSubscription({
             packageName: config.packageName,
-            subscriptionId: catalogPlan.productId,
+            subscriptionId: catalogSelection.productId,
             purchaseToken: rawPurchaseToken,
           });
           evaluation.record.acknowledgementState = 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
