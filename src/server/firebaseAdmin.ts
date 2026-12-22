@@ -8,11 +8,32 @@ import {
   initializeApp,
   type App,
 } from 'firebase-admin/app';
+import { getAppCheck, type AppCheck, type VerifyAppCheckTokenOptions } from 'firebase-admin/app-check';
 import { getAuth, type Auth, type DecodedIdToken } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+export type FirebaseTargetName = 'web' | 'android';
+
+export interface FirebaseTargetConfig {
+  target: FirebaseTargetName;
+  projectId: string;
+  firestoreDatabaseId: string;
+}
+
+export const WEB_FIREBASE_TARGET: Readonly<FirebaseTargetConfig> = {
+  target: 'web',
+  projectId: 'canvas-smile-8vg3r',
+  firestoreDatabaseId: 'ai-studio-finantool-ed3fd040-1212-4181-9736-de5c621d3534',
+};
+
+export const ANDROID_FIREBASE_TARGET: Readonly<FirebaseTargetConfig> = {
+  target: 'android',
+  projectId: 'gen-lang-client-0722426543',
+  firestoreDatabaseId: 'ai-studio-android-finantoo-673fe35e-26bf-43c0-8237-42e2cb4ed006',
+};
 
 interface FirebaseAppletConfig {
   projectId?: string;
@@ -30,22 +51,95 @@ function loadAppletConfig(): FirebaseAppletConfig {
 
 const appletConfig = loadAppletConfig();
 
-export const FIREBASE_PROJECT_ID =
-  process.env.FIREBASE_PROJECT_ID ||
-  process.env.VITE_FIREBASE_PROJECT_ID ||
-  appletConfig.projectId ||
-  'canvas-smile-8vg3r';
+export class FirebaseTargetMismatchError extends Error {
+  readonly code = 'FIREBASE_PROJECT_DATABASE_MISMATCH';
 
-export const FIRESTORE_DATABASE_ID =
-  process.env.FIREBASE_DATABASE_ID ||
-  process.env.VITE_FIREBASE_DATABASE_ID ||
-  appletConfig.firestoreDatabaseId ||
-  'ai-studio-finantool-ed3fd040-1212-4181-9736-de5c621d3534';
+  constructor(message: string) {
+    super(message);
+    this.name = 'FirebaseTargetMismatchError';
+  }
+}
+
+export function resolveFirebaseTargetConfig(
+  env: NodeJS.ProcessEnv = process.env
+): FirebaseTargetConfig {
+  const rawTarget = (env.FIREBASE_TARGET || '').trim().toLowerCase();
+  const explicitProjectId = (
+    env.FIREBASE_PROJECT_ID ||
+    env.VITE_FIREBASE_PROJECT_ID ||
+    ''
+  ).trim();
+  const explicitDatabaseId = (
+    env.FIRESTORE_DATABASE_ID ||
+    env.FIREBASE_DATABASE_ID ||
+    env.VITE_FIREBASE_DATABASE_ID ||
+    ''
+  ).trim();
+
+  if (rawTarget === 'android') {
+    const projectId = explicitProjectId || ANDROID_FIREBASE_TARGET.projectId;
+    const firestoreDatabaseId =
+      explicitDatabaseId || ANDROID_FIREBASE_TARGET.firestoreDatabaseId;
+    assertNoKnownProjectDatabaseMismatch(projectId, firestoreDatabaseId);
+    return { target: 'android', projectId, firestoreDatabaseId };
+  }
+
+  if (explicitProjectId && !explicitDatabaseId) {
+    if (explicitProjectId === ANDROID_FIREBASE_TARGET.projectId) {
+      throw new FirebaseTargetMismatchError(
+        'Se configuró el projectId de Android sin FIRESTORE_DATABASE_ID compatible ni FIREBASE_TARGET=android.'
+      );
+    }
+  }
+
+  const projectId =
+    explicitProjectId || appletConfig.projectId || WEB_FIREBASE_TARGET.projectId;
+  const firestoreDatabaseId =
+    explicitDatabaseId ||
+    appletConfig.firestoreDatabaseId ||
+    WEB_FIREBASE_TARGET.firestoreDatabaseId;
+
+  assertNoKnownProjectDatabaseMismatch(projectId, firestoreDatabaseId);
+
+  return {
+    target:
+      projectId === ANDROID_FIREBASE_TARGET.projectId ? 'android' : 'web',
+    projectId,
+    firestoreDatabaseId,
+  };
+}
+
+function assertNoKnownProjectDatabaseMismatch(
+  projectId: string,
+  firestoreDatabaseId: string
+): void {
+  const isAndroidProject = projectId === ANDROID_FIREBASE_TARGET.projectId;
+  const isWebProject = projectId === WEB_FIREBASE_TARGET.projectId;
+  const isAndroidDb =
+    firestoreDatabaseId === ANDROID_FIREBASE_TARGET.firestoreDatabaseId;
+  const isWebDb =
+    firestoreDatabaseId === WEB_FIREBASE_TARGET.firestoreDatabaseId;
+
+  if ((isAndroidProject && isWebDb) || (isWebProject && isAndroidDb)) {
+    throw new FirebaseTargetMismatchError(
+      `Configuración incompatible entre proyecto Firebase (${projectId}) y base Firestore (${firestoreDatabaseId}).`
+    );
+  }
+}
+
+const resolvedTarget = resolveFirebaseTargetConfig();
+
+export const FIREBASE_PROJECT_ID = resolvedTarget.projectId;
+export const FIRESTORE_DATABASE_ID = resolvedTarget.firestoreDatabaseId;
 
 export interface VerifiedFirebaseUser {
   uid: string;
   email: string | null;
   emailVerified: boolean;
+}
+
+export interface VerifiedAppCheckClaims {
+  appId: string;
 }
 
 export type ServerPlanId = 'free' | 'premium';
@@ -100,6 +194,10 @@ export function getAdminAuth(): Auth {
   return getAuth(getFirebaseAdminApp());
 }
 
+export function getAdminAppCheck(): AppCheck {
+  return getAppCheck(getFirebaseAdminApp());
+}
+
 export function getAdminDb(): Firestore {
   const app = getFirebaseAdminApp();
   if (FIRESTORE_DATABASE_ID && FIRESTORE_DATABASE_ID !== '(default)') {
@@ -116,6 +214,16 @@ export async function verifyFirebaseIdToken(
     uid: decoded.uid,
     email: typeof decoded.email === 'string' ? decoded.email : null,
     emailVerified: Boolean(decoded.email_verified),
+  };
+}
+
+export async function verifyFirebaseAppCheckToken(
+  appCheckToken: string,
+  options?: VerifyAppCheckTokenOptions
+): Promise<VerifiedAppCheckClaims> {
+  const verified = await getAdminAppCheck().verifyToken(appCheckToken, options);
+  return {
+    appId: verified.appId,
   };
 }
 

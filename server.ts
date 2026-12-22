@@ -31,6 +31,10 @@ import {
   createPurchasePlanRouter,
   type PurchasePlanRouterDeps,
 } from './src/server/purchasePlanRoutes.ts';
+import {
+  createAssistantRouter,
+  type AssistantRouterDeps,
+} from './src/server/ai/assistantRoutes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,6 +48,7 @@ export interface ServerOptions {
   kitDeps?: KitRouterDeps;
   comparatorDeps?: ComparatorRouterDeps;
   purchasePlanDeps?: PurchasePlanRouterDeps;
+  assistantDeps?: AssistantRouterDeps;
 }
 
 export function resolvePort(rawPort = process.env.PORT): number {
@@ -103,6 +108,7 @@ export async function createApp(
   app.use('/api/kit', createKitRouter(options.kitDeps));
   app.use('/api/comparator', createComparatorRouter(options.comparatorDeps));
   app.use('/api/purchase-plan', createPurchasePlanRouter(options.purchasePlanDeps));
+  app.use('/api/v1/assistant', createAssistantRouter(options.assistantDeps));
 
   // Ensure unmatched /api/* routes return JSON 404 instead of falling back to index.html
   app.all('/api/*', (_req: Request, res: Response) => {
