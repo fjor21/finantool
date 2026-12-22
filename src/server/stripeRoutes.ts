@@ -465,24 +465,33 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
       const rawSessionId =
         typeof req.query.session_id === 'string' ? req.query.session_id.trim() : '';
 
-      if (/^cs_live_/i.test(rawSessionId)) {
-        res.status(403).json({
-          error: 'Las sesiones LIVE de Stripe están bloqueadas en modo TEST.',
-          code: 'STRIPE_LIVE_EVENT_REJECTED',
-        });
-        return;
-      }
-
-      if (!/^cs_test_[a-zA-Z0-9_]+$/.test(rawSessionId)) {
+      if (!/^cs_(test|live)_[a-zA-Z0-9_]+$/.test(rawSessionId)) {
         res.status(400).json({
-          error: 'El parámetro session_id no es una sesión de prueba válida.',
+          error: 'El parámetro session_id no es un identificador de sesión de pago válido.',
           code: 'INVALID_CHECKOUT_SESSION_ID',
         });
         return;
       }
 
       try {
-        const { stripe } = resolveStripe();
+        const { stripe, config } = resolveStripe();
+        const expectedMode = config.mode ?? 'test';
+
+        if (expectedMode === 'test' && /^cs_live_/i.test(rawSessionId)) {
+          res.status(403).json({
+            error: 'Las sesiones LIVE de Stripe están bloqueadas cuando STRIPE_MODE=test.',
+            code: 'STRIPE_LIVE_EVENT_REJECTED',
+          });
+          return;
+        }
+        if (expectedMode === 'live' && /^cs_test_/i.test(rawSessionId)) {
+          res.status(403).json({
+            error: 'Las sesiones TEST de Stripe están bloqueadas cuando STRIPE_MODE=live.',
+            code: 'STRIPE_TEST_EVENT_REJECTED',
+          });
+          return;
+        }
+
         if (typeof stripe.checkout.sessions.retrieve !== 'function') {
           res.status(503).json({
             error: 'La consulta de sesión de Stripe no está disponible en este entorno.',
@@ -492,10 +501,17 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
         }
 
         const session = await stripe.checkout.sessions.retrieve(rawSessionId);
-        if (session.livemode === true) {
+        if (expectedMode === 'test' && session.livemode === true) {
           res.status(403).json({
-            error: 'Las sesiones LIVE de Stripe están bloqueadas en modo TEST.',
+            error: 'Las sesiones LIVE de Stripe están bloqueadas cuando STRIPE_MODE=test.',
             code: 'STRIPE_LIVE_EVENT_REJECTED',
+          });
+          return;
+        }
+        if (expectedMode === 'live' && session.livemode !== true) {
+          res.status(403).json({
+            error: 'Las sesiones TEST de Stripe están bloqueadas cuando STRIPE_MODE=live.',
+            code: 'STRIPE_TEST_EVENT_REJECTED',
           });
           return;
         }

@@ -35,7 +35,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-4">
         <div className="border-b border-slate-200 pb-6 space-y-2 max-w-2xl">
           <p className="text-xs font-medium text-[#0E7C5B]">
-            Tarifas y recursos · Pasarela Stripe en modo TEST
+            Tarifas y recursos · Pago seguro con Stripe
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32] text-balance">
             Elige el plan adaptado a tu fase de compra
@@ -127,7 +127,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
           </div>
           <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
             <span>
-              Los pagos se procesan mediante Stripe Checkout (entorno TEST). Premium no incluye el Kit y el Kit no concede Premium.
+              Los pagos se procesan de forma segura mediante Stripe Checkout. Premium no incluye el Kit y el Kit no concede Premium.
             </span>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <button

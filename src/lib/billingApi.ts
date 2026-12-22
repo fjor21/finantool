@@ -376,7 +376,7 @@ export async function fetchCheckoutSessionStatus(
 ): Promise<CheckoutSessionStatusResponse> {
   const verifiedUser = requireVerifiedAuthContext(user);
   const cleanSessionId = sessionId.trim();
-  if (!/^cs_test_[a-zA-Z0-9_]+$/.test(cleanSessionId)) {
+  if (!/^cs_(test|live)_[a-zA-Z0-9_]+$/.test(cleanSessionId)) {
     throw new BillingApiError(
       'INVALID_CHECKOUT_SESSION_ID',
       'Identificador de sesión de pago no válido.',

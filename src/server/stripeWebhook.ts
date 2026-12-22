@@ -13,6 +13,7 @@ import {
   StripeConfigError,
   getStripeWebhookConfig,
   isStripeExplicitlyDisabled,
+  type StripeMode,
 } from './stripeClient.ts';
 
 export interface StripeWebhookApiClient {
@@ -80,6 +81,7 @@ export interface StripeWebhookDeps {
   getWebhookConfig?: () => {
     stripe: StripeWebhookApiClient;
     webhookSecret: string;
+    mode?: StripeMode;
   };
   store?: StripeWebhookStore;
   isStripeDisabled?: () => boolean;
@@ -282,24 +284,40 @@ export class StripeLiveEventRejectedError extends Error {
 
   constructor() {
     super(
-      'Los eventos de Stripe en modo LIVE están rechazados explícitamente en esta fase TEST.'
+      'Los eventos de Stripe en modo LIVE están rechazados cuando STRIPE_MODE=test.'
     );
     this.name = 'StripeLiveEventRejectedError';
+  }
+}
+
+export class StripeTestEventRejectedError extends Error {
+  readonly code = 'STRIPE_TEST_EVENT_REJECTED';
+  readonly httpStatus = 403;
+
+  constructor() {
+    super(
+      'Los eventos de Stripe en modo TEST están rechazados cuando STRIPE_MODE=live.'
+    );
+    this.name = 'StripeTestEventRejectedError';
   }
 }
 
 export async function processStripeWebhookEvent(
   event: Stripe.Event,
   store: StripeWebhookStore,
-  stripe?: StripeWebhookApiClient
+  stripe?: StripeWebhookApiClient,
+  expectedMode: StripeMode = 'test'
 ): Promise<{
   duplicate: boolean;
   ignoredUnsupported?: boolean;
   ignoredOutOfOrder?: boolean;
   uid?: string | null;
 }> {
-  if (event.livemode === true) {
+  if (expectedMode === 'test' && event.livemode === true) {
     throw new StripeLiveEventRejectedError();
+  }
+  if (expectedMode === 'live' && event.livemode !== true) {
+    throw new StripeTestEventRejectedError();
   }
 
   if (!SUPPORTED_EVENTS.has(event.type)) {
@@ -813,10 +831,12 @@ export function createStripeWebhookRouter(
 
       let stripe: StripeWebhookApiClient;
       let webhookSecret: string;
+      let expectedMode: StripeMode = 'test';
       try {
         const cfg = resolveConfig();
         stripe = cfg.stripe;
         webhookSecret = cfg.webhookSecret;
+        expectedMode = cfg.mode ?? 'test';
       } catch (error) {
         if (error instanceof StripeConfigError) {
           res.status(error.httpStatus).json({
@@ -849,15 +869,23 @@ export function createStripeWebhookRouter(
       }
 
       try {
-        const outcome = await processStripeWebhookEvent(event, store, stripe);
+        const outcome = await processStripeWebhookEvent(
+          event,
+          store,
+          stripe,
+          expectedMode
+        );
         res.status(200).json({
           received: true,
           duplicate: outcome.duplicate,
         });
       } catch (error) {
-        if (error instanceof StripeLiveEventRejectedError) {
+        if (
+          error instanceof StripeLiveEventRejectedError ||
+          error instanceof StripeTestEventRejectedError
+        ) {
           console.warn(
-            `[FinanTool Stripe Webhook] Evento LIVE rechazado en fase TEST (${event.id}).`
+            `[FinanTool Stripe Webhook] Evento rechazado por modo incompatible (${error.code}, ${event.id}).`
           );
           res.status(error.httpStatus).json({
             error: error.message,

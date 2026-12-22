@@ -1,9 +1,11 @@
 import Stripe from 'stripe';
 
 export type StripeProductKey = 'premium' | 'kit';
+export type StripeMode = 'test' | 'live';
 
 export interface StripeServerConfig {
   enabled: boolean;
+  mode: StripeMode;
   secretKey: string;
   webhookSecret: string;
   priceIdPremium: string;
@@ -43,6 +45,23 @@ export function isTestStripeKey(key: string | undefined): boolean {
   return /^sk_test_/i.test(trimmed) || /^rk_test_/i.test(trimmed);
 }
 
+export function resolveStripeMode(
+  env: NodeJS.ProcessEnv = process.env
+): StripeMode {
+  const normalized = (env.STRIPE_MODE || 'test').trim().toLowerCase();
+  if (normalized === 'live') {
+    return 'live';
+  }
+  if (normalized === 'test' || normalized === '') {
+    return 'test';
+  }
+  throw new StripeConfigError(
+    'STRIPE_MODE_INVALID',
+    'STRIPE_MODE debe ser "test" o "live".',
+    503
+  );
+}
+
 export function isStripeExplicitlyDisabled(
   env: NodeJS.ProcessEnv = process.env
 ): boolean {
@@ -51,7 +70,8 @@ export function isStripeExplicitlyDisabled(
 }
 
 export function resolveSafeAppOrigin(
-  rawAppUrl: string | undefined = process.env.APP_URL
+  rawAppUrl: string | undefined = process.env.APP_URL,
+  options: { requireHttps?: boolean } = {}
 ): string {
   const candidate = (rawAppUrl || '').trim();
   if (!candidate) {
@@ -83,7 +103,18 @@ export function resolveSafeAppOrigin(
 
   const isLocalhost =
     parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocalhost)) {
+  if (options.requireHttps) {
+    if (parsed.protocol !== 'https:' || isLocalhost) {
+      throw new StripeConfigError(
+        'APP_URL_INSECURE',
+        'APP_URL debe usar un dominio público con HTTPS cuando STRIPE_MODE=live.',
+        500
+      );
+    }
+  } else if (
+    parsed.protocol !== 'https:' &&
+    !(parsed.protocol === 'http:' && isLocalhost)
+  ) {
     throw new StripeConfigError(
       'APP_URL_INSECURE',
       'APP_URL debe usar HTTPS en entornos remotos.',
@@ -106,19 +137,58 @@ export function buildStripeReturnUrls(appOrigin: string): {
   };
 }
 
+function assertStripeSecretKeyMatchesMode(
+  mode: StripeMode,
+  secretKey: string
+): void {
+  if (mode === 'test') {
+    if (isLiveStripeKey(secretKey)) {
+      throw new StripeConfigError(
+        'STRIPE_LIVE_KEY_REJECTED',
+        'Las claves LIVE de Stripe están bloqueadas cuando STRIPE_MODE=test. Configura STRIPE_MODE=live para pagos reales.',
+        503
+      );
+    }
+    if (!isTestStripeKey(secretKey)) {
+      throw new StripeConfigError(
+        'STRIPE_TEST_KEY_INVALID',
+        'STRIPE_SECRET_KEY debe ser una clave válida de modo TEST (sk_test_... o rk_test_...).',
+        503
+      );
+    }
+    return;
+  }
+
+  if (isTestStripeKey(secretKey)) {
+    throw new StripeConfigError(
+      'STRIPE_TEST_KEY_REJECTED',
+      'Las claves TEST de Stripe están bloqueadas cuando STRIPE_MODE=live. Utiliza una clave LIVE (sk_live_... o rk_live_...).',
+      503
+    );
+  }
+  if (!isLiveStripeKey(secretKey)) {
+    throw new StripeConfigError(
+      'STRIPE_LIVE_KEY_INVALID',
+      'STRIPE_SECRET_KEY debe ser una clave válida de modo LIVE (sk_live_... o rk_live_...).',
+      503
+    );
+  }
+}
+
 export function getStripeServerConfig(
   env: NodeJS.ProcessEnv = process.env
 ): StripeServerConfig {
+  const mode = resolveStripeMode(env);
   const enabled = env.STRIPE_ENABLED === 'true';
   const secretKey = (env.STRIPE_SECRET_KEY || '').trim();
   const webhookSecret = (env.STRIPE_WEBHOOK_SECRET || '').trim();
   const priceIdPremium = (env.STRIPE_PRICE_ID_PREMIUM || '').trim();
   const priceIdKit = (env.STRIPE_PRICE_ID_KIT || '').trim();
 
-  if (isLiveStripeKey(secretKey)) {
+  if (mode === 'test' && isLiveStripeKey(secretKey)) {
     throw new StripeConfigError(
       'STRIPE_LIVE_KEY_REJECTED',
-      'Las claves live de Stripe están bloqueadas en esta fase. Utiliza exclusivamente claves de modo TEST.',
+      'Las claves LIVE de Stripe están bloqueadas cuando STRIPE_MODE=test. Configura STRIPE_MODE=live para pagos reales.',
       503
     );
   }
@@ -131,18 +201,15 @@ export function getStripeServerConfig(
     );
   }
 
-  if (!isTestStripeKey(secretKey)) {
-    throw new StripeConfigError(
-      'STRIPE_TEST_KEY_INVALID',
-      'STRIPE_SECRET_KEY debe ser una clave válida de modo TEST (sk_test_...).',
-      503
-    );
-  }
+  assertStripeSecretKeyMatchesMode(mode, secretKey);
 
-  const appOrigin = resolveSafeAppOrigin(env.APP_URL);
+  const appOrigin = resolveSafeAppOrigin(env.APP_URL, {
+    requireHttps: mode === 'live',
+  });
 
   return {
     enabled,
+    mode,
     secretKey,
     webhookSecret,
     priceIdPremium,
@@ -209,14 +276,16 @@ export function getStripeClient(
 export function getStripeWebhookConfig(env: NodeJS.ProcessEnv = process.env): {
   stripe: Stripe;
   webhookSecret: string;
+  mode: StripeMode;
 } {
+  const mode = resolveStripeMode(env);
   const secretKey = (env.STRIPE_SECRET_KEY || '').trim();
   const webhookSecret = (env.STRIPE_WEBHOOK_SECRET || '').trim();
 
-  if (isLiveStripeKey(secretKey)) {
+  if (mode === 'test' && isLiveStripeKey(secretKey)) {
     throw new StripeConfigError(
       'STRIPE_LIVE_KEY_REJECTED',
-      'Las claves live de Stripe están bloqueadas en esta fase. Utiliza exclusivamente claves de modo TEST.',
+      'Las claves LIVE de Stripe están bloqueadas cuando STRIPE_MODE=test. Configura STRIPE_MODE=live para pagos reales.',
       503
     );
   }
@@ -229,13 +298,7 @@ export function getStripeWebhookConfig(env: NodeJS.ProcessEnv = process.env): {
     );
   }
 
-  if (!isTestStripeKey(secretKey)) {
-    throw new StripeConfigError(
-      'STRIPE_TEST_KEY_INVALID',
-      'STRIPE_SECRET_KEY debe ser una clave válida de modo TEST (sk_test_...).',
-      503
-    );
-  }
+  assertStripeSecretKeyMatchesMode(mode, secretKey);
 
   if (!webhookSecret || !webhookSecret.startsWith('whsec_')) {
     throw new StripeConfigError(
@@ -252,7 +315,7 @@ export function getStripeWebhookConfig(env: NodeJS.ProcessEnv = process.env): {
   cachedStripeClient = stripe;
   cachedStripeKey = secretKey;
 
-  return { stripe, webhookSecret };
+  return { stripe, webhookSecret, mode };
 }
 
 export function resetStripeClientCacheForTests(): void {

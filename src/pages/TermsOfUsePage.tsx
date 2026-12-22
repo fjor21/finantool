@@ -71,11 +71,28 @@ export const TermsOfUsePage: React.FC<TermsOfUsePageProps> = ({
           </h2>
           <p>
             Las calculadoras básicas, el resumen financiero y el informe PDF básico son gratuitos y no
-            requieren registro. La suscripción FinanTool Premium (7,99 €/mes) desbloquea el comparador
-            de hasta 5 viviendas, historial, exportación CSV y sincronización en la nube, y no incluye
-            el Kit de compra. El Kit de compra de vivienda (29 € pago único) se adquiere de forma
-            independiente y no concede acceso a Premium. Los cobros en entorno de pruebas se gestionan
-            exclusivamente a través de Stripe Checkout y el portal de cliente.
+            requieren registro. La suscripción <strong>FinanTool Premium (7,99 €/mes)</strong> se
+            renueva automáticamente cada mes y desbloquea el comparador de hasta 5 viviendas,
+            historial, exportación CSV, informe PDF avanzado del plan de compra y sincronización en la
+            nube; no incluye el Kit de compra. El{' '}
+            <strong>Kit de compra de vivienda (29 € pago único)</strong> se adquiere de forma
+            independiente, otorga acceso digital permanente a sus 7 módulos descargables y no concede
+            acceso a la suscripción Premium.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-base font-semibold text-[#0B1B32]">
+            5. Pagos, cancelación y contenido digital
+          </h2>
+          <p>
+            Todos los cobros se procesan de forma segura mediante Stripe Checkout. Para contratar es
+            necesario disponer de una cuenta con correo electrónico verificado. Puedes cancelar la
+            renovación de FinanTool Premium en cualquier momento desde el Portal de Cliente de Stripe,
+            conservando el acceso hasta el final del periodo ya facturado sin penalizaciones. En el
+            caso de productos y descargas digitales de ejecución inmediata, el acceso comienza tras la
+            confirmación del pago conforme a la normativa europea y española de consumo (art. 103.m
+            TRLGDCU).
           </p>
         </section>
       </div>

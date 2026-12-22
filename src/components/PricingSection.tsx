@@ -513,7 +513,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="max-w-2xl space-y-3">
           <p className="text-xs font-medium text-[#0E7C5B]">
-            Planes transparentes · Pago seguro con Stripe (modo TEST)
+            Planes transparentes · Pago seguro con Stripe
           </p>
           <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32] text-balance">
             Empieza gratis y amplía cuando compares varias viviendas

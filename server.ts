@@ -123,6 +123,55 @@ export async function createApp(
     });
   });
 
+  const resolvePublicOrigin = (req: Request): string => {
+    const rawAppUrl = (process.env.APP_URL || '').trim();
+    if (rawAppUrl) {
+      try {
+        const parsed = new URL(rawAppUrl);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          return parsed.origin;
+        }
+      } catch {
+        // Fallback to request host below
+      }
+    }
+    const rawHost = (req.get('host') || '').trim();
+    const safeHost = /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(rawHost)
+      ? rawHost
+      : 'localhost:3000';
+    const proto = req.protocol === 'https' ? 'https' : 'http';
+    return `${proto}://${safeHost}`;
+  };
+
+  app.get('/robots.txt', (req: Request, res: Response) => {
+    const origin = resolvePublicOrigin(req);
+    res
+      .status(200)
+      .type('text/plain; charset=utf-8')
+      .send(
+        `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${origin}/sitemap.xml\n`
+      );
+  });
+
+  app.get('/sitemap.xml', (req: Request, res: Response) => {
+    const origin = resolvePublicOrigin(req)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      '  <url>',
+      `    <loc>${origin}/</loc>`,
+      '    <changefreq>weekly</changefreq>',
+      '    <priority>1.0</priority>',
+      '  </url>',
+      '</urlset>',
+    ].join('\n');
+    res.status(200).type('application/xml; charset=utf-8').send(xml);
+  });
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const hmrDisabled = process.env.DISABLE_HMR === 'true';

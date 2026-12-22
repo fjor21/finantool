@@ -1695,6 +1695,284 @@ async function run() {
     await new Promise<void>((resolve) => spyServer.close(() => resolve()));
   }
 
+  // 11. Stripe LIVE mode configuration & strict mode isolation checks
+  assert.throws(
+    () =>
+      getStripeServerConfig({
+        STRIPE_ENABLED: 'true',
+        STRIPE_MODE: 'invalid_mode',
+        STRIPE_SECRET_KEY: 'sk_live_123',
+        APP_URL: 'https://finantool.es',
+      }),
+    (err: unknown) =>
+      err instanceof StripeConfigError && err.code === 'STRIPE_MODE_INVALID'
+  );
+
+  assert.throws(
+    () =>
+      getStripeServerConfig({
+        STRIPE_ENABLED: 'true',
+        STRIPE_MODE: 'live',
+        STRIPE_SECRET_KEY: 'sk_test_wrong_mode',
+        APP_URL: 'https://finantool.es',
+      }),
+    (err: unknown) =>
+      err instanceof StripeConfigError && err.code === 'STRIPE_TEST_KEY_REJECTED'
+  );
+
+  assert.throws(
+    () =>
+      getStripeServerConfig({
+        STRIPE_ENABLED: 'true',
+        STRIPE_MODE: 'live',
+        STRIPE_SECRET_KEY: 'sk_live_valid_format',
+        APP_URL: 'http://127.0.0.1:3000',
+      }),
+    (err: unknown) =>
+      err instanceof StripeConfigError && err.code === 'APP_URL_INSECURE'
+  );
+
+  const liveConfig: StripeServerConfig = getStripeServerConfig({
+    STRIPE_ENABLED: 'true',
+    STRIPE_MODE: 'live',
+    STRIPE_SECRET_KEY: 'sk_live_finantool_mock_only',
+    STRIPE_WEBHOOK_SECRET: 'whsec_live_finantool_mock_secret',
+    STRIPE_PRICE_ID_PREMIUM: 'price_live_premium_799',
+    STRIPE_PRICE_ID_KIT: 'price_live_kit_2900',
+    APP_URL: 'https://finantool.es',
+  });
+  assert.equal(liveConfig.mode, 'live');
+  assert.equal(liveConfig.appOrigin, 'https://finantool.es');
+
+  const liveWebhookCfg = getStripeWebhookConfig({
+    STRIPE_ENABLED: 'true',
+    STRIPE_MODE: 'live',
+    STRIPE_SECRET_KEY: 'sk_live_finantool_mock_only',
+    STRIPE_WEBHOOK_SECRET: 'whsec_live_finantool_mock_secret',
+  });
+  assert.equal(liveWebhookCfg.mode, 'live');
+
+  // End-to-end LIVE mode server checks (accepts live events/sessions, blocks test events/sessions)
+  const liveStore = new InMemoryBillingStore();
+  const liveWebhookSecret = 'whsec_live_finantool_mock_secret';
+  const liveStripeSdk = new Stripe('sk_live_finantool_mock_only');
+  const liveSessions = new Map<
+    string,
+    {
+      id: string;
+      status: string | null;
+      payment_status: string;
+      mode: string | null;
+      client_reference_id: string | null;
+      metadata: Record<string, string>;
+      livemode: boolean;
+    }
+  >();
+  liveSessions.set('cs_live_kit_ok', {
+    id: 'cs_live_kit_ok',
+    status: 'complete',
+    payment_status: 'paid',
+    mode: 'payment',
+    client_reference_id: 'uid_verified',
+    metadata: { firebaseUid: 'uid_verified', product: 'kit' },
+    livemode: true,
+  });
+
+  const liveCheckoutClient: StripeCheckoutApiClient = {
+    customers: {
+      async create() {
+        return { id: 'cus_live_1' };
+      },
+    },
+    checkout: {
+      sessions: {
+        async create() {
+          return {
+            id: 'cs_live_kit_ok',
+            url: 'https://checkout.stripe.com/c/pay/cs_live_kit_ok',
+          };
+        },
+        async retrieve(id: string) {
+          const found = liveSessions.get(id);
+          if (!found) throw new Error('Session not found');
+          return found;
+        },
+      },
+    },
+    billingPortal: {
+      sessions: {
+        async create() {
+          return { url: 'https://billing.stripe.com/p/session/bps_live_1' };
+        },
+      },
+    },
+  };
+
+  const { app: liveApp } = await createApp({
+    production: true,
+    distDir: path.resolve(process.cwd(), 'dist'),
+    stripeDeps: {
+      verifyToken: verifyTokenMock,
+      store: liveStore,
+      readEntitlements: async (uid) =>
+        resolveServerEntitlementsFromUserData(
+          uid,
+          liveStore.users.get(uid) as Record<string, unknown> | undefined
+        ),
+      isStripeDisabled: () => false,
+      getStripe: () => ({ stripe: liveCheckoutClient, config: liveConfig }),
+    },
+    stripeWebhookDeps: {
+      store: liveStore,
+      isStripeDisabled: () => false,
+      getWebhookConfig: () => ({
+        stripe: liveStripeSdk,
+        webhookSecret: liveWebhookSecret,
+        mode: 'live',
+      }),
+    },
+  });
+
+  const liveServer = http.createServer(liveApp);
+  await new Promise<void>((resolve) => liveServer.listen(0, '127.0.0.1', resolve));
+  const liveAddr = liveServer.address();
+  assert.ok(liveAddr && typeof liveAddr === 'object');
+  const liveBaseUrl = `http://127.0.0.1:${liveAddr.port}`;
+
+  try {
+    // Reject test session id when STRIPE_MODE=live
+    const testSessionInLiveRes = await jsonRequest(
+      liveBaseUrl,
+      'GET',
+      '/api/stripe/checkout-session-status?session_id=cs_test_should_reject',
+      { headers: { Authorization: 'Bearer token_verified' } }
+    );
+    assert.equal(testSessionInLiveRes.status, 403);
+    assert.equal(testSessionInLiveRes.body.code, 'STRIPE_TEST_EVENT_REJECTED');
+
+    // Reject test webhook event (livemode=false) when STRIPE_MODE=live
+    const testEventInLiveRaw = JSON.stringify({
+      id: 'evt_test_must_reject_in_live',
+      object: 'event',
+      type: 'checkout.session.completed',
+      livemode: false,
+      created: 5000,
+      data: {
+        object: {
+          id: 'cs_test_1',
+          object: 'checkout.session',
+          mode: 'payment',
+          payment_status: 'paid',
+          customer: 'cus_live_1',
+          client_reference_id: 'uid_verified',
+          payment_intent: 'pi_test_1',
+          amount_total: 2900,
+          currency: 'eur',
+          metadata: { firebaseUid: 'uid_verified', product: 'kit' },
+        },
+      },
+    });
+    const testSigInLive = Stripe.webhooks.generateTestHeaderString({
+      payload: testEventInLiveRaw,
+      secret: liveWebhookSecret,
+    });
+    const testWebhookInLiveRes = await jsonRequest(
+      liveBaseUrl,
+      'POST',
+      '/api/stripe/webhook',
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'stripe-signature': testSigInLive,
+        },
+        rawBody: testEventInLiveRaw,
+      }
+    );
+    assert.equal(testWebhookInLiveRes.status, 403);
+    assert.equal(testWebhookInLiveRes.body.code, 'STRIPE_TEST_EVENT_REJECTED');
+    assert.equal(liveStore.processedEvents.has('evt_test_must_reject_in_live'), false);
+
+    // Accept signed LIVE webhook event (livemode=true) when STRIPE_MODE=live
+    const liveKitRaw = JSON.stringify({
+      id: 'evt_live_kit_paid_1',
+      object: 'event',
+      type: 'checkout.session.completed',
+      livemode: true,
+      created: 5010,
+      data: {
+        object: {
+          id: 'cs_live_kit_ok',
+          object: 'checkout.session',
+          mode: 'payment',
+          payment_status: 'paid',
+          customer: 'cus_live_1',
+          client_reference_id: 'uid_verified',
+          payment_intent: 'pi_live_kit_1',
+          amount_total: 2900,
+          currency: 'eur',
+          metadata: { firebaseUid: 'uid_verified', product: 'kit' },
+        },
+      },
+    });
+    const liveKitSig = Stripe.webhooks.generateTestHeaderString({
+      payload: liveKitRaw,
+      secret: liveWebhookSecret,
+    });
+    const liveWebhookOkRes = await jsonRequest(
+      liveBaseUrl,
+      'POST',
+      '/api/stripe/webhook',
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'stripe-signature': liveKitSig,
+        },
+        rawBody: liveKitRaw,
+      }
+    );
+    assert.equal(liveWebhookOkRes.status, 200);
+    assert.equal(liveWebhookOkRes.body.received, true);
+    assert.equal(liveStore.users.get('uid_verified')?.hasPurchasedKit, true);
+
+    // Accept cs_live_ session status check via client helper
+    const liveStatusResult = await fetchCheckoutSessionStatus(
+      {
+        uid: 'uid_verified',
+        email: 'verified@finantool.test',
+        emailVerified: true,
+        getIdToken: async () => 'token_verified',
+      } as unknown as User,
+      'cs_live_kit_ok',
+      {
+        fetchFn: (input, init) =>
+          fetch(
+            typeof input === 'string' && input.startsWith('/')
+              ? `${liveBaseUrl}${input}`
+              : input,
+            init
+          ),
+      }
+    );
+    assert.equal(liveStatusResult.state, 'completed');
+    assert.equal(liveStatusResult.webhookConfirmed, true);
+    assert.equal(liveStatusResult.account.entitlements.hasPurchasedKit, true);
+
+    // SEO endpoints (/robots.txt & /sitemap.xml)
+    const robotsRes = await fetch(`${liveBaseUrl}/robots.txt`);
+    assert.equal(robotsRes.status, 200);
+    const robotsTxt = await robotsRes.text();
+    assert.ok(robotsTxt.includes('Disallow: /api/'));
+    assert.ok(robotsTxt.includes('Sitemap:'));
+
+    const sitemapRes = await fetch(`${liveBaseUrl}/sitemap.xml`);
+    assert.equal(sitemapRes.status, 200);
+    const sitemapXml = await sitemapRes.text();
+    assert.ok(sitemapXml.includes('<urlset'));
+    assert.ok(sitemapXml.includes('<loc>'));
+  } finally {
+    await new Promise<void>((resolve) => liveServer.close(() => resolve()));
+  }
+
   console.log('STRIPE_BILLING_BACKEND_TESTS_PASSED');
 }
 
