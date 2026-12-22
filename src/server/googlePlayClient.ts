@@ -204,6 +204,14 @@ export function hashPurchaseToken(purchaseToken: string): string {
   return crypto.createHash('sha256').update(purchaseToken.trim()).digest('hex');
 }
 
+export function hashFirebaseUid(uid: string): string {
+  return crypto.createHash('sha256').update(uid.trim(), 'utf8').digest('hex');
+}
+
+export function isValidSha256Hex(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value.trim());
+}
+
 export function resolveGooglePlayConfig(
   env: NodeJS.ProcessEnv = process.env
 ): GooglePlayServerConfig {
@@ -588,6 +596,8 @@ export interface EvaluatedGooglePlaySubscription {
   productId: string;
   basePlanId: GooglePlayBasePlanId;
   expiryTimeMs: number;
+  linkedPurchaseTokenHash: string | null;
+  obfuscatedExternalAccountId: string | null;
   record: ServerGooglePlaySubscriptionRecord;
 }
 
@@ -843,6 +853,18 @@ export function evaluateGooglePlaySubscriptionV2(params: {
     lastEventTimeMillis: params.eventTimeMillis ?? null,
   };
 
+  const rawLinkedToken =
+    typeof sub.linkedPurchaseToken === 'string' ? sub.linkedPurchaseToken.trim() : '';
+  const linkedPurchaseTokenHash =
+    rawLinkedToken.length > 0 ? hashPurchaseToken(rawLinkedToken) : null;
+
+  const rawObfuscatedUid =
+    typeof sub.externalAccountIdentifiers?.obfuscatedExternalAccountId === 'string'
+      ? sub.externalAccountIdentifiers.obfuscatedExternalAccountId.trim()
+      : '';
+  const obfuscatedExternalAccountId =
+    rawObfuscatedUid.length > 0 ? rawObfuscatedUid : null;
+
   return {
     entitled,
     plan,
@@ -856,6 +878,8 @@ export function evaluateGooglePlaySubscriptionV2(params: {
     productId: targetProductId,
     basePlanId: resolvedBasePlanId,
     expiryTimeMs,
+    linkedPurchaseTokenHash,
+    obfuscatedExternalAccountId,
     record,
   };
 }

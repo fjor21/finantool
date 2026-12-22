@@ -22,6 +22,7 @@ import {
   createGooglePlayApiClient,
   decodePubSubRtdnEnvelope,
   evaluateGooglePlaySubscriptionV2,
+  hashFirebaseUid,
   hashPurchaseToken,
   resolveGooglePlayConfig,
   validateCatalogSelection,
@@ -266,6 +267,7 @@ export function createGooglePlayRouter(deps: GooglePlayRouterDeps = {}): Router 
         await store.assertTokenOwnershipAvailable(uid, tokenHash);
 
         const apiClient = getApiClient(config.apiTimeoutMs);
+        const apiFetchedAtMs = nowFn().getTime();
         const purchaseV2 = await apiClient.getSubscriptionPurchaseV2({
           packageName: config.packageName,
           purchaseToken: rawPurchaseToken,
@@ -281,7 +283,31 @@ export function createGooglePlayRouter(deps: GooglePlayRouterDeps = {}): Router 
           nowMs,
         });
 
-        // Acknowledge ONLY when entitled AND pending acknowledgement (idempotent on retry)
+        // Validate obfuscatedExternalAccountId when present: must equal SHA-256(uid)
+        const expectedAccountHash = hashFirebaseUid(uid);
+        if (
+          evaluation.obfuscatedExternalAccountId &&
+          evaluation.obfuscatedExternalAccountId.toLowerCase() !== expectedAccountHash
+        ) {
+          console.warn(
+            `[FinanTool Google Play] obfuscated_account_mismatch uid=${uid} tokenHash=${tokenHashPrefix}`
+          );
+          res.status(403).json({
+            error: 'La compra pertenece a otro identificador de cuenta (obfuscatedAccountId).',
+            code: 'OBFUSCATED_ACCOUNT_MISMATCH',
+          });
+          return;
+        }
+
+        // Prevent hijacking or calling acknowledge on another user's current OR linked token
+        await store.assertTokenOwnershipAvailable(
+          uid,
+          tokenHash,
+          evaluation.linkedPurchaseTokenHash
+        );
+
+        // Acknowledge ONLY when entitled AND pending acknowledgement, strictly BEFORE granting
+        // Premium in Firestore (idempotent on retry; any failure aborts before sync).
         if (evaluation.shouldAcknowledge) {
           await apiClient.acknowledgeSubscription({
             packageName: config.packageName,
@@ -296,9 +322,11 @@ export function createGooglePlayRouter(deps: GooglePlayRouterDeps = {}): Router 
           uid,
           email: req.auth?.email ?? null,
           tokenHash,
+          linkedTokenHash: evaluation.linkedPurchaseTokenHash,
           packageName: config.packageName,
           evaluation,
           eventSource: 'verify_endpoint',
+          apiFetchedAtMs,
           nowMs,
         });
 
@@ -381,6 +409,13 @@ export function createGooglePlayRouter(deps: GooglePlayRouterDeps = {}): Router 
       try {
         const nowMs = nowFn().getTime();
         const entitlements = await store.getUserBillingStatus(uid, nowMs);
+        if (req.auth?.emailVerified) {
+          try {
+            await store.ensureObfuscatedAccountMapping(uid);
+          } catch {
+            // Non-blocking best-effort mapping refresh on status read
+          }
+        }
         res.status(200).json({
           ok: true,
           uid,
@@ -575,6 +610,7 @@ export function createGooglePlayRouter(deps: GooglePlayRouterDeps = {}): Router 
 
         // ALWAYS query Google Play Developer API to confirm real subscription state
         const apiClient = getApiClient(config.apiTimeoutMs);
+        const apiFetchedAtMs = nowFn().getTime();
         const purchaseV2 = await apiClient.getSubscriptionPurchaseV2({
           packageName: config.packageName,
           purchaseToken: rawPurchaseToken,
@@ -616,14 +652,34 @@ export function createGooglePlayRouter(deps: GooglePlayRouterDeps = {}): Router 
           nowMs,
         });
 
+        await store.assertTokenOwnershipAvailable(
+          ownerUid,
+          tokenHash,
+          evaluation.linkedPurchaseTokenHash
+        );
+
+        // If RTDN arrives before Android calls /verify and resolves a legitimate user,
+        // still acknowledge with Play BEFORE writing PREMIUM to Firestore (fail-closed).
+        if (evaluation.shouldAcknowledge) {
+          await apiClient.acknowledgeSubscription({
+            packageName: config.packageName,
+            subscriptionId: evaluation.productId,
+            purchaseToken: rawPurchaseToken,
+          });
+          evaluation.record.acknowledgementState = 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
+          evaluation.alreadyAcknowledged = true;
+        }
+
         const syncResult = await store.syncVerifiedSubscription({
           uid: ownerUid,
           email: null,
           tokenHash,
+          linkedTokenHash: evaluation.linkedPurchaseTokenHash,
           packageName: config.packageName,
           evaluation,
           eventSource: 'rtdn',
           messageId: envelope.messageId,
+          apiFetchedAtMs,
           nowMs,
         });
 
