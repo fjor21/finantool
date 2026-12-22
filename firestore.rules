@@ -313,12 +313,23 @@ service cloud.firestore {
 
     function hasActiveServerPremium(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
-        && ('plan' in get(/databases/$(database)/documents/users/$(userId)).data)
-        && ('subscriptionStatus' in get(/databases/$(database)/documents/users/$(userId)).data)
-        && get(/databases/$(database)/documents/users/$(userId)).data.plan == 'premium'
         && (
-          get(/databases/$(database)/documents/users/$(userId)).data.subscriptionStatus == 'active'
-          || get(/databases/$(database)/documents/users/$(userId)).data.subscriptionStatus == 'trialing'
+          (
+            ('plan' in get(/databases/$(database)/documents/users/$(userId)).data)
+            && ('subscriptionStatus' in get(/databases/$(database)/documents/users/$(userId)).data)
+            && get(/databases/$(database)/documents/users/$(userId)).data.plan == 'premium'
+            && (
+              get(/databases/$(database)/documents/users/$(userId)).data.subscriptionStatus == 'active'
+              || get(/databases/$(database)/documents/users/$(userId)).data.subscriptionStatus == 'trialing'
+              || get(/databases/$(database)/documents/users/$(userId)).data.subscriptionStatus == 'grace_period'
+            )
+          )
+          || (
+            ('googlePlaySubscription' in get(/databases/$(database)/documents/users/$(userId)).data)
+            && get(/databases/$(database)/documents/users/$(userId)).data.googlePlaySubscription is map
+            && ('active' in get(/databases/$(database)/documents/users/$(userId)).data.googlePlaySubscription)
+            && get(/databases/$(database)/documents/users/$(userId)).data.googlePlaySubscription.active == true
+          )
         );
     }
 
@@ -355,10 +366,16 @@ service cloud.firestore {
           'subscriptionStatus',
           'hasPurchasedKit',
           'plan',
+          'planTier',
           'cancelAtPeriodEnd',
           'currentPeriodEnd',
           'lastSubscriptionEventAt',
-          'lastKitEventAt'
+          'lastKitEventAt',
+          'googlePlaySubscription',
+          'googlePlayKit',
+          'playSubscription',
+          'playKit',
+          'aiConsent'
         ]);
 
       allow delete: if false;
@@ -551,6 +568,14 @@ service cloud.firestore {
     }
 
     match /stripeEvents/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /googlePlayTokens/{tokenHash} {
+      allow read, write: if false;
+    }
+
+    match /googlePlayEvents/{eventId} {
       allow read, write: if false;
     }
   }

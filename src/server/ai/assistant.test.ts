@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
+import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { createApp } from '../../../server.ts';
 import {
   ANDROID_FIREBASE_TARGET,
   FirebaseTargetMismatchError,
   WEB_FIREBASE_TARGET,
   resolveFirebaseTargetConfig,
+  verifyFirebaseAppCheckToken,
 } from '../firebaseAdmin.ts';
 import {
+  AI_REQUEST_RECORD_RETENTION_MS,
   AI_RESERVATION_TTL_MS,
+  createFirestoreAiStore,
   type AiQuotaStore,
   type ConfirmQuotaInput,
   type FirestoreKillSwitchDoc,
@@ -91,18 +95,41 @@ class InMemoryTransactionalAiStore implements AiQuotaStore {
     uid: string,
     accepted: boolean,
     policyVersion: string,
-    nowMs: number
+    nowMs: number,
+    userIdentity?: { email?: string | null; displayName?: string | null }
   ) {
-    const prev = this.users.get(uid) ?? { uid };
+    const prev = this.users.get(uid);
     const updatedIso = new Date(nowMs).toISOString();
-    this.users.set(uid, {
-      ...prev,
-      aiConsent: {
-        accepted,
-        policyVersion,
-        updatedAt: updatedIso,
-      },
-    });
+    const consentPayload = {
+      accepted,
+      policyVersion,
+      updatedAt: updatedIso,
+    };
+    if (!prev) {
+      const safeEmail = (userIdentity?.email || '').trim().slice(0, 320);
+      const safeName = (
+        (userIdentity?.displayName || '').trim() ||
+        (safeEmail.split('@')[0] || '').trim() ||
+        'Usuario'
+      ).slice(0, 100);
+      this.users.set(uid, {
+        uid,
+        email: safeEmail,
+        displayName: safeName,
+        plan: 'free',
+        subscriptionStatus: 'none',
+        hasPurchasedKit: false,
+        aiConsent: consentPayload,
+        createdAt: new Date(nowMs),
+        updatedAt: new Date(nowMs),
+      });
+    } else {
+      this.users.set(uid, {
+        ...prev,
+        aiConsent: consentPayload,
+        updatedAt: new Date(nowMs),
+      });
+    }
     return { accepted, policyVersion, updatedAt: updatedIso };
   }
 
@@ -330,6 +357,45 @@ async function run() {
     (err: unknown) => err instanceof FirebaseTargetMismatchError
   );
 
+  // FIREBASE_TARGET=android MUST ignore legacy VITE_FIREBASE_* web variables and reject explicit web IDs
+  const androidIgnoresLegacyVite = resolveFirebaseTargetConfig({
+    FIREBASE_TARGET: 'android',
+    VITE_FIREBASE_PROJECT_ID: WEB_FIREBASE_TARGET.projectId,
+    VITE_FIREBASE_DATABASE_ID: WEB_FIREBASE_TARGET.firestoreDatabaseId,
+  });
+  assert.equal(androidIgnoresLegacyVite.projectId, ANDROID_FIREBASE_TARGET.projectId);
+  assert.equal(
+    androidIgnoresLegacyVite.firestoreDatabaseId,
+    ANDROID_FIREBASE_TARGET.firestoreDatabaseId
+  );
+
+  assert.throws(
+    () =>
+      resolveFirebaseTargetConfig({
+        FIREBASE_TARGET: 'android',
+        FIREBASE_PROJECT_ID: WEB_FIREBASE_TARGET.projectId,
+      }),
+    (err: unknown) => err instanceof FirebaseTargetMismatchError
+  );
+  assert.throws(
+    () =>
+      resolveFirebaseTargetConfig({
+        FIREBASE_TARGET: 'android',
+        FIRESTORE_DATABASE_ID: WEB_FIREBASE_TARGET.firestoreDatabaseId,
+      }),
+    (err: unknown) => err instanceof FirebaseTargetMismatchError
+  );
+
+  // App Check ANDROID_APP_ID config & real verifier rejection checks
+  const androidAppOnlyCfg = resolveAiServerConfig({
+    ANDROID_APP_ID: '1:999:android:finantool_stage',
+  });
+  assert.deepEqual(androidAppOnlyCfg.allowedAppCheckAppIds, [
+    '1:999:android:finantool_stage',
+  ]);
+  await assert.rejects(() => verifyFirebaseAppCheckToken(''));
+  await assert.rejects(() => verifyFirebaseAppCheckToken('forged.invalid.jwt'));
+
   // 1. Authoritative plan & quota mapping checks (FREE:5, HOMEBUYER_KIT:15, PREMIUM:50, BUNDLE:75)
   assert.equal(DAILY_QUOTA_BY_TIER.FREE, 5);
   assert.equal(DAILY_QUOTA_BY_TIER.HOMEBUYER_KIT, 15);
@@ -508,6 +574,11 @@ async function run() {
         if (token === 'appcheck_wrong_app') {
           return { appId: '1:evil:rogue' };
         }
+        if (token === 'appcheck_expired') {
+          const err = new Error('App check token expired') as Error & { code?: string };
+          err.code = 'app-check/app-check-token-expired';
+          throw err;
+        }
         throw new Error('Invalid AppCheck JWT');
       },
       verifyToken: async (token: string) => {
@@ -515,6 +586,7 @@ async function run() {
           tok_free: { uid: 'uid_free', emailVerified: true },
           tok_unverified: { uid: 'uid_free', emailVerified: false },
           tok_no_consent: { uid: 'uid_no_consent', emailVerified: true },
+          tok_new_user: { uid: 'uid_brand_new', emailVerified: true },
           tok_kit: { uid: 'uid_kit', emailVerified: true },
           tok_premium: { uid: 'uid_premium', emailVerified: true },
           tok_bundle: { uid: 'uid_bundle', emailVerified: true },
@@ -1075,6 +1147,199 @@ async function run() {
       assert.equal(reclaimed.usage.reservedToday, 1);
       assert.equal(reclaimed.usage.usedToday, 0);
     }
+
+    // T15: Expired App Check token & Consent profile safety (new vs existing + tampering rejection)
+    const expiredAppCheck = await apiJson(baseUrl, 'GET', '/api/v1/assistant/usage', {
+      headers: {
+        Authorization: 'Bearer tok_free',
+        'X-Firebase-AppCheck': 'appcheck_expired',
+      },
+    });
+    assert.equal(expiredAppCheck.status, 401);
+    assert.equal(expiredAppCheck.body.code, 'APP_CHECK_EXPIRED');
+
+    // Brand-new user without users/{uid} calls POST /consent -> creates full compatible profile (never partial)
+    const newProfileConsent = await apiJson(baseUrl, 'POST', '/api/v1/assistant/consent', {
+      headers: {
+        'X-Firebase-AppCheck': 'appcheck_valid_android',
+        Authorization: 'Bearer tok_new_user',
+      },
+      body: { accepted: true, policyVersion: 'v1' },
+    });
+    assert.equal(newProfileConsent.status, 200);
+    const createdDoc = store.users.get('uid_brand_new');
+    assert.ok(createdDoc);
+    assert.equal(createdDoc.uid, 'uid_brand_new');
+    assert.equal(createdDoc.email, 'uid_brand_new@finantool.es');
+    assert.equal(typeof createdDoc.displayName, 'string');
+    assert.ok(String(createdDoc.displayName).length > 0);
+    assert.equal(createdDoc.plan, 'free');
+    assert.equal(createdDoc.subscriptionStatus, 'none');
+    assert.equal(createdDoc.hasPurchasedKit, false);
+    assert.ok(createdDoc.createdAt instanceof Date);
+    assert.ok(createdDoc.updatedAt instanceof Date);
+
+    // Reject commercial/profile tampering on POST /consent
+    for (const badConsentBody of [
+      { accepted: true, plan: 'premium' },
+      { accepted: true, entitlements: { homebuyerKit: true } },
+      { accepted: true, hasPurchasedKit: true },
+      { accepted: true, displayName: 'Hacker' },
+    ]) {
+      const tamperConsent = await apiJson(baseUrl, 'POST', '/api/v1/assistant/consent', {
+        headers: {
+          'X-Firebase-AppCheck': 'appcheck_valid_android',
+          Authorization: 'Bearer tok_new_user',
+        },
+        body: badConsentBody,
+      });
+      assert.equal(tamperConsent.status, 403);
+      assert.equal(tamperConsent.body.code, 'FORBIDDEN_CONSENT_FIELDS');
+    }
+
+    const unknownFieldConsent = await apiJson(baseUrl, 'POST', '/api/v1/assistant/consent', {
+      headers: {
+        'X-Firebase-AppCheck': 'appcheck_valid_android',
+        Authorization: 'Bearer tok_new_user',
+      },
+      body: { accepted: true, unexpectedKey: 123 },
+    });
+    assert.equal(unknownFieldConsent.status, 400);
+    assert.equal(unknownFieldConsent.body.code, 'INVALID_CONSENT_PAYLOAD');
+
+    // T16: Real createFirestoreAiStore() transactional tests (non-existent vs existing profile + TTL Timestamp)
+    const docsMap = new Map<string, Record<string, unknown>>();
+    const makeDocRef = (docPath: string) => ({
+      path: docPath,
+      collection: (sub: string) => ({
+        doc: (subId: string) => makeDocRef(`${docPath}/${sub}/${subId}`),
+      }),
+      async get() {
+        const d = docsMap.get(docPath);
+        return { exists: Boolean(d), data: () => (d ? { ...d } : undefined) };
+      },
+    });
+    const fakeFirestore = {
+      collection: (col: string) => ({
+        doc: (id: string) => makeDocRef(`${col}/${id}`),
+      }),
+      async runTransaction<T>(
+        fn: (tx: {
+          get: (ref: { path: string }) => Promise<{ exists: boolean; data: () => Record<string, unknown> | undefined }>;
+          set: (ref: { path: string }, data: Record<string, unknown>, opts?: { merge?: boolean }) => void;
+          update: (ref: { path: string }, data: Record<string, unknown>) => void;
+        }) => Promise<T>
+      ): Promise<T> {
+        const tx = {
+          async get(ref: { path: string }) {
+            const d = docsMap.get(ref.path);
+            return { exists: Boolean(d), data: () => (d ? { ...d } : undefined) };
+          },
+          set(ref: { path: string }, data: Record<string, unknown>, opts?: { merge?: boolean }) {
+            const prev = opts?.merge ? docsMap.get(ref.path) ?? {} : {};
+            docsMap.set(ref.path, { ...prev, ...data });
+          },
+          update(ref: { path: string }, data: Record<string, unknown>) {
+            const prev = docsMap.get(ref.path);
+            if (!prev) {
+              throw new Error(`Document ${ref.path} must exist for tx.update`);
+            }
+            docsMap.set(ref.path, { ...prev, ...data });
+          },
+        };
+        return fn(tx);
+      },
+    } as unknown as Firestore;
+
+    const realFsStore = createFirestoreAiStore(() => fakeFirestore);
+    const consentTimeMs = Date.UTC(2026, 11, 22, 12, 0, 0);
+
+    // 16a. Non-existent profile creates full valid Firestore profile
+    await realFsStore.setConsent('uid_fs_new', true, 'v1', consentTimeMs, {
+      email: 'nuevo@finantool.es',
+    });
+    const fsNewDoc = docsMap.get('users/uid_fs_new');
+    assert.ok(fsNewDoc);
+    assert.equal(fsNewDoc.uid, 'uid_fs_new');
+    assert.equal(fsNewDoc.email, 'nuevo@finantool.es');
+    assert.equal(fsNewDoc.displayName, 'nuevo');
+    assert.equal(fsNewDoc.plan, 'free');
+    assert.equal(fsNewDoc.subscriptionStatus, 'none');
+    assert.equal(fsNewDoc.hasPurchasedKit, false);
+    assert.ok(fsNewDoc.createdAt !== undefined);
+    assert.ok(fsNewDoc.updatedAt !== undefined);
+    assert.equal((fsNewDoc.aiConsent as { accepted: boolean }).accepted, true);
+
+    // 16b. Existing profile preserves displayName, email, plan, entitlements, createdAt, stripeCustomerId
+    const originalCreatedAt = Timestamp.fromMillis(Date.UTC(2026, 0, 1));
+    docsMap.set('users/uid_fs_existing', {
+      uid: 'uid_fs_existing',
+      email: 'maria@finantool.es',
+      displayName: 'María García',
+      plan: 'premium',
+      subscriptionStatus: 'active',
+      hasPurchasedKit: true,
+      stripeCustomerId: 'cus_preserved_123',
+      entitlements: { propertyComparator: true, homebuyerKit: true },
+      createdAt: originalCreatedAt,
+      updatedAt: originalCreatedAt,
+    });
+    await realFsStore.setConsent('uid_fs_existing', true, 'v2', consentTimeMs, {
+      email: 'other-should-not-overwrite@finantool.es',
+    });
+    const fsExistingDoc = docsMap.get('users/uid_fs_existing');
+    assert.ok(fsExistingDoc);
+    assert.equal(fsExistingDoc.displayName, 'María García');
+    assert.equal(fsExistingDoc.email, 'maria@finantool.es');
+    assert.equal(fsExistingDoc.plan, 'premium');
+    assert.equal(fsExistingDoc.subscriptionStatus, 'active');
+    assert.equal(fsExistingDoc.hasPurchasedKit, true);
+    assert.equal(fsExistingDoc.stripeCustomerId, 'cus_preserved_123');
+    assert.equal(fsExistingDoc.createdAt, originalCreatedAt);
+    assert.deepEqual(fsExistingDoc.entitlements, {
+      propertyComparator: true,
+      homebuyerKit: true,
+    });
+    assert.equal((fsExistingDoc.aiConsent as { accepted: boolean }).accepted, true);
+    assert.equal((fsExistingDoc.aiConsent as { policyVersion: string }).policyVersion, 'v2');
+
+    // 16c. Verify aiRequests TTL field expiresAt is written as Firestore Timestamp (+7 days) and preserved on confirmQuota
+    const reserveRes = await realFsStore.reserveQuota({
+      uid: 'uid_fs_existing',
+      requestId: 'req_ttl_check_01',
+      requestHash: 'hash_ttl',
+      dateKey: '2026-12-22',
+      resetAt: '2026-12-23T00:00:00.000Z',
+      nowMs: consentTimeMs,
+    });
+    assert.equal(reserveRes.kind, 'reserved');
+    const reqDocBefore = docsMap.get('users/uid_fs_existing/aiRequests/req_ttl_check_01');
+    assert.ok(reqDocBefore);
+    assert.ok(reqDocBefore.expiresAt instanceof Timestamp);
+    assert.equal(
+      (reqDocBefore.expiresAt as Timestamp).toMillis(),
+      consentTimeMs + AI_REQUEST_RECORD_RETENTION_MS
+    );
+
+    await realFsStore.confirmQuota({
+      uid: 'uid_fs_existing',
+      requestId: 'req_ttl_check_01',
+      dateKey: '2026-12-22',
+      resetAt: '2026-12-23T00:00:00.000Z',
+      nowMs: consentTimeMs + 500,
+      model: 'gemini-helium',
+      inputTokens: 10,
+      outputTokens: 20,
+    });
+    const reqDocAfter = docsMap.get('users/uid_fs_existing/aiRequests/req_ttl_check_01');
+    assert.ok(reqDocAfter);
+    assert.equal(reqDocAfter.status, 'completed');
+    assert.ok(reqDocAfter.expiresAt instanceof Timestamp);
+    assert.equal(
+      (reqDocAfter.expiresAt as Timestamp).toMillis(),
+      consentTimeMs + AI_REQUEST_RECORD_RETENTION_MS
+    );
+    assert.ok(FieldValue.serverTimestamp() !== undefined);
 
     // T14: Privacy check — zero prompts, financial figures, or tokens in logs
     const joinedLogs = capturedLogs.join('\n');

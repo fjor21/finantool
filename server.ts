@@ -35,6 +35,10 @@ import {
   createAssistantRouter,
   type AssistantRouterDeps,
 } from './src/server/ai/assistantRoutes.ts';
+import {
+  createGooglePlayRouter,
+  type GooglePlayRouterDeps,
+} from './src/server/googlePlayRoutes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,6 +53,7 @@ export interface ServerOptions {
   comparatorDeps?: ComparatorRouterDeps;
   purchasePlanDeps?: PurchasePlanRouterDeps;
   assistantDeps?: AssistantRouterDeps;
+  googlePlayDeps?: GooglePlayRouterDeps;
 }
 
 export function resolvePort(rawPort = process.env.PORT): number {
@@ -109,6 +114,7 @@ export async function createApp(
   app.use('/api/comparator', createComparatorRouter(options.comparatorDeps));
   app.use('/api/purchase-plan', createPurchasePlanRouter(options.purchasePlanDeps));
   app.use('/api/v1/assistant', createAssistantRouter(options.assistantDeps));
+  app.use('/api/v1/billing', createGooglePlayRouter(options.googlePlayDeps));
 
   // Ensure unmatched /api/* routes return JSON 404 instead of falling back to index.html
   app.all('/api/*', (_req: Request, res: Response) => {

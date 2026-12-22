@@ -102,10 +102,16 @@ export function resolveAiServerConfig(
     rawAppCheckEnforced !== '0' &&
     rawAppCheckEnforced !== 'off';
 
-  const allowedAppCheckAppIds = (env.FIREBASE_APP_CHECK_ALLOWED_APP_IDS || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const allowedAppCheckAppIds = Array.from(
+    new Set(
+      [
+        ...(env.FIREBASE_APP_CHECK_ALLOWED_APP_IDS || '').split(','),
+        ...(env.ANDROID_APP_ID || '').split(','),
+      ]
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
 
   const candidateModel = (env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
   const model = ALLOWED_GEMINI_MODELS.has(candidateModel)

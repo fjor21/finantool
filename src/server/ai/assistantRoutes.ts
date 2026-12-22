@@ -1,15 +1,16 @@
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import {
+  createAppCheckMiddleware,
   createFirebaseAuthMiddleware,
   requireEmailVerified,
   type AuthenticatedRequest,
+  type VerifyAppCheckTokenFn,
   type VerifyIdTokenFn,
 } from '../authMiddleware.ts';
 import {
   classifyFirestoreServerError,
   verifyFirebaseAppCheckToken,
-  type VerifiedAppCheckClaims,
 } from '../firebaseAdmin.ts';
 import {
   AiConfigError,
@@ -36,9 +37,7 @@ import type {
   AssistantUsageResponse,
 } from './types.ts';
 
-export type VerifyAppCheckTokenFn = (
-  appCheckToken: string
-) => Promise<VerifiedAppCheckClaims>;
+export type { VerifyAppCheckTokenFn } from '../authMiddleware.ts';
 
 export interface AssistantRouterDeps {
   verifyToken?: VerifyIdTokenFn;
@@ -430,63 +429,6 @@ function computePayloadHash(payload: AssistantChatRequestPayload): string {
     .digest('hex');
 }
 
-function createAppCheckMiddleware(
-  verifyAppCheckFn: VerifyAppCheckTokenFn,
-  getConfig: () => AiServerConfig
-) {
-  return async function appCheckMiddleware(
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> {
-    const config = getConfig();
-    if (!config.appCheckEnforced) {
-      next();
-      return;
-    }
-
-    const rawHeader = req.headers['x-firebase-appcheck'];
-    const token = typeof rawHeader === 'string' ? rawHeader.trim() : '';
-
-    if (!token) {
-      res.status(401).json({
-        error: 'Verificación de integridad Firebase App Check requerida.',
-        code: 'APP_CHECK_MISSING',
-      });
-      return;
-    }
-
-    try {
-      const claims = await verifyAppCheckFn(token);
-      if (!claims || !claims.appId) {
-        res.status(401).json({
-          error: 'Token de Firebase App Check no válido.',
-          code: 'APP_CHECK_INVALID',
-        });
-        return;
-      }
-
-      if (
-        config.allowedAppCheckAppIds.length > 0 &&
-        !config.allowedAppCheckAppIds.includes(claims.appId)
-      ) {
-        res.status(403).json({
-          error: 'Aplicación cliente no autorizada por App Check.',
-          code: 'APP_CHECK_APP_FORBIDDEN',
-        });
-        return;
-      }
-
-      next();
-    } catch {
-      res.status(401).json({
-        error: 'Token de Firebase App Check inválido o expirado.',
-        code: 'APP_CHECK_INVALID',
-      });
-    }
-  };
-}
-
 export function createAssistantRouter(deps: AssistantRouterDeps = {}): Router {
   const router = express.Router();
   const getConfig = deps.getConfig ?? (() => resolveAiServerConfig());
@@ -632,7 +574,7 @@ export function createAssistantRouter(deps: AssistantRouterDeps = {}): Router {
         const { dateKey, resetAt } = getUtcDateKeyAndResetAt(now);
         const [killSwitch, overview] = await Promise.all([
           resolveKillSwitchState(),
-          store.getUsageOverview(uid, dateKey, resetAt),
+          store.getUsageOverview(uid, dateKey, resetAt, now.getTime()),
         ]);
 
         const payload: AssistantUsageResponse = {
@@ -698,6 +640,43 @@ export function createAssistantRouter(deps: AssistantRouterDeps = {}): Router {
         return;
       }
 
+      const forbiddenCommercialOrProfileKeys = [
+        'plan',
+        'entitlements',
+        'subscriptionStatus',
+        'hasPurchasedKit',
+        'stripeCustomerId',
+        'stripeSubscriptionId',
+        'googlePlaySubscription',
+        'googlePlayKit',
+        'playSubscription',
+        'playKit',
+        'dailyLimit',
+        'cancelAtPeriodEnd',
+        'currentPeriodEnd',
+        'createdAt',
+        'updatedAt',
+        'email',
+        'displayName',
+      ];
+      if (forbiddenCommercialOrProfileKeys.some((k) => k in req.body)) {
+        res.status(403).json({
+          error:
+            'No está permitido modificar el perfil ni los permisos comerciales desde el endpoint de consentimiento.',
+          code: 'FORBIDDEN_CONSENT_FIELDS',
+        });
+        return;
+      }
+
+      const allowedConsentKeys = new Set(['accepted', 'policyVersion']);
+      if (Object.keys(req.body).some((k) => !allowedConsentKeys.has(k))) {
+        res.status(400).json({
+          error: 'Solo se aceptan los campos accepted y policyVersion.',
+          code: 'INVALID_CONSENT_PAYLOAD',
+        });
+        return;
+      }
+
       const policyVersion =
         typeof req.body.policyVersion === 'string' && req.body.policyVersion.trim()
           ? req.body.policyVersion.trim().slice(0, 40)
@@ -708,7 +687,8 @@ export function createAssistantRouter(deps: AssistantRouterDeps = {}): Router {
           uid,
           req.body.accepted,
           policyVersion,
-          nowFn().getTime()
+          nowFn().getTime(),
+          { email: req.auth?.email ?? null }
         );
 
         const responseBody: AssistantConsentResponse = {

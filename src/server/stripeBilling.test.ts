@@ -13,6 +13,7 @@ import {
   getStripeServerConfig,
   getStripeWebhookConfig,
   isLiveStripeKey,
+  isStripeExplicitlyDisabled,
   resolveCatalogItem,
   resolveSafeAppOrigin,
   StripeConfigError,
@@ -1535,6 +1536,164 @@ async function run() {
   assert.ok(dockerignoreText.includes('node_modules'));
   assert.ok(dockerignoreText.includes('dist'));
   assert.ok(dockerignoreText.includes('.git'));
+
+  // 9. Staging STRIPE_ENABLED=false hard gate across all Stripe endpoints
+  const prevStripeEnabled = process.env.STRIPE_ENABLED;
+  process.env.STRIPE_ENABLED = 'false';
+  assert.equal(isStripeExplicitlyDisabled(), true);
+
+  const { app: stagingDisabledApp } = await createApp({
+    production: true,
+    distDir: path.resolve(process.cwd(), 'dist'),
+    accountDeps: {
+      verifyToken: verifyTokenMock,
+      readEntitlements: readStoreEntitlements,
+    },
+    stripeDeps: {
+      verifyToken: verifyTokenMock,
+      store,
+      readEntitlements: readStoreEntitlements,
+    },
+    stripeWebhookDeps: {
+      store,
+    },
+  });
+
+  const stagingServer = http.createServer(stagingDisabledApp);
+  await new Promise<void>((resolve) => stagingServer.listen(0, '127.0.0.1', resolve));
+  const stagingAddr = stagingServer.address();
+  assert.ok(stagingAddr && typeof stagingAddr === 'object');
+  const stagingBaseUrl = `http://127.0.0.1:${stagingAddr.port}`;
+
+  try {
+    const disabledCheckoutPrem = await jsonRequest(
+      stagingBaseUrl,
+      'POST',
+      '/api/stripe/create-checkout-session',
+      {
+        headers: { Authorization: 'Bearer token_verified' },
+        body: { product: 'premium' },
+      }
+    );
+    assert.equal(disabledCheckoutPrem.status, 503);
+    assert.equal(disabledCheckoutPrem.body.code, 'STRIPE_DISABLED');
+
+    const disabledCheckoutKit = await jsonRequest(
+      stagingBaseUrl,
+      'POST',
+      '/api/stripe/create-checkout-session',
+      {
+        headers: { Authorization: 'Bearer token_verified' },
+        body: { product: 'kit' },
+      }
+    );
+    assert.equal(disabledCheckoutKit.status, 503);
+    assert.equal(disabledCheckoutKit.body.code, 'STRIPE_DISABLED');
+
+    const disabledPortal = await jsonRequest(
+      stagingBaseUrl,
+      'POST',
+      '/api/stripe/create-portal-session',
+      { headers: { Authorization: 'Bearer token_verified' } }
+    );
+    assert.equal(disabledPortal.status, 503);
+    assert.equal(disabledPortal.body.code, 'STRIPE_DISABLED');
+
+    const disabledStatus = await jsonRequest(
+      stagingBaseUrl,
+      'GET',
+      '/api/stripe/checkout-session-status?session_id=cs_test_123',
+      { headers: { Authorization: 'Bearer token_verified' } }
+    );
+    assert.equal(disabledStatus.status, 503);
+    assert.equal(disabledStatus.body.code, 'STRIPE_DISABLED');
+
+    const disabledWebhook = await jsonRequest(
+      stagingBaseUrl,
+      'POST',
+      '/api/stripe/webhook',
+      {
+        headers: { 'Content-Type': 'application/json' },
+        rawBody: JSON.stringify({ id: 'evt_disabled', type: 'checkout.session.completed' }),
+      }
+    );
+    assert.equal(disabledWebhook.status, 503);
+    assert.equal(disabledWebhook.body.code, 'STRIPE_DISABLED');
+
+    // Read-only entitlements endpoint stays operational when Stripe is disabled
+    const readOnlyEnt = await jsonRequest(
+      stagingBaseUrl,
+      'GET',
+      '/api/account/entitlements',
+      { headers: { Authorization: 'Bearer token_prem_only' } }
+    );
+    assert.equal(readOnlyEnt.status, 200);
+    assert.equal(readOnlyEnt.body.plan, 'premium');
+  } finally {
+    if (prevStripeEnabled === undefined) {
+      delete process.env.STRIPE_ENABLED;
+    } else {
+      process.env.STRIPE_ENABLED = prevStripeEnabled;
+    }
+    await new Promise<void>((resolve) => stagingServer.close(() => resolve()));
+  }
+
+  // Verify getStripe / getWebhookConfig are never invoked when isStripeExplicitlyDisabled() is active
+  let spyStripeCalls = 0;
+  process.env.STRIPE_ENABLED = 'false';
+  const { app: spyDisabledApp } = await createApp({
+    production: true,
+    distDir: path.resolve(process.cwd(), 'dist'),
+    stripeDeps: {
+      verifyToken: verifyTokenMock,
+      store,
+      readEntitlements: readStoreEntitlements,
+      isStripeDisabled: () => isStripeExplicitlyDisabled(),
+      getStripe: () => {
+        spyStripeCalls += 1;
+        return { stripe: mockStripeCheckoutClient, config: testConfig };
+      },
+    },
+    stripeWebhookDeps: {
+      store,
+      isStripeDisabled: () => isStripeExplicitlyDisabled(),
+      getWebhookConfig: () => {
+        spyStripeCalls += 1;
+        return {
+          stripe: stripeWebhookSdk,
+          webhookSecret: 'whsec_test_disabled',
+        };
+      },
+    },
+  });
+  const spyServer = http.createServer(spyDisabledApp);
+  await new Promise<void>((resolve) => spyServer.listen(0, '127.0.0.1', resolve));
+  const spyAddr = spyServer.address();
+  assert.ok(spyAddr && typeof spyAddr === 'object');
+  const spyBaseUrl = `http://127.0.0.1:${spyAddr.port}`;
+  try {
+    const res1 = await jsonRequest(spyBaseUrl, 'POST', '/api/stripe/create-checkout-session', {
+      headers: { Authorization: 'Bearer token_verified' },
+      body: { product: 'premium' },
+    });
+    assert.equal(res1.status, 503);
+    assert.equal(res1.body.code, 'STRIPE_DISABLED');
+
+    const res2 = await jsonRequest(spyBaseUrl, 'POST', '/api/stripe/webhook', {
+      headers: { 'Content-Type': 'application/json' },
+      rawBody: JSON.stringify({ id: 'evt_disabled_spy', type: 'checkout.session.completed' }),
+    });
+    assert.equal(res2.status, 503);
+    assert.equal(res2.body.code, 'STRIPE_DISABLED');
+    assert.equal(spyStripeCalls, 0);
+  } finally {
+    if (prevStripeEnabled === undefined) {
+      delete process.env.STRIPE_ENABLED;
+    } else {
+      process.env.STRIPE_ENABLED = prevStripeEnabled;
+    }
+    await new Promise<void>((resolve) => spyServer.close(() => resolve()));
+  }
 
   console.log('STRIPE_BILLING_BACKEND_TESTS_PASSED');
 }

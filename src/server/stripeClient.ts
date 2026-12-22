@@ -43,6 +43,13 @@ export function isTestStripeKey(key: string | undefined): boolean {
   return /^sk_test_/i.test(trimmed) || /^rk_test_/i.test(trimmed);
 }
 
+export function isStripeExplicitlyDisabled(
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  const normalized = (env.STRIPE_ENABLED || '').trim().toLowerCase();
+  return normalized === 'false' || normalized === '0' || normalized === 'off';
+}
+
 export function resolveSafeAppOrigin(
   rawAppUrl: string | undefined = process.env.APP_URL
 ): string {

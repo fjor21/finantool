@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
+  verifyFirebaseAppCheckToken,
   verifyFirebaseIdToken,
+  type VerifiedAppCheckClaims,
   type VerifiedFirebaseUser,
 } from './firebaseAdmin.ts';
 
@@ -11,6 +13,123 @@ export interface AuthenticatedRequest extends Request {
 export type VerifyIdTokenFn = (
   idToken: string
 ) => Promise<VerifiedFirebaseUser>;
+
+export type VerifyAppCheckTokenFn = (
+  appCheckToken: string
+) => Promise<VerifiedAppCheckClaims>;
+
+export interface AppCheckRuntimeConfig {
+  appCheckEnforced: boolean;
+  allowedAppCheckAppIds: string[];
+}
+
+export function resolveAppCheckConfig(
+  env: NodeJS.ProcessEnv = process.env
+): AppCheckRuntimeConfig {
+  const rawAppCheckEnforced = (env.FIREBASE_APP_CHECK_ENFORCED || 'true')
+    .trim()
+    .toLowerCase();
+  const appCheckEnforced =
+    rawAppCheckEnforced !== 'false' &&
+    rawAppCheckEnforced !== '0' &&
+    rawAppCheckEnforced !== 'off';
+
+  const allowedAppCheckAppIds = Array.from(
+    new Set(
+      [
+        ...(env.FIREBASE_APP_CHECK_ALLOWED_APP_IDS || '').split(','),
+        ...(env.ANDROID_APP_ID || '').split(','),
+      ]
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
+
+  return {
+    appCheckEnforced,
+    allowedAppCheckAppIds,
+  };
+}
+
+export function createAppCheckMiddleware(
+  verifyAppCheckFn: VerifyAppCheckTokenFn = verifyFirebaseAppCheckToken,
+  getConfig: () => AppCheckRuntimeConfig = () => resolveAppCheckConfig()
+) {
+  return async function appCheckMiddleware(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    const config = getConfig();
+    if (!config.appCheckEnforced) {
+      next();
+      return;
+    }
+
+    const rawHeader = req.headers['x-firebase-appcheck'];
+    const token = typeof rawHeader === 'string' ? rawHeader.trim() : '';
+
+    if (!token) {
+      res.status(401).json({
+        error: 'Verificación de integridad Firebase App Check requerida.',
+        code: 'APP_CHECK_MISSING',
+      });
+      return;
+    }
+
+    try {
+      const claims = await verifyAppCheckFn(token);
+      if (!claims || !claims.appId) {
+        res.status(401).json({
+          error: 'Token de Firebase App Check no válido.',
+          code: 'APP_CHECK_INVALID',
+        });
+        return;
+      }
+
+      if (claims.alreadyConsumed) {
+        res.status(401).json({
+          error: 'El token de Firebase App Check ya fue consumido.',
+          code: 'APP_CHECK_INVALID',
+        });
+        return;
+      }
+
+      if (
+        config.allowedAppCheckAppIds.length > 0 &&
+        !config.allowedAppCheckAppIds.includes(claims.appId)
+      ) {
+        res.status(403).json({
+          error: 'Aplicación cliente no autorizada por App Check.',
+          code: 'APP_CHECK_APP_FORBIDDEN',
+        });
+        return;
+      }
+
+      next();
+    } catch (error) {
+      const errCode =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : '';
+      if (
+        errCode === 'app-check/app-check-token-expired' ||
+        errCode === 'app-check-token-expired'
+      ) {
+        res.status(401).json({
+          error: 'El token de Firebase App Check ha expirado. Solicita uno nuevo.',
+          code: 'APP_CHECK_EXPIRED',
+        });
+        return;
+      }
+
+      res.status(401).json({
+        error: 'Token de Firebase App Check inválido o expirado.',
+        code: 'APP_CHECK_INVALID',
+      });
+    }
+  };
+}
 
 export function extractBearerToken(
   authorizationHeader: string | undefined

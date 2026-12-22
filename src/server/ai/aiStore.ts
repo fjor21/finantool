@@ -1,4 +1,4 @@
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { getAdminDb } from '../firebaseAdmin.ts';
 import { resolveAuthoritativeAssistantEntitlements } from './assistantPlan.ts';
 import type {
@@ -87,11 +87,17 @@ export interface FirestoreKillSwitchDoc {
   message: string | null;
 }
 
+export interface ConsentUserIdentity {
+  email?: string | null;
+  displayName?: string | null;
+}
+
 export interface AiQuotaStore {
   getUsageOverview: (
     uid: string,
     dateKey: string,
-    resetAt: string
+    resetAt: string,
+    nowMs?: number
   ) => Promise<{
     entitlements: AuthoritativeAssistantEntitlements;
     usage: AssistantUsageSnapshot;
@@ -100,7 +106,8 @@ export interface AiQuotaStore {
     uid: string,
     accepted: boolean,
     policyVersion: string,
-    nowMs: number
+    nowMs: number,
+    userIdentity?: ConsentUserIdentity
   ) => Promise<AssistantConsentState>;
   reserveQuota: (input: ReserveQuotaInput) => Promise<ReserveQuotaResult>;
   confirmQuota: (input: ConfirmQuotaInput) => Promise<AssistantUsageSnapshot>;
@@ -145,10 +152,12 @@ function buildUsageSnapshot(
   };
 }
 
-export function createFirestoreAiStore(): AiQuotaStore {
+export function createFirestoreAiStore(
+  getDb: () => Firestore = getAdminDb
+): AiQuotaStore {
   return {
-    async getUsageOverview(uid, dateKey, resetAt) {
-      const db = getAdminDb();
+    async getUsageOverview(uid, dateKey, resetAt, nowMs) {
+      const db = getDb();
       const userRef = db.collection('users').doc(uid);
       const usageRef = userRef.collection('aiUsage').doc(dateKey);
 
@@ -160,7 +169,11 @@ export function createFirestoreAiStore(): AiQuotaStore {
       const userData = userSnap.exists
         ? (userSnap.data() as Record<string, unknown> | undefined)
         : undefined;
-      const entitlements = resolveAuthoritativeAssistantEntitlements(uid, userData);
+      const entitlements = resolveAuthoritativeAssistantEntitlements(
+        uid,
+        userData,
+        nowMs
+      );
       const usageData = usageSnap.exists
         ? (usageSnap.data() as StoredUsageDoc)
         : undefined;
@@ -181,24 +194,48 @@ export function createFirestoreAiStore(): AiQuotaStore {
       };
     },
 
-    async setConsent(uid, accepted, policyVersion, nowMs) {
-      const db = getAdminDb();
+    async setConsent(uid, accepted, policyVersion, nowMs, userIdentity) {
+      const db = getDb();
       const userRef = db.collection('users').doc(uid);
       const updatedIso = new Date(nowMs).toISOString();
+      const consentPayload = {
+        accepted,
+        policyVersion,
+        updatedAt: updatedIso,
+        updatedAtServer: FieldValue.serverTimestamp(),
+      };
 
-      await userRef.set(
-        {
-          uid,
-          aiConsent: {
-            accepted,
-            policyVersion,
-            updatedAt: updatedIso,
-            updatedAtServer: FieldValue.serverTimestamp(),
-          },
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(userRef);
+
+        if (!snap.exists) {
+          const safeEmail = (userIdentity?.email || '').trim().slice(0, 320);
+          const safeName = (
+            (userIdentity?.displayName || '').trim() ||
+            (safeEmail.split('@')[0] || '').trim() ||
+            'Usuario'
+          ).slice(0, 100);
+
+          tx.set(userRef, {
+            uid,
+            email: safeEmail,
+            displayName: safeName,
+            plan: 'free',
+            subscriptionStatus: 'none',
+            hasPurchasedKit: false,
+            aiConsent: consentPayload,
+            createdAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        } else {
+          // Existing user: update ONLY aiConsent and updatedAt without overwriting
+          // displayName, email, createdAt, plan, entitlements, or billing fields.
+          tx.update(userRef, {
+            aiConsent: consentPayload,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        }
+      });
 
       return {
         accepted,
@@ -208,7 +245,7 @@ export function createFirestoreAiStore(): AiQuotaStore {
     },
 
     async reserveQuota(input) {
-      const db = getAdminDb();
+      const db = getDb();
       const userRef = db.collection('users').doc(input.uid);
       const usageRef = userRef.collection('aiUsage').doc(input.dateKey);
       const reqRef = userRef.collection('aiRequests').doc(input.requestId);
@@ -225,7 +262,8 @@ export function createFirestoreAiStore(): AiQuotaStore {
           : undefined;
         const entitlements = resolveAuthoritativeAssistantEntitlements(
           input.uid,
-          userData
+          userData,
+          input.nowMs
         );
 
         if (!entitlements.consent.accepted) {
@@ -341,7 +379,7 @@ export function createFirestoreAiStore(): AiQuotaStore {
     },
 
     async confirmQuota(input) {
-      const db = getAdminDb();
+      const db = getDb();
       const userRef = db.collection('users').doc(input.uid);
       const usageRef = userRef.collection('aiUsage').doc(input.dateKey);
       const reqRef = userRef.collection('aiRequests').doc(input.requestId);
@@ -358,7 +396,8 @@ export function createFirestoreAiStore(): AiQuotaStore {
           : undefined;
         const entitlements = resolveAuthoritativeAssistantEntitlements(
           input.uid,
-          userData
+          userData,
+          input.nowMs
         );
 
         const usageData = usageSnap.exists
@@ -419,7 +458,7 @@ export function createFirestoreAiStore(): AiQuotaStore {
     },
 
     async releaseQuota(input) {
-      const db = getAdminDb();
+      const db = getDb();
       const userRef = db.collection('users').doc(input.uid);
       const usageRef = userRef.collection('aiUsage').doc(input.dateKey);
       const reqRef = userRef.collection('aiRequests').doc(input.requestId);
@@ -436,7 +475,8 @@ export function createFirestoreAiStore(): AiQuotaStore {
           : undefined;
         const entitlements = resolveAuthoritativeAssistantEntitlements(
           input.uid,
-          userData
+          userData,
+          input.nowMs
         );
 
         const usageData = usageSnap.exists
@@ -490,7 +530,7 @@ export function createFirestoreAiStore(): AiQuotaStore {
     },
 
     async readKillSwitchDoc() {
-      const db = getAdminDb();
+      const db = getDb();
       const snap = await db.collection('systemConfig').doc('aiAssistant').get();
       if (!snap.exists) return null;
       const data = snap.data() as Record<string, unknown> | undefined;

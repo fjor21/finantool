@@ -1,4 +1,7 @@
 import {
+  resolveServerEntitlementsFromUserData,
+} from '../firebaseAdmin.ts';
+import {
   DAILY_QUOTA_BY_TIER,
   type AiBillingProviderHint,
   type AssistantConsentState,
@@ -8,52 +11,6 @@ import {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-function normalizeActiveSubscriptionFlag(data: Record<string, unknown>): boolean {
-  const status = typeof data.subscriptionStatus === 'string'
-    ? data.subscriptionStatus.trim().toLowerCase()
-    : 'none';
-  const isStatusActive = status === 'active' || status === 'trialing';
-  const rawPlan = typeof data.plan === 'string' ? data.plan.trim().toLowerCase() : 'free';
-  const stripePremiumActive =
-    (rawPlan === 'premium' || rawPlan === 'bundle') && isStatusActive;
-
-  // Forward-compatible server-side hook for Google Play Billing (Sprint 3C+),
-  // reading ONLY server-persisted Firestore fields and never client claims.
-  const playSub = isRecord(data.googlePlaySubscription)
-    ? data.googlePlaySubscription
-    : isRecord(data.playSubscription)
-      ? data.playSubscription
-      : null;
-  const playStatus =
-    playSub && typeof playSub.status === 'string'
-      ? playSub.status.trim().toLowerCase()
-      : '';
-  const playPremiumActive =
-    Boolean(playSub?.active === true) ||
-    playStatus === 'active' ||
-    playStatus === 'grace_period';
-
-  return stripePremiumActive || playPremiumActive;
-}
-
-function normalizePurchasedKitFlag(data: Record<string, unknown>): boolean {
-  if (data.hasPurchasedKit === true) {
-    return true;
-  }
-
-  // Forward-compatible server-side hook for Google Play one-time Kit purchase
-  const playKit = isRecord(data.googlePlayKit)
-    ? data.googlePlayKit
-    : isRecord(data.playKit)
-      ? data.playKit
-      : null;
-  if (playKit && playKit.purchased === true && playKit.refunded !== true) {
-    return true;
-  }
-
-  return false;
 }
 
 function resolveBillingProviderHint(data: Record<string, unknown>): AiBillingProviderHint {
@@ -141,16 +98,18 @@ function extractIsoTimestamp(raw: unknown): string | null {
 
 /**
  * Resolves the authoritative plan tier, daily quota, and GDPR consent exclusively
- * from the server-side Firestore `users/{uid}` document.
+ * from the server-side Firestore `users/{uid}` document via the single shared resolver.
  * Ignores any client-supplied plan/limit overrides or tampered Firestore numeric limits.
  */
 export function resolveAuthoritativeAssistantEntitlements(
   uid: string,
-  userData: Record<string, unknown> | undefined
+  userData: Record<string, unknown> | undefined,
+  nowMs: number = Date.now()
 ): AuthoritativeAssistantEntitlements {
   const safeData = userData ?? {};
-  const hasPremium = normalizeActiveSubscriptionFlag(safeData);
-  const hasPurchasedKit = normalizePurchasedKitFlag(safeData);
+  const serverEntitlements = resolveServerEntitlementsFromUserData(uid, safeData, nowMs);
+  const hasPremium = serverEntitlements.plan === 'premium';
+  const hasPurchasedKit = serverEntitlements.hasPurchasedKit;
   const planTier = resolvePlanTierFromFlags(hasPremium, hasPurchasedKit);
 
   return {

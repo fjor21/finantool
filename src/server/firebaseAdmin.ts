@@ -64,6 +64,32 @@ export function resolveFirebaseTargetConfig(
   env: NodeJS.ProcessEnv = process.env
 ): FirebaseTargetConfig {
   const rawTarget = (env.FIREBASE_TARGET || '').trim().toLowerCase();
+
+  if (rawTarget === 'android') {
+    const explicitAndroidProjectId = (env.FIREBASE_PROJECT_ID || '').trim();
+    const explicitAndroidDatabaseId = (
+      env.FIRESTORE_DATABASE_ID ||
+      env.FIREBASE_DATABASE_ID ||
+      ''
+    ).trim();
+
+    if (
+      explicitAndroidProjectId === WEB_FIREBASE_TARGET.projectId ||
+      explicitAndroidDatabaseId === WEB_FIREBASE_TARGET.firestoreDatabaseId
+    ) {
+      throw new FirebaseTargetMismatchError(
+        'FIREBASE_TARGET=android no puede utilizar el proyecto ni la base Firestore web antiguos.'
+      );
+    }
+
+    const projectId =
+      explicitAndroidProjectId || ANDROID_FIREBASE_TARGET.projectId;
+    const firestoreDatabaseId =
+      explicitAndroidDatabaseId || ANDROID_FIREBASE_TARGET.firestoreDatabaseId;
+    assertNoKnownProjectDatabaseMismatch(projectId, firestoreDatabaseId);
+    return { target: 'android', projectId, firestoreDatabaseId };
+  }
+
   const explicitProjectId = (
     env.FIREBASE_PROJECT_ID ||
     env.VITE_FIREBASE_PROJECT_ID ||
@@ -75,14 +101,6 @@ export function resolveFirebaseTargetConfig(
     env.VITE_FIREBASE_DATABASE_ID ||
     ''
   ).trim();
-
-  if (rawTarget === 'android') {
-    const projectId = explicitProjectId || ANDROID_FIREBASE_TARGET.projectId;
-    const firestoreDatabaseId =
-      explicitDatabaseId || ANDROID_FIREBASE_TARGET.firestoreDatabaseId;
-    assertNoKnownProjectDatabaseMismatch(projectId, firestoreDatabaseId);
-    return { target: 'android', projectId, firestoreDatabaseId };
-  }
 
   if (explicitProjectId && !explicitDatabaseId) {
     if (explicitProjectId === ANDROID_FIREBASE_TARGET.projectId) {
@@ -140,21 +158,60 @@ export interface VerifiedFirebaseUser {
 
 export interface VerifiedAppCheckClaims {
   appId: string;
+  alreadyConsumed?: boolean;
 }
 
 export type ServerPlanId = 'free' | 'premium';
+export type ServerPlanTier = 'FREE' | 'PREMIUM';
 
 export type ServerSubscriptionStatus =
   | 'none'
   | 'active'
   | 'trialing'
+  | 'grace_period'
   | 'past_due'
   | 'canceled'
-  | 'incomplete';
+  | 'paused'
+  | 'on_hold'
+  | 'incomplete'
+  | 'expired'
+  | 'revoked';
+
+export interface ServerGooglePlaySubscriptionRecord {
+  provider: 'google_play';
+  packageName: string;
+  productId: string;
+  basePlanId: string;
+  status:
+    | 'active'
+    | 'grace_period'
+    | 'canceled'
+    | 'paused'
+    | 'on_hold'
+    | 'pending'
+    | 'expired'
+    | 'revoked';
+  googlePlayState: string;
+  active: boolean;
+  autoRenewEnabled: boolean;
+  cancelAtPeriodEnd: boolean;
+  acknowledgementState: string;
+  startTime: string | null;
+  expiryTime: string | null;
+  currentPeriodEnd: string | null;
+  latestOrderId: string | null;
+  purchaseTokenHash: string;
+  isTestPurchase: boolean;
+  lastVerifiedAt: string;
+  lastNotificationType: number | null;
+  lastEventTimeMillis: number | null;
+}
 
 export interface ServerAccountEntitlements {
   uid: string;
   plan: ServerPlanId;
+  planTier: ServerPlanTier;
+  dailyAiLimit: number;
   subscriptionStatus: ServerSubscriptionStatus;
   hasPurchasedKit: boolean;
   hasBillingCustomer: boolean;
@@ -166,6 +223,7 @@ export interface ServerAccountEntitlements {
     scenarioHistory: boolean;
     homebuyerKit: boolean;
   };
+  googlePlaySubscription?: ServerGooglePlaySubscriptionRecord | null;
   source: 'firestore_server';
 }
 
@@ -221,24 +279,97 @@ export async function verifyFirebaseAppCheckToken(
   appCheckToken: string,
   options?: VerifyAppCheckTokenOptions
 ): Promise<VerifiedAppCheckClaims> {
-  const verified = await getAdminAppCheck().verifyToken(appCheckToken, options);
+  const trimmed = typeof appCheckToken === 'string' ? appCheckToken.trim() : '';
+  if (!trimmed) {
+    throw new Error('App check token must be a non-empty string.');
+  }
+  const verified = await getAdminAppCheck().verifyToken(trimmed, options);
+  if (options?.consume && verified.alreadyConsumed) {
+    const err = new Error('App check token has already been consumed.') as Error & {
+      code?: string;
+    };
+    err.code = 'app-check/token-already-consumed';
+    throw err;
+  }
   return {
     appId: verified.appId,
+    ...(typeof verified.alreadyConsumed === 'boolean'
+      ? { alreadyConsumed: verified.alreadyConsumed }
+      : {}),
   };
 }
 
 function normalizeSubscriptionStatus(raw: unknown): ServerSubscriptionStatus {
-  switch (raw) {
+  if (typeof raw !== 'string') return 'none';
+  switch (raw.trim().toLowerCase()) {
     case 'active':
     case 'trialing':
+    case 'grace_period':
     case 'past_due':
     case 'canceled':
+    case 'paused':
+    case 'on_hold':
     case 'incomplete':
+    case 'expired':
+    case 'revoked':
     case 'none':
-      return raw;
+      return raw.trim().toLowerCase() as ServerSubscriptionStatus;
+    case 'pending':
+      return 'incomplete';
     default:
       return 'none';
   }
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function isGooglePlaySubscriptionCurrentlyActive(
+  rawPlaySub: unknown,
+  nowMs: number = Date.now()
+): boolean {
+  if (!isPlainRecord(rawPlaySub)) {
+    return false;
+  }
+
+  const rawStatus =
+    typeof rawPlaySub.status === 'string'
+      ? rawPlaySub.status.trim().toLowerCase()
+      : '';
+  const nonEntitledStatuses = new Set([
+    'paused',
+    'on_hold',
+    'pending',
+    'incomplete',
+    'expired',
+    'revoked',
+    'none',
+  ]);
+  if (nonEntitledStatuses.has(rawStatus)) {
+    return false;
+  }
+
+  const rawExpiry =
+    typeof rawPlaySub.expiryTime === 'string' && rawPlaySub.expiryTime.trim()
+      ? rawPlaySub.expiryTime.trim()
+      : typeof rawPlaySub.currentPeriodEnd === 'string' &&
+          rawPlaySub.currentPeriodEnd.trim()
+        ? rawPlaySub.currentPeriodEnd.trim()
+        : null;
+
+  if (rawExpiry) {
+    const expiryMs = Date.parse(rawExpiry);
+    if (!Number.isFinite(expiryMs) || expiryMs <= nowMs) {
+      return false;
+    }
+  }
+
+  if (rawPlaySub.active === true) {
+    return true;
+  }
+
+  return rawStatus === 'active' || rawStatus === 'grace_period';
 }
 
 export interface ServerStripeUserProfileFields {
@@ -248,6 +379,7 @@ export interface ServerStripeUserProfileFields {
   stripeCustomerId?: string | null;
   stripeSubscriptionId?: string | null;
   plan?: ServerPlanId;
+  planTier?: ServerPlanTier;
   subscriptionStatus?: ServerSubscriptionStatus;
   hasPurchasedKit?: boolean;
   cancelAtPeriodEnd?: boolean;
@@ -255,6 +387,7 @@ export interface ServerStripeUserProfileFields {
   lastSubscriptionEventAt?: number;
   lastKitEventAt?: number;
   entitlements?: ServerAccountEntitlements['entitlements'];
+  googlePlaySubscription?: ServerGooglePlaySubscriptionRecord | null;
 }
 
 export function computeEntitlementFlags(
@@ -273,35 +406,84 @@ export function computeEntitlementFlags(
 
 export function resolveServerEntitlementsFromUserData(
   uid: string,
-  data: Record<string, unknown> | undefined
+  data: Record<string, unknown> | undefined,
+  nowMs: number = Date.now()
 ): ServerAccountEntitlements {
-  const subscriptionStatus = normalizeSubscriptionStatus(
-    data?.subscriptionStatus
-  );
-  const isSubscriptionActive =
+  const playSubRecord = isPlainRecord(data?.googlePlaySubscription)
+    ? (data.googlePlaySubscription as unknown as ServerGooglePlaySubscriptionRecord)
+    : isPlainRecord(data?.playSubscription)
+      ? (data.playSubscription as unknown as ServerGooglePlaySubscriptionRecord)
+      : null;
+
+  const hasPlaySub = playSubRecord !== null;
+  const playActive = isGooglePlaySubscriptionCurrentlyActive(playSubRecord, nowMs);
+
+  let subscriptionStatus = normalizeSubscriptionStatus(data?.subscriptionStatus);
+  if (hasPlaySub && subscriptionStatus === 'none' && playSubRecord?.status) {
+    subscriptionStatus = normalizeSubscriptionStatus(playSubRecord.status);
+  }
+
+  // If a Play subscription's expiryTime has elapsed locally before RTDN arrived,
+  // treat status as expired immediately rather than keeping stale active state.
+  if (hasPlaySub && !playActive && (subscriptionStatus === 'active' || subscriptionStatus === 'grace_period' || (subscriptionStatus === 'canceled' && playSubRecord?.active === true))) {
+    subscriptionStatus = 'expired';
+  }
+
+  const rawPlan = typeof data?.plan === 'string' ? data.plan.trim().toLowerCase() : 'free';
+  const isStripeStatusActive =
     subscriptionStatus === 'active' || subscriptionStatus === 'trialing';
-  const plan: ServerPlanId =
-    data?.plan === 'premium' && isSubscriptionActive ? 'premium' : 'free';
-  const hasPurchasedKit = Boolean(data?.hasPurchasedKit);
+  const stripePremiumActive =
+    !hasPlaySub &&
+    (rawPlan === 'premium' || rawPlan === 'bundle') &&
+    isStripeStatusActive;
+
+  const hasPremium = playActive || stripePremiumActive;
+  const plan: ServerPlanId = hasPremium ? 'premium' : 'free';
+  const planTier: ServerPlanTier = hasPremium ? 'PREMIUM' : 'FREE';
+  const dailyAiLimit = hasPremium ? 50 : 5;
+
+  const playKitRecord = isPlainRecord(data?.googlePlayKit)
+    ? data.googlePlayKit
+    : isPlainRecord(data?.playKit)
+      ? data.playKit
+      : null;
+  const hasPurchasedKit =
+    Boolean(data?.hasPurchasedKit === true) ||
+    Boolean(playKitRecord && playKitRecord.purchased === true && playKitRecord.refunded !== true);
+
   const hasBillingCustomer =
-    typeof data?.stripeCustomerId === 'string' &&
-    data.stripeCustomerId.trim().length > 0;
-  const cancelAtPeriodEnd = Boolean(data?.cancelAtPeriodEnd);
+    (typeof data?.stripeCustomerId === 'string' &&
+      data.stripeCustomerId.trim().length > 0) ||
+    hasPlaySub;
+
+  const cancelAtPeriodEnd = hasPlaySub
+    ? Boolean(data?.cancelAtPeriodEnd ?? playSubRecord?.cancelAtPeriodEnd)
+    : Boolean(data?.cancelAtPeriodEnd);
+
   const currentPeriodEnd =
     typeof data?.currentPeriodEnd === 'string' &&
     data.currentPeriodEnd.trim().length > 0
       ? data.currentPeriodEnd.trim()
-      : null;
+      : typeof playSubRecord?.currentPeriodEnd === 'string' &&
+          playSubRecord.currentPeriodEnd.trim().length > 0
+        ? playSubRecord.currentPeriodEnd.trim()
+        : typeof playSubRecord?.expiryTime === 'string' &&
+            playSubRecord.expiryTime.trim().length > 0
+          ? playSubRecord.expiryTime.trim()
+          : null;
 
   return {
     uid,
     plan,
+    planTier,
+    dailyAiLimit,
     subscriptionStatus,
     hasPurchasedKit,
     hasBillingCustomer,
     cancelAtPeriodEnd,
     currentPeriodEnd,
     entitlements: computeEntitlementFlags(plan, hasPurchasedKit),
+    googlePlaySubscription: playSubRecord,
     source: 'firestore_server',
   };
 }

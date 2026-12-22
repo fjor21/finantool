@@ -12,6 +12,7 @@ import {
 import {
   StripeConfigError,
   getStripeWebhookConfig,
+  isStripeExplicitlyDisabled,
 } from './stripeClient.ts';
 
 export interface StripeWebhookApiClient {
@@ -81,6 +82,7 @@ export interface StripeWebhookDeps {
     webhookSecret: string;
   };
   store?: StripeWebhookStore;
+  isStripeDisabled?: () => boolean;
 }
 
 const SUPPORTED_EVENTS = new Set([
@@ -776,11 +778,22 @@ export function createStripeWebhookRouter(
   const router = express.Router();
   const resolveConfig = deps.getWebhookConfig ?? (() => getStripeWebhookConfig());
   const store = deps.store ?? createFirestoreWebhookStore();
+  const checkStripeDisabled =
+    deps.isStripeDisabled ??
+    (deps.getWebhookConfig ? () => false : () => isStripeExplicitlyDisabled());
 
   router.post(
     '/',
     express.raw({ type: 'application/json', limit: '1mb' }),
     async (req: Request, res: Response): Promise<void> => {
+      if (checkStripeDisabled()) {
+        res.status(503).json({
+          error: 'La pasarela Stripe está desactivada actualmente (STRIPE_ENABLED=false).',
+          code: 'STRIPE_DISABLED',
+        });
+        return;
+      }
+
       const signatureHeader = req.headers['stripe-signature'];
       if (typeof signatureHeader !== 'string' || !signatureHeader.trim()) {
         res.status(400).json({

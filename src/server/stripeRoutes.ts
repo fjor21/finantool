@@ -18,6 +18,7 @@ import {
   StripeConfigError,
   buildStripeReturnUrls,
   getStripeClient,
+  isStripeExplicitlyDisabled,
   resolveCatalogItem,
   type StripeProductKey,
   type StripeServerConfig,
@@ -74,6 +75,7 @@ export interface StripeRouterDeps {
   getStripe?: () => { stripe: StripeCheckoutApiClient; config: StripeServerConfig };
   store?: StripeUserStore;
   readEntitlements?: (uid: string) => Promise<ServerAccountEntitlements>;
+  isStripeDisabled?: () => boolean;
 }
 
 function createFirestoreStripeUserStore(): StripeUserStore {
@@ -170,6 +172,21 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
             (await store.getUserProfile(uid)) as Record<string, unknown> | undefined
           )
       : readUserEntitlementsFromFirestore);
+
+  const checkStripeDisabled =
+    deps.isStripeDisabled ??
+    (deps.getStripe ? () => false : () => isStripeExplicitlyDisabled());
+
+  router.use((_req, res, next) => {
+    if (checkStripeDisabled()) {
+      res.status(503).json({
+        error: 'La pasarela Stripe está desactivada actualmente (STRIPE_ENABLED=false).',
+        code: 'STRIPE_DISABLED',
+      });
+      return;
+    }
+    next();
+  });
 
   router.use(express.json({ limit: '16kb' }));
 
