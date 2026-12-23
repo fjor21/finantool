@@ -24,7 +24,17 @@
         },
         "stripeCustomerId": {
           "type": "string",
-          "description": "Identificador de cliente en Stripe (solo escritura desde servidor).",
+          "description": "Identificador heredado de cliente en Stripe (compatibilidad temporal, solo escritura desde servidor).",
+          "maxLength": 128
+        },
+        "stripeCustomerIdTest": {
+          "type": "string",
+          "description": "Identificador de cliente Stripe exclusivo del entorno TEST (solo escritura desde servidor).",
+          "maxLength": 128
+        },
+        "stripeCustomerIdLive": {
+          "type": "string",
+          "description": "Identificador de cliente Stripe exclusivo del entorno LIVE (solo escritura desde servidor).",
           "maxLength": 128
         },
         "stripeSubscriptionId": {

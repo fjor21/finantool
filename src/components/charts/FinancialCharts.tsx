@@ -397,3 +397,83 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
     </div>
   );
 };
+
+export interface CostBreakdownSegment {
+  label: string;
+  amount: number;
+  tone: 'navy' | 'emerald' | 'slate' | 'muted';
+}
+
+interface PurchaseCostsBreakdownChartProps {
+  segments: CostBreakdownSegment[];
+  total: number;
+}
+
+const SEGMENT_BAR_COLORS: Record<CostBreakdownSegment['tone'], string> = {
+  navy: 'bg-[#0B1B32]',
+  emerald: 'bg-[#0E7C5B]',
+  slate: 'bg-slate-500',
+  muted: 'bg-slate-300',
+};
+
+export const PurchaseCostsBreakdownChart: React.FC<PurchaseCostsBreakdownChartProps> = ({
+  segments,
+  total,
+}) => {
+  const safeTotal = Math.max(1, total);
+  const nonZeroSegments = segments.filter((s) => s.amount > 0);
+
+  if (nonZeroSegments.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div
+        className="h-3 w-full overflow-hidden rounded-full bg-slate-100 flex"
+        role="img"
+        aria-label="Distribución proporcional de impuestos y gastos de compraventa"
+      >
+        {nonZeroSegments.map((seg) => {
+          const pct = Math.max(1, (seg.amount / safeTotal) * 100);
+          return (
+            <div
+              key={seg.label}
+              className={`h-full ${SEGMENT_BAR_COLORS[seg.tone]} border-r border-white last:border-r-0`}
+              style={{ width: `${pct}%` }}
+            />
+          );
+        })}
+      </div>
+
+      <div className="space-y-2.5">
+        {nonZeroSegments.map((seg) => {
+          const pct = (seg.amount / safeTotal) * 100;
+          return (
+            <div key={seg.label} className="space-y-1">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-2 text-slate-700 font-medium">
+                  <span
+                    className={`inline-block h-2.5 w-2.5 rounded-xs shrink-0 ${SEGMENT_BAR_COLORS[seg.tone]}`}
+                  />
+                  {seg.label}
+                </span>
+                <span className="font-mono tabular-nums text-[#0B1B32] whitespace-nowrap">
+                  {formatEUR(seg.amount)}{' '}
+                  <span className="text-slate-400">({pct.toFixed(1)} %)</span>
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${SEGMENT_BAR_COLORS[seg.tone]}`}
+                  style={{ width: `${Math.min(100, Math.max(2, pct))}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+

@@ -56,7 +56,7 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-7">
       {/* Encabezado */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-6">
         <div className="space-y-2 max-w-2xl">
@@ -136,7 +136,7 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
       )}
 
       {/* Tarjeta ejecutiva principal */}
-      <section className="rounded-2xl bg-[#0B1B32] text-white p-6 sm:p-8 space-y-6">
+      <section className="rounded-xl bg-[#0B1B32] text-white p-6 sm:p-8 space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <div className="space-y-1">
             <div className="text-xs text-slate-300">Cuota hipotecaria mensual</div>
@@ -226,7 +226,7 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
 
       {/* Tres bloques diferenciados: Hipoteca / Gastos / Ahorro */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 flex flex-col justify-between space-y-4">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 flex flex-col justify-between space-y-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="font-display text-base font-semibold text-[#0B1B32]">
@@ -262,7 +262,7 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
           </button>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 flex flex-col justify-between space-y-4">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 flex flex-col justify-between space-y-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="font-display text-base font-semibold text-[#0B1B32]">
@@ -298,7 +298,7 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
           </button>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 flex flex-col justify-between space-y-4">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 flex flex-col justify-between space-y-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="font-display text-base font-semibold text-[#0B1B32]">
@@ -336,7 +336,7 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
       </div>
 
       {/* Transparencia y limitaciones */}
-      <section className="rounded-2xl border border-slate-200 bg-slate-50/80 p-6 space-y-3">
+      <section className="rounded-xl border border-slate-200 bg-slate-50/80 p-6 space-y-3">
         <h2 className="font-display text-base font-semibold text-[#0B1B32]">
           Limitaciones y distinción entre tus datos y supuestos estimados
         </h2>

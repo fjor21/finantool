@@ -42,7 +42,7 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
       : 0;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-7">
       {/* Encabezado */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-6">
         <div className="space-y-2 max-w-2xl">
@@ -87,7 +87,7 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Columna izquierda: Datos del usuario + Supuestos */}
         <div className="lg:col-span-5 space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
             <div className="border-b border-slate-100 pb-3">
               <h2 className="font-display text-base font-semibold text-[#0B1B32]">
                 1. Tu situación financiera y vivienda objetivo
@@ -184,7 +184,7 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
           </section>
 
           {/* Supuestos configurables claramente separados */}
-          <section className="rounded-2xl border border-slate-200 bg-slate-50/80 p-6 space-y-5">
+          <section className="rounded-xl border border-slate-200 bg-slate-50/80 p-6 space-y-5">
             <div className="border-b border-slate-200 pb-3">
               <h2 className="font-display text-base font-semibold text-[#0B1B32]">
                 2. Supuestos de cálculo configurables
@@ -236,7 +236,7 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
         {/* Columna derecha: Resultados calculados */}
         <div className="lg:col-span-7 space-y-6">
           {/* Tarjeta principal de resumen */}
-          <section className="rounded-2xl bg-[#0B1B32] text-white p-6 sm:p-8 space-y-6">
+          <section className="rounded-xl bg-[#0B1B32] text-white p-6 sm:p-8 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-white/10 pb-6">
               <div>
                 <p className="text-xs text-slate-300">
@@ -323,7 +323,7 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
 
           {/* Desglose de capacidad y liquidez */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
               <h3 className="font-display text-base font-semibold text-[#0B1B32]">
                 Capacidad máxima de compra
               </h3>
@@ -357,7 +357,7 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
               <h3 className="font-display text-base font-semibold text-[#0B1B32]">
                 Liquidez necesaria upfront
               </h3>
@@ -415,7 +415,7 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
           </div>
 
           {/* CTA hacia simulador de ahorro */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="font-display text-sm font-semibold text-[#0B1B32]">
                 {result.remainingSavings < 0
@@ -440,7 +440,7 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
           </section>
 
           {/* Gráfico y coste total del préstamo */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
               <div>
                 <h3 className="font-display text-base font-semibold text-[#0B1B32]">
@@ -476,7 +476,7 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
             </p>
           </section>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-5">
             <span className="text-xs text-slate-600">
               Siguiente paso recomendado: afina los impuestos según tu comunidad autónoma.
             </span>

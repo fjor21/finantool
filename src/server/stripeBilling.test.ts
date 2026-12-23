@@ -14,15 +14,20 @@ import {
 } from './firebaseAdmin.ts';
 import {
   buildStripeReturnUrls,
+  formatSafeStripeErrorForLog,
+  getStripeCustomerFieldForMode,
   getStripeServerConfig,
   getStripeWebhookConfig,
   isLiveStripeKey,
   isStripeExplicitlyDisabled,
+  readModeStripeCustomerId,
   resolveCatalogItem,
   resolveSafeAppOrigin,
   StripeConfigError,
+  type StripeMode,
   type StripeServerConfig,
 } from './stripeClient.ts';
+import { resolveAuthoritativeAssistantEntitlements } from './ai/assistantPlan.ts';
 import type {
   StripeCheckoutApiClient,
   StripeUserStore,
@@ -70,12 +75,15 @@ class InMemoryBillingStore implements StripeUserStore, StripeWebhookStore {
   async saveStripeCustomerIdIfMissing(
     uid: string,
     stripeCustomerId: string,
-    email: string | null
+    email: string | null,
+    mode: StripeMode
   ): Promise<string> {
     const existing = this.users.get(uid);
-    if (existing?.stripeCustomerId) {
-      return existing.stripeCustomerId;
+    const existingModeId = readModeStripeCustomerId(existing, mode);
+    if (existingModeId) {
+      return existingModeId;
     }
+    const modeField = getStripeCustomerFieldForMode(mode);
     this.users.set(uid, {
       plan: 'free',
       subscriptionStatus: 'none',
@@ -83,7 +91,7 @@ class InMemoryBillingStore implements StripeUserStore, StripeWebhookStore {
       ...(existing ?? {}),
       uid,
       email: existing?.email ?? email ?? '',
-      stripeCustomerId,
+      [modeField]: stripeCustomerId,
     });
     return stripeCustomerId;
   }
@@ -101,9 +109,19 @@ class InMemoryBillingStore implements StripeUserStore, StripeWebhookStore {
         return { uid, data: { ...user } };
       },
 
-      findUserByStripeCustomerId: async (customerId: string) => {
+      findUserByStripeCustomerId: async (customerId: string, mode: StripeMode) => {
+        const oppositeMode: StripeMode = mode === 'live' ? 'test' : 'live';
+        for (const [uid, user] of this.users.entries()) {
+          if (readModeStripeCustomerId(user, mode) === customerId) {
+            return { uid, data: { ...user } };
+          }
+        }
         for (const [uid, user] of this.users.entries()) {
           if (user.stripeCustomerId === customerId) {
+            const oppositeId = readModeStripeCustomerId(user, oppositeMode);
+            const existingModeId = readModeStripeCustomerId(user, mode);
+            if (oppositeId === customerId) continue;
+            if (existingModeId && existingModeId !== customerId) continue;
             return { uid, data: { ...user } };
           }
         }
@@ -575,7 +593,7 @@ async function run() {
     assert.deepEqual(Object.keys(portalOk.body), ['url']);
     assert.equal(
       capturedPortalParams[0].customer,
-      store.users.get('uid_verified')?.stripeCustomerId
+      store.users.get('uid_verified')?.stripeCustomerIdTest
     );
 
     // 3. Webhook signature checks
@@ -626,7 +644,7 @@ async function run() {
           object: 'checkout.session',
           mode: 'payment',
           payment_status: 'unpaid',
-          customer: store.users.get('uid_verified')?.stripeCustomerId,
+          customer: store.users.get('uid_verified')?.stripeCustomerIdTest,
           client_reference_id: 'uid_verified',
           payment_intent: 'pi_kit_1',
           amount_total: 2900,
@@ -852,7 +870,7 @@ async function run() {
     assert.equal(store.processedEvents.get('evt_sub_stale')?.ignoredOutOfOrder, true);
 
     // 6. Duplicate Premium checkout blocked when Firestore shows active
-    const cusVerified = store.users.get('uid_verified')!.stripeCustomerId!;
+    const cusVerified = store.users.get('uid_verified')!.stripeCustomerIdTest!;
     mockedSubscriptionsByCustomer.set(cusVerified, [
       { id: 'sub_live_1', status: 'active' },
     ]);
@@ -2129,6 +2147,510 @@ async function run() {
     assert.ok(sitemapXml.includes('<loc>'));
   } finally {
     await new Promise<void>((resolve) => liveServer.close(() => resolve()));
+  }
+
+  // 13. Definitive TEST vs LIVE Customer Separation (Checkout, Portal, Webhooks, Legacy & Entitlements)
+  {
+    const sharedStore = new InMemoryBillingStore();
+    sharedStore.seedUser('uid_dual', {
+      uid: 'uid_dual',
+      email: 'dual@finantool.es',
+    });
+    sharedStore.seedUser('uid_legacy_test_only', {
+      uid: 'uid_legacy_test_only',
+      email: 'legacy-test@finantool.es',
+      stripeCustomerId: 'cus_legacy_test_999',
+    });
+    sharedStore.seedUser('uid_legacy_live_ok', {
+      uid: 'uid_legacy_live_ok',
+      email: 'legacy-live@finantool.es',
+      stripeCustomerId: 'cus_legacy_live_888',
+    });
+
+    const dualVerifyToken = async (token: string) => {
+      if (token === 'token_dual') {
+        return { uid: 'uid_dual', email: 'dual@finantool.es', emailVerified: true };
+      }
+      if (token === 'token_legacy_test_only') {
+        return {
+          uid: 'uid_legacy_test_only',
+          email: 'legacy-test@finantool.es',
+          emailVerified: true,
+        };
+      }
+      if (token === 'token_legacy_live_ok') {
+        return {
+          uid: 'uid_legacy_live_ok',
+          email: 'legacy-live@finantool.es',
+          emailVerified: true,
+        };
+      }
+      throw new Error('Invalid token');
+    };
+
+    const createdTestKeys: string[] = [];
+    const createdLiveKeys: string[] = [];
+    const portalCallsTest: string[] = [];
+    const portalCallsLive: string[] = [];
+    const checkoutSubChecksLive: string[] = [];
+
+    const testModeConfig: StripeServerConfig = getStripeServerConfig({
+      STRIPE_ENABLED: 'true',
+      STRIPE_MODE: 'test',
+      STRIPE_SECRET_KEY: 'sk_test_dual_isolation_mock',
+      STRIPE_WEBHOOK_SECRET: 'whsec_test_dual_isolation',
+      STRIPE_PRICE_ID_PREMIUM: 'price_test_premium_799',
+      STRIPE_PRICE_ID_KIT: 'price_test_kit_2900',
+      APP_URL: 'https://finantool.ai.studio',
+    });
+    const liveModeConfig: StripeServerConfig = getStripeServerConfig({
+      STRIPE_ENABLED: 'true',
+      STRIPE_MODE: 'live',
+      STRIPE_SECRET_KEY: 'sk_live_dual_isolation_mock',
+      STRIPE_WEBHOOK_SECRET: 'whsec_live_dual_isolation',
+      STRIPE_PRICE_ID_PREMIUM: 'price_1UpWm2Jhtc1466YCLS3ESv4H',
+      STRIPE_PRICE_ID_KIT: 'price_1UpWm2Jhtc1466YCx87uThBl',
+      APP_URL: 'https://finantool.ai.studio',
+    });
+
+    const testModeStripe: StripeCheckoutApiClient = {
+      customers: {
+        async create(_params, opts) {
+          createdTestKeys.push(opts?.idempotencyKey ?? '');
+          return { id: `cus_test_iso_${createdTestKeys.length}` };
+        },
+        async retrieve(id: string) {
+          if (id === 'cus_legacy_test_999') {
+            return { id, deleted: false, livemode: false };
+          }
+          const err = new Error(`No such customer: '${id}'`) as Error & {
+            code?: string;
+            statusCode?: number;
+            param?: string;
+          };
+          err.code = 'resource_missing';
+          err.statusCode = 404;
+          err.param = 'id';
+          throw err;
+        },
+      },
+      checkout: {
+        sessions: {
+          async create(params) {
+            return {
+              id: 'cs_test_iso_1',
+              url: `https://checkout.stripe.com/c/pay/test_${String(params.customer)}`,
+            };
+          },
+        },
+      },
+      billingPortal: {
+        sessions: {
+          async create(params) {
+            portalCallsTest.push(params.customer);
+            return { url: `https://billing.stripe.com/p/test_${params.customer}` };
+          },
+        },
+      },
+    };
+
+    const liveModeStripe: StripeCheckoutApiClient = {
+      customers: {
+        async create(_params, opts) {
+          createdLiveKeys.push(opts?.idempotencyKey ?? '');
+          return { id: `cus_live_iso_${createdLiveKeys.length}` };
+        },
+        async retrieve(id: string) {
+          if (id === 'cus_legacy_live_888') {
+            return { id, deleted: false, livemode: true };
+          }
+          const err = new Error(
+            `No such customer: '${id}'; a similar object exists in test mode, but a live mode key was used to make this request.`
+          ) as Error & {
+            type?: string;
+            code?: string;
+            statusCode?: number;
+            param?: string;
+            requestId?: string;
+          };
+          err.type = 'StripeInvalidRequestError';
+          err.code = 'resource_missing';
+          err.statusCode = 404;
+          err.param = 'customer';
+          err.requestId = 'req_live_test_missing';
+          throw err;
+        },
+      },
+      subscriptions: {
+        async list(params) {
+          checkoutSubChecksLive.push(params.customer);
+          return { data: [] };
+        },
+      },
+      checkout: {
+        sessions: {
+          async create(params) {
+            return {
+              id: 'cs_live_iso_1',
+              url: `https://checkout.stripe.com/c/pay/live_${String(params.customer)}`,
+            };
+          },
+        },
+      },
+      billingPortal: {
+        sessions: {
+          async create(params) {
+            portalCallsLive.push(params.customer);
+            return { url: `https://billing.stripe.com/p/live_${params.customer}` };
+          },
+        },
+      },
+    };
+
+    const testSdk = new Stripe('sk_test_dual_isolation_mock');
+    const liveSdk = new Stripe('sk_live_dual_isolation_mock');
+
+    const { app: dualTestApp } = await createApp({
+      production: true,
+      distDir: path.resolve(process.cwd(), 'dist'),
+      stripeDeps: {
+        verifyToken: dualVerifyToken,
+        store: sharedStore,
+        isStripeDisabled: () => false,
+        getStripe: () => ({ stripe: testModeStripe, config: testModeConfig }),
+      },
+      stripeWebhookDeps: {
+        store: sharedStore,
+        isStripeDisabled: () => false,
+        getWebhookConfig: () => ({
+          stripe: testSdk,
+          webhookSecret: 'whsec_test_dual_isolation',
+          mode: 'test',
+        }),
+      },
+    });
+
+    const { app: dualLiveApp } = await createApp({
+      production: true,
+      distDir: path.resolve(process.cwd(), 'dist'),
+      stripeDeps: {
+        verifyToken: dualVerifyToken,
+        store: sharedStore,
+        isStripeDisabled: () => false,
+        getStripe: () => ({ stripe: liveModeStripe, config: liveModeConfig }),
+      },
+      stripeWebhookDeps: {
+        store: sharedStore,
+        isStripeDisabled: () => false,
+        getWebhookConfig: () => ({
+          stripe: liveSdk,
+          webhookSecret: 'whsec_live_dual_isolation',
+          mode: 'live',
+        }),
+      },
+    });
+
+    const dualTestServer = http.createServer(dualTestApp);
+    const dualLiveServer = http.createServer(dualLiveApp);
+    await new Promise<void>((r) => dualTestServer.listen(0, '127.0.0.1', r));
+    await new Promise<void>((r) => dualLiveServer.listen(0, '127.0.0.1', r));
+    const testAddr = dualTestServer.address();
+    const liveAddrDual = dualLiveServer.address();
+    assert.ok(testAddr && typeof testAddr === 'object');
+    assert.ok(liveAddrDual && typeof liveAddrDual === 'object');
+    const dualTestUrl = `http://127.0.0.1:${testAddr.port}`;
+    const dualLiveUrl = `http://127.0.0.1:${liveAddrDual.port}`;
+
+    try {
+      // 13a. Independent TEST and LIVE customers for the same uid
+      const dualTestCheckout = await jsonRequest(
+        dualTestUrl,
+        'POST',
+        '/api/stripe/create-checkout-session',
+        {
+          headers: { Authorization: 'Bearer token_dual' },
+          body: { product: 'premium' },
+        }
+      );
+      assert.equal(dualTestCheckout.status, 200);
+      assert.equal(createdTestKeys[0], 'finantool_customer_test_uid_dual');
+      assert.equal(sharedStore.users.get('uid_dual')?.stripeCustomerIdTest, 'cus_test_iso_1');
+      assert.equal(sharedStore.users.get('uid_dual')?.stripeCustomerIdLive, undefined);
+
+      const dualLiveCheckout = await jsonRequest(
+        dualLiveUrl,
+        'POST',
+        '/api/stripe/create-checkout-session',
+        {
+          headers: { Authorization: 'Bearer token_dual' },
+          body: { product: 'premium' },
+        }
+      );
+      assert.equal(dualLiveCheckout.status, 200);
+      assert.equal(createdLiveKeys[0], 'finantool_customer_live_uid_dual');
+      assert.equal(sharedStore.users.get('uid_dual')?.stripeCustomerIdLive, 'cus_live_iso_1');
+      // TEST customer was NOT overwritten
+      assert.equal(sharedStore.users.get('uid_dual')?.stripeCustomerIdTest, 'cus_test_iso_1');
+
+      // 13b. Customer Portal uses mode-specific customer in each environment
+      const dualTestPortal = await jsonRequest(
+        dualTestUrl,
+        'POST',
+        '/api/stripe/create-portal-session',
+        { headers: { Authorization: 'Bearer token_dual' }, body: {} }
+      );
+      assert.equal(dualTestPortal.status, 200);
+      assert.equal(portalCallsTest[0], 'cus_test_iso_1');
+
+      const dualLivePortal = await jsonRequest(
+        dualLiveUrl,
+        'POST',
+        '/api/stripe/create-portal-session',
+        { headers: { Authorization: 'Bearer token_dual' }, body: {} }
+      );
+      assert.equal(dualLivePortal.status, 200);
+      assert.equal(portalCallsLive[0], 'cus_live_iso_1');
+
+      // Reject client-supplied stripeCustomerIdLive / stripeCustomerIdTest in Portal
+      const untrustedPortalField = await jsonRequest(
+        dualLiveUrl,
+        'POST',
+        '/api/stripe/create-portal-session',
+        {
+          headers: { Authorization: 'Bearer token_dual' },
+          body: { stripeCustomerIdLive: 'cus_hijack' },
+        }
+      );
+      assert.equal(untrustedPortalField.status, 400);
+      assert.equal(untrustedPortalField.body.code, 'UNTRUSTED_CUSTOMER_ID');
+
+      // 13c. Legacy user with ONLY stripeCustomerId (from TEST):
+      // In LIVE Portal -> returns clear 400 STRIPE_CUSTOMER_NOT_FOUND (does NOT reuse TEST customer!)
+      const legacyTestInLivePortal = await jsonRequest(
+        dualLiveUrl,
+        'POST',
+        '/api/stripe/create-portal-session',
+        { headers: { Authorization: 'Bearer token_legacy_test_only' }, body: {} }
+      );
+      assert.equal(legacyTestInLivePortal.status, 400);
+      assert.equal(legacyTestInLivePortal.body.code, 'STRIPE_CUSTOMER_NOT_FOUND');
+
+      // In LIVE Checkout -> creates a brand-new LIVE customer in stripeCustomerIdLive without overwriting legacy stripeCustomerId
+      const legacyTestInLiveCheckout = await jsonRequest(
+        dualLiveUrl,
+        'POST',
+        '/api/stripe/create-checkout-session',
+        {
+          headers: { Authorization: 'Bearer token_legacy_test_only' },
+          body: { product: 'kit' },
+        }
+      );
+      assert.equal(legacyTestInLiveCheckout.status, 200);
+      assert.equal(
+        sharedStore.users.get('uid_legacy_test_only')?.stripeCustomerIdLive,
+        'cus_live_iso_2'
+      );
+      assert.equal(
+        sharedStore.users.get('uid_legacy_test_only')?.stripeCustomerId,
+        'cus_legacy_test_999'
+      );
+      assert.equal(
+        createdLiveKeys[1],
+        'finantool_customer_live_uid_legacy_test_only'
+      );
+
+      // In TEST Portal -> legacy TEST customer is verified and adopted into stripeCustomerIdTest cleanly
+      const legacyTestInTestPortal = await jsonRequest(
+        dualTestUrl,
+        'POST',
+        '/api/stripe/create-portal-session',
+        { headers: { Authorization: 'Bearer token_legacy_test_only' }, body: {} }
+      );
+      assert.equal(legacyTestInTestPortal.status, 200);
+      assert.equal(portalCallsTest[1], 'cus_legacy_test_999');
+      assert.equal(
+        sharedStore.users.get('uid_legacy_test_only')?.stripeCustomerIdTest,
+        'cus_legacy_test_999'
+      );
+      // LIVE customer stayed untouched
+      assert.equal(
+        sharedStore.users.get('uid_legacy_test_only')?.stripeCustomerIdLive,
+        'cus_live_iso_2'
+      );
+
+      // 13d. Legacy user with ONLY stripeCustomerId that DOES exist in LIVE:
+      // LIVE Portal verifies existence in LIVE, backfills stripeCustomerIdLive, and succeeds
+      const legacyLiveInLivePortal = await jsonRequest(
+        dualLiveUrl,
+        'POST',
+        '/api/stripe/create-portal-session',
+        { headers: { Authorization: 'Bearer token_legacy_live_ok' }, body: {} }
+      );
+      assert.equal(legacyLiveInLivePortal.status, 200);
+      assert.equal(portalCallsLive[1], 'cus_legacy_live_888');
+      assert.equal(
+        sharedStore.users.get('uid_legacy_live_ok')?.stripeCustomerIdLive,
+        'cus_legacy_live_888'
+      );
+
+      // Next LIVE Premium Checkout checks subscriptions exclusively on the LIVE customer
+      const legacyLiveCheckout = await jsonRequest(
+        dualLiveUrl,
+        'POST',
+        '/api/stripe/create-checkout-session',
+        {
+          headers: { Authorization: 'Bearer token_legacy_live_ok' },
+          body: { product: 'premium' },
+        }
+      );
+      assert.equal(legacyLiveCheckout.status, 200);
+      assert.equal(checkoutSubChecksLive.includes('cus_legacy_live_888'), true);
+
+      // 13e. Webhooks lookup by mode-specific customer ID (without metadata.firebaseUid) and never overwrite opposite mode
+      const liveSubWithoutUidRaw = JSON.stringify({
+        id: 'evt_live_sub_lookup_by_cus',
+        object: 'event',
+        type: 'customer.subscription.created',
+        livemode: true,
+        created: 6000,
+        data: {
+          object: {
+            id: 'sub_live_dual_1',
+            object: 'subscription',
+            customer: 'cus_live_iso_1',
+            status: 'active',
+            cancel_at_period_end: false,
+            metadata: {},
+            items: { data: [{ current_period_end: 1805000000 }] },
+          },
+        },
+      });
+      const liveSubSig = Stripe.webhooks.generateTestHeaderString({
+        payload: liveSubWithoutUidRaw,
+        secret: 'whsec_live_dual_isolation',
+      });
+      const liveSubRes = await jsonRequest(
+        dualLiveUrl,
+        'POST',
+        '/api/stripe/webhook',
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'stripe-signature': liveSubSig,
+          },
+          rawBody: liveSubWithoutUidRaw,
+        }
+      );
+      assert.equal(liveSubRes.status, 200);
+      assert.equal(sharedStore.users.get('uid_dual')?.plan, 'premium');
+      assert.equal(sharedStore.users.get('uid_dual')?.stripeCustomerIdLive, 'cus_live_iso_1');
+      assert.equal(sharedStore.users.get('uid_dual')?.stripeCustomerIdTest, 'cus_test_iso_1');
+
+      // TEST webhook targeting a LIVE customer ID (without uid) does NOT match or mutate LIVE user!
+      const testCrossEnvRaw = JSON.stringify({
+        id: 'evt_test_cross_customer_no_match',
+        object: 'event',
+        type: 'customer.subscription.deleted',
+        livemode: false,
+        created: 6010,
+        data: {
+          object: {
+            id: 'sub_live_dual_1',
+            object: 'subscription',
+            customer: 'cus_live_iso_1',
+            status: 'canceled',
+            metadata: {},
+          },
+        },
+      });
+      const testCrossSig = Stripe.webhooks.generateTestHeaderString({
+        payload: testCrossEnvRaw,
+        secret: 'whsec_test_dual_isolation',
+      });
+      const testCrossRes = await jsonRequest(
+        dualTestUrl,
+        'POST',
+        '/api/stripe/webhook',
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'stripe-signature': testCrossSig,
+          },
+          rawBody: testCrossEnvRaw,
+        }
+      );
+      assert.equal(testCrossRes.status, 200);
+      // uid_dual remained active Premium because cus_live_iso_1 is NOT a TEST customer
+      assert.equal(sharedStore.users.get('uid_dual')?.plan, 'premium');
+      assert.equal(sharedStore.users.get('uid_dual')?.subscriptionStatus, 'active');
+
+      // 13f. Entitlements & assistantPlan recognize mode-specific customers & legacy compatibility
+      const entLiveModeWithTestOnly = resolveServerEntitlementsFromUserData(
+        'u_test_only',
+        { stripeCustomerIdTest: 'cus_test_1' },
+        Date.now(),
+        'live'
+      );
+      assert.equal(entLiveModeWithTestOnly.hasBillingCustomer, false);
+
+      const entLiveModeWithLive = resolveServerEntitlementsFromUserData(
+        'u_live_ok',
+        { stripeCustomerIdLive: 'cus_live_1' },
+        Date.now(),
+        'live'
+      );
+      assert.equal(entLiveModeWithLive.hasBillingCustomer, true);
+
+      const entTestModeWithTest = resolveServerEntitlementsFromUserData(
+        'u_test_ok',
+        { stripeCustomerIdTest: 'cus_test_1' },
+        Date.now(),
+        'test'
+      );
+      assert.equal(entTestModeWithTest.hasBillingCustomer, true);
+
+      const entLegacyOnly = resolveServerEntitlementsFromUserData(
+        'u_legacy_only',
+        { stripeCustomerId: 'cus_legacy_1' },
+        Date.now(),
+        'live'
+      );
+      assert.equal(entLegacyOnly.hasBillingCustomer, true);
+
+      const entLegacyMarkedAsTest = resolveServerEntitlementsFromUserData(
+        'u_legacy_is_test',
+        { stripeCustomerId: 'cus_legacy_1', stripeCustomerIdTest: 'cus_legacy_1' },
+        Date.now(),
+        'live'
+      );
+      assert.equal(entLegacyMarkedAsTest.hasBillingCustomer, false);
+
+      const assistantLiveHint = resolveAuthoritativeAssistantEntitlements('u_live_ok', {
+        stripeCustomerIdLive: 'cus_live_1',
+        plan: 'premium',
+        subscriptionStatus: 'active',
+      });
+      assert.equal(assistantLiveHint.billingProvider, 'stripe');
+      assert.equal(assistantLiveHint.planTier, 'PREMIUM');
+
+      // 13g. Safe Stripe error logging redacts secrets
+      const redactedLog = formatSafeStripeErrorForLog({
+        type: 'StripeAuthenticationError',
+        code: 'api_key_expired',
+        statusCode: 401,
+        requestId: 'req_123',
+        param: 'customer',
+        message: 'Invalid API Key provided: sk_live_SECRET123456789 and whsec_TOPSECRET999',
+      });
+      assert.equal(redactedLog.code, 'api_key_expired');
+      assert.equal(redactedLog.requestId, 'req_123');
+      assert.ok(!redactedLog.message.includes('sk_live_SECRET123456789'));
+      assert.ok(!redactedLog.message.includes('whsec_TOPSECRET999'));
+      assert.ok(redactedLog.message.includes('[REDACTED_STRIPE_KEY]'));
+    } finally {
+      await new Promise<void>((r) => dualTestServer.close(() => r()));
+      await new Promise<void>((r) => dualLiveServer.close(() => r()));
+    }
   }
 
   console.log('STRIPE_BILLING_BACKEND_TESTS_PASSED');

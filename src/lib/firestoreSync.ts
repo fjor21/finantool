@@ -34,6 +34,8 @@ export interface CloudUserProfile {
   displayName: string;
   // Campos comerciales preparados para fase de Stripe (solo lectura en cliente)
   stripeCustomerId?: string | null;
+  stripeCustomerIdTest?: string | null;
+  stripeCustomerIdLive?: string | null;
   subscriptionStatus?: string;
   hasPurchasedKit?: boolean;
   entitlements?: Record<string, unknown>;
@@ -152,6 +154,14 @@ async function ensureUserProfileDocumentInternal(
     displayName: String(data.displayName || user.displayName || ''),
     stripeCustomerId:
       typeof data.stripeCustomerId === 'string' ? data.stripeCustomerId : null,
+    stripeCustomerIdTest:
+      typeof data.stripeCustomerIdTest === 'string'
+        ? data.stripeCustomerIdTest
+        : null,
+    stripeCustomerIdLive:
+      typeof data.stripeCustomerIdLive === 'string'
+        ? data.stripeCustomerIdLive
+        : null,
     subscriptionStatus:
       typeof data.subscriptionStatus === 'string'
         ? data.subscriptionStatus

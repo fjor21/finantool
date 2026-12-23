@@ -33,6 +33,7 @@ interface PricingSectionProps {
   onOpenAuth?: (mode?: 'login' | 'register', contextMessage?: string) => void;
   onRequireAuth?: (product?: StripeProductChoice) => void;
   compact?: boolean;
+  hideHeading?: boolean;
   checkoutReturn?: CheckoutReturnState | null;
   onClearCheckoutReturn?: () => void;
 }
@@ -44,6 +45,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
   onOpenAuth,
   onRequireAuth,
   compact = false,
+  hideHeading = false,
   checkoutReturn = null,
   onClearCheckoutReturn,
 }) => {
@@ -508,22 +510,24 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
   return (
     <section
       id="precios"
-      className={compact ? 'py-16 border-t border-slate-200' : 'py-10'}
+      className={compact ? 'py-14 border-t border-slate-200' : 'py-2'}
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
-        <div className="max-w-2xl space-y-3">
-          <p className="text-xs font-medium text-[#0E7C5B]">
-            Planes transparentes · Pago seguro con Stripe
-          </p>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32] text-balance">
-            Empieza gratis y amplía cuando compares varias viviendas
-          </h2>
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Todas las calculadoras, el resumen financiero unificado y el informe PDF básico son
-            gratuitos y funcionan sin registro. Premium y el Kit de Compra se contratan de forma
-            independiente con verificación de cuenta.
-          </p>
-        </div>
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6">
+        {!hideHeading && (
+          <div className="max-w-2xl space-y-2.5">
+            <p className="text-xs font-medium text-[#0E7C5B]">
+              Planes transparentes · Pago seguro con Stripe
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32] text-balance">
+              Empieza gratis y amplía cuando compares varias viviendas
+            </h2>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Todas las calculadoras, el resumen financiero unificado y el informe PDF básico son
+              gratuitos y funcionan sin registro. Premium y el Kit de Compra se contratan de forma
+              independiente con verificación de cuenta.
+            </p>
+          </div>
+        )}
 
         {renderCheckoutReturnBanner()}
 
@@ -640,9 +644,9 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
             return (
               <article
                 key={plan.id}
-                className={`flex flex-col justify-between rounded-2xl p-6 sm:p-7 ${
+                className={`flex flex-col justify-between rounded-xl p-6 sm:p-7 ${
                   isPremium
-                    ? 'bg-[#0B1B32] text-white'
+                    ? 'bg-[#0B1B32] text-white border border-[#0B1B32]'
                     : 'border border-slate-200 bg-white text-[#0B1B32]'
                 } ${isPendingSelected ? 'ring-2 ring-[#0E7C5B]' : ''}`}
               >

@@ -17,9 +17,15 @@ import {
 import {
   StripeConfigError,
   buildStripeReturnUrls,
+  formatSafeStripeErrorForLog,
   getStripeClient,
+  getStripeCustomerFieldForMode,
+  isStripeCustomerMissingError,
   isStripeExplicitlyDisabled,
+  readLegacyStripeCustomerId,
+  readModeStripeCustomerId,
   resolveCatalogItem,
+  type StripeMode,
   type StripeProductKey,
   type StripeServerConfig,
 } from './stripeClient.ts';
@@ -34,12 +40,19 @@ export interface StripeCheckoutSessionRetrieveResult {
   livemode?: boolean;
 }
 
+export interface StripeCustomerRetrieveResult {
+  id: string;
+  deleted?: boolean;
+  livemode?: boolean;
+}
+
 export interface StripeCheckoutApiClient {
   customers: {
     create: (
       params: { email?: string; metadata?: Record<string, string> },
       options?: { idempotencyKey?: string }
     ) => Promise<{ id: string }>;
+    retrieve?: (id: string) => Promise<StripeCustomerRetrieveResult>;
   };
   checkout: {
     sessions: {
@@ -66,7 +79,8 @@ export interface StripeUserStore {
   saveStripeCustomerIdIfMissing: (
     uid: string,
     stripeCustomerId: string,
-    email: string | null
+    email: string | null,
+    mode: StripeMode
   ) => Promise<string>;
 }
 
@@ -90,21 +104,19 @@ function createFirestoreStripeUserStore(): StripeUserStore {
     async saveStripeCustomerIdIfMissing(
       uid: string,
       candidateCustomerId: string,
-      email: string | null
+      email: string | null,
+      mode: StripeMode
     ): Promise<string> {
       const db = getAdminDb();
       const userRef = db.collection('users').doc(uid);
+      const customerField = getStripeCustomerFieldForMode(mode);
 
       return db.runTransaction(async (tx) => {
         const snap = await tx.get(userRef);
         const existingData = snap.exists
           ? (snap.data() as ServerStripeUserProfileFields)
           : undefined;
-        const existingCustomerId =
-          typeof existingData?.stripeCustomerId === 'string' &&
-          existingData.stripeCustomerId.trim().length > 0
-            ? existingData.stripeCustomerId.trim()
-            : null;
+        const existingCustomerId = readModeStripeCustomerId(existingData, mode);
 
         if (existingCustomerId) {
           return existingCustomerId;
@@ -117,7 +129,7 @@ function createFirestoreStripeUserStore(): StripeUserStore {
             uid,
             email: safeEmail,
             displayName: safeName,
-            stripeCustomerId: candidateCustomerId,
+            [customerField]: candidateCustomerId,
             plan: 'free',
             subscriptionStatus: 'none',
             hasPurchasedKit: false,
@@ -126,7 +138,7 @@ function createFirestoreStripeUserStore(): StripeUserStore {
           });
         } else {
           tx.update(userRef, {
-            stripeCustomerId: candidateCustomerId,
+            [customerField]: candidateCustomerId,
             updatedAt: FieldValue.serverTimestamp(),
           });
         }
@@ -135,6 +147,87 @@ function createFirestoreStripeUserStore(): StripeUserStore {
       });
     },
   };
+}
+
+async function resolveCustomerForActiveMode(params: {
+  uid: string;
+  email: string | null;
+  mode: StripeMode;
+  profile: ServerStripeUserProfileFields | null;
+  stripe: StripeCheckoutApiClient;
+  store: StripeUserStore;
+}): Promise<string | null> {
+  const { uid, email, mode, profile, stripe, store } = params;
+  const modeCustomerId = readModeStripeCustomerId(profile, mode);
+  if (modeCustomerId) {
+    return modeCustomerId;
+  }
+
+  const legacyCustomerId = readLegacyStripeCustomerId(profile);
+  if (!legacyCustomerId) {
+    return null;
+  }
+
+  const oppositeMode: StripeMode = mode === 'live' ? 'test' : 'live';
+  const oppositeCustomerId = readModeStripeCustomerId(profile, oppositeMode);
+  if (oppositeCustomerId && oppositeCustomerId === legacyCustomerId) {
+    return null;
+  }
+
+  if (mode === 'live') {
+    // Nunca reutilizar automáticamente un stripeCustomerId heredado en LIVE sin verificar que existe en la cuenta LIVE.
+    if (typeof stripe.customers.retrieve !== 'function') {
+      return null;
+    }
+    try {
+      const retrieved = await stripe.customers.retrieve(legacyCustomerId);
+      if (retrieved && retrieved.deleted !== true && retrieved.livemode === true) {
+        return await store.saveStripeCustomerIdIfMissing(
+          uid,
+          legacyCustomerId,
+          email,
+          'live'
+        );
+      }
+      return null;
+    } catch (error) {
+      if (isStripeCustomerMissingError(error)) {
+        console.warn(
+          `[FinanTool Stripe] Cliente heredado no existe en LIVE para uid=${uid}; se tratará como inexistente en LIVE.`,
+          formatSafeStripeErrorForLog(error)
+        );
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  // En modo TEST, verificar si está disponible customers.retrieve o permitir compatibilidad segura con legado TEST.
+  if (typeof stripe.customers.retrieve === 'function') {
+    try {
+      const retrieved = await stripe.customers.retrieve(legacyCustomerId);
+      if (retrieved && retrieved.deleted !== true && retrieved.livemode !== true) {
+        return await store.saveStripeCustomerIdIfMissing(
+          uid,
+          legacyCustomerId,
+          email,
+          'test'
+        );
+      }
+      return null;
+    } catch (error) {
+      if (isStripeCustomerMissingError(error)) {
+        console.warn(
+          `[FinanTool Stripe] Cliente heredado no existe en TEST para uid=${uid}; se tratará como inexistente en TEST.`,
+          formatSafeStripeErrorForLog(error)
+        );
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  return legacyCustomerId;
 }
 
 function parseCheckoutProduct(body: unknown): StripeProductKey | null {
@@ -163,15 +256,24 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
         config: StripeServerConfig;
       });
   const store = deps.store ?? createFirestoreStripeUserStore();
-  const readEntitlements =
-    deps.readEntitlements ??
-    (deps.store
-      ? async (uid: string) =>
+  const readEntitlementsForMode = (uid: string, mode?: StripeMode) => {
+    if (deps.readEntitlements) {
+      return deps.readEntitlements(uid);
+    }
+    if (deps.store) {
+      return store
+        .getUserProfile(uid)
+        .then((profile) =>
           resolveServerEntitlementsFromUserData(
             uid,
-            (await store.getUserProfile(uid)) as Record<string, unknown> | undefined
+            profile as Record<string, unknown> | undefined,
+            Date.now(),
+            mode
           )
-      : readUserEntitlementsFromFirestore);
+        );
+    }
+    return readUserEntitlementsFromFirestore(uid);
+  };
 
   const checkStripeDisabled =
     deps.isStripeDisabled ??
@@ -216,6 +318,7 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
 
       try {
         const { stripe, config } = resolveStripe();
+        const activeMode: StripeMode = config.mode ?? 'test';
         const catalogItem = resolveCatalogItem(product, config);
         const returnUrls = buildStripeReturnUrls(config.appOrigin);
 
@@ -242,11 +345,14 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
           return;
         }
 
-        let stripeCustomerId =
-          typeof profile?.stripeCustomerId === 'string' &&
-          profile.stripeCustomerId.trim().length > 0
-            ? profile.stripeCustomerId.trim()
-            : null;
+        let stripeCustomerId = await resolveCustomerForActiveMode({
+          uid,
+          email: req.auth?.email ?? null,
+          mode: activeMode,
+          profile,
+          stripe,
+          store,
+        });
 
         if (
           product === 'premium' &&
@@ -258,10 +364,10 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
             status: 'all',
             limit: 10,
           });
-          const hasLiveSub = existingSubs.data.some(
+          const hasActiveSub = existingSubs.data.some(
             (sub) => sub.status === 'active' || sub.status === 'trialing'
           );
-          if (hasLiveSub) {
+          if (hasActiveSub) {
             res.status(409).json({
               error:
                 'Ya existe una suscripción Premium activa asociada a tu cuenta.',
@@ -277,17 +383,19 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
               email: req.auth?.email ?? undefined,
               metadata: {
                 firebaseUid: uid,
+                stripeMode: activeMode,
               },
             },
             {
-              idempotencyKey: `finantool_customer_${uid}`,
+              idempotencyKey: `finantool_customer_${activeMode}_${uid}`,
             }
           );
 
           stripeCustomerId = await store.saveStripeCustomerIdIfMissing(
             uid,
             createdCustomer.id,
-            req.auth?.email ?? null
+            req.auth?.email ?? null,
+            activeMode
           );
         }
 
@@ -356,7 +464,8 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
         }
 
         console.error(
-          `[FinanTool Stripe] Error creando Checkout para uid=${uid}.`
+          `[FinanTool Stripe] Error creando Checkout para uid=${uid}.`,
+          formatSafeStripeErrorForLog(error)
         );
         res.status(502).json({
           error: 'No se pudo iniciar la sesión de pago en Stripe.',
@@ -382,7 +491,12 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
 
       if (req.body && typeof req.body === 'object') {
         const bodyRecord = req.body as Record<string, unknown>;
-        if ('customerId' in bodyRecord || 'stripeCustomerId' in bodyRecord) {
+        if (
+          'customerId' in bodyRecord ||
+          'stripeCustomerId' in bodyRecord ||
+          'stripeCustomerIdTest' in bodyRecord ||
+          'stripeCustomerIdLive' in bodyRecord
+        ) {
           res.status(400).json({
             error:
               'No se acepta customerId del cliente. El identificador se resuelve exclusivamente en el servidor.',
@@ -394,19 +508,23 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
 
       try {
         const { stripe, config } = resolveStripe();
+        const activeMode: StripeMode = config.mode ?? 'test';
         const returnUrls = buildStripeReturnUrls(config.appOrigin);
         const profile = await store.getUserProfile(uid);
 
-        const stripeCustomerId =
-          typeof profile?.stripeCustomerId === 'string' &&
-          profile.stripeCustomerId.trim().length > 0
-            ? profile.stripeCustomerId.trim()
-            : null;
+        const stripeCustomerId = await resolveCustomerForActiveMode({
+          uid,
+          email: req.auth?.email ?? null,
+          mode: activeMode,
+          profile,
+          stripe,
+          store,
+        });
 
         if (!stripeCustomerId) {
+          const envLabel = activeMode === 'live' ? 'producción' : 'pruebas';
           res.status(400).json({
-            error:
-              'Tu cuenta aún no tiene un cliente de facturación asociado en Stripe.',
+            error: `Tu cuenta aún no tiene un cliente de facturación asociado en Stripe (${envLabel}).`,
             code: 'STRIPE_CUSTOMER_NOT_FOUND',
           });
           return;
@@ -437,9 +555,21 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
           return;
         }
 
+        const safeError = formatSafeStripeErrorForLog(error);
         console.error(
-          `[FinanTool Stripe] Error creando Customer Portal para uid=${uid}.`
+          `[FinanTool Stripe] Error creando Customer Portal para uid=${uid}.`,
+          safeError
         );
+
+        if (isStripeCustomerMissingError(error)) {
+          res.status(400).json({
+            error:
+              'No se encontró un cliente de facturación válido en el entorno activo de Stripe.',
+            code: 'STRIPE_CUSTOMER_NOT_FOUND',
+          });
+          return;
+        }
+
         res.status(502).json({
           error: 'No se pudo abrir el portal de gestión de suscripción.',
           code: 'STRIPE_PORTAL_ERROR',
@@ -475,7 +605,7 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
 
       try {
         const { stripe, config } = resolveStripe();
-        const expectedMode = config.mode ?? 'test';
+        const expectedMode: StripeMode = config.mode ?? 'test';
 
         if (expectedMode === 'test' && /^cs_live_/i.test(rawSessionId)) {
           res.status(403).json({
@@ -537,7 +667,7 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
                 : null;
 
         // Read-only: entitlements MUST ONLY come from Firestore as written by webhook.
-        const entitlements = await readEntitlements(uid);
+        const entitlements = await readEntitlementsForMode(uid, expectedMode);
         const webhookConfirmed =
           product === 'premium'
             ? entitlements.plan === 'premium'
@@ -580,6 +710,10 @@ export function createStripeRouter(deps: StripeRouterDeps = {}): Router {
           return;
         }
 
+        console.error(
+          `[FinanTool Stripe] Error consultando checkout-session-status para uid=${uid}.`,
+          formatSafeStripeErrorForLog(error)
+        );
         res.status(502).json({
           error: 'No se pudo consultar el estado de la sesión de pago.',
           code: 'STRIPE_SESSION_STATUS_ERROR',

@@ -397,6 +397,8 @@ export interface ServerStripeUserProfileFields {
   email?: string;
   displayName?: string;
   stripeCustomerId?: string | null;
+  stripeCustomerIdTest?: string | null;
+  stripeCustomerIdLive?: string | null;
   stripeSubscriptionId?: string | null;
   plan?: ServerPlanId;
   planTier?: ServerPlanTier;
@@ -427,7 +429,8 @@ export function computeEntitlementFlags(
 export function resolveServerEntitlementsFromUserData(
   uid: string,
   data: Record<string, unknown> | undefined,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  stripeMode?: 'test' | 'live'
 ): ServerAccountEntitlements {
   const playSubRecord = isPlainRecord(data?.googlePlaySubscription)
     ? (data.googlePlaySubscription as unknown as ServerGooglePlaySubscriptionRecord)
@@ -471,10 +474,35 @@ export function resolveServerEntitlementsFromUserData(
     Boolean(data?.hasPurchasedKit === true) ||
     Boolean(playKitRecord && playKitRecord.purchased === true && playKitRecord.refunded !== true);
 
-  const hasBillingCustomer =
-    (typeof data?.stripeCustomerId === 'string' &&
-      data.stripeCustomerId.trim().length > 0) ||
-    hasPlaySub;
+  const effectiveStripeMode: 'test' | 'live' =
+    stripeMode ??
+    ((process.env.STRIPE_MODE || 'test').trim().toLowerCase() === 'live'
+      ? 'live'
+      : 'test');
+  const liveCustomerId =
+    typeof data?.stripeCustomerIdLive === 'string' &&
+    data.stripeCustomerIdLive.trim().length > 0
+      ? data.stripeCustomerIdLive.trim()
+      : null;
+  const testCustomerId =
+    typeof data?.stripeCustomerIdTest === 'string' &&
+    data.stripeCustomerIdTest.trim().length > 0
+      ? data.stripeCustomerIdTest.trim()
+      : null;
+  const legacyCustomerId =
+    typeof data?.stripeCustomerId === 'string' &&
+    data.stripeCustomerId.trim().length > 0
+      ? data.stripeCustomerId.trim()
+      : null;
+
+  const hasStripeCustomerForMode =
+    effectiveStripeMode === 'live'
+      ? Boolean(liveCustomerId) ||
+        Boolean(legacyCustomerId && legacyCustomerId !== testCustomerId)
+      : Boolean(testCustomerId) ||
+        Boolean(legacyCustomerId && legacyCustomerId !== liveCustomerId);
+
+  const hasBillingCustomer = hasStripeCustomerForMode || hasPlaySub;
 
   const cancelAtPeriodEnd = hasPlaySub
     ? Boolean(data?.cancelAtPeriodEnd ?? playSubRecord?.cancelAtPeriodEnd)

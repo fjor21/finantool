@@ -16,6 +16,10 @@ import {
   formatPercentES,
 } from '../utils/finance';
 import { BreakdownRow, NumericInputField } from '../components/FormControls';
+import {
+  PurchaseCostsBreakdownChart,
+  type CostBreakdownSegment,
+} from '../components/charts/FinancialCharts';
 
 interface PurchaseCostsPageProps {
   inputs: PurchaseCostsInputs;
@@ -54,8 +58,35 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
     setTimeout(() => setAppliedFeedback(false), 3000);
   };
 
+  const chartSegments: CostBreakdownSegment[] = [
+    {
+      label: result.primaryTaxLabel,
+      amount: result.primaryTaxAmount,
+      tone: 'emerald',
+    },
+    ...(result.secondaryTaxLabel && result.secondaryTaxAmount > 0
+      ? [
+          {
+            label: result.secondaryTaxLabel,
+            amount: result.secondaryTaxAmount,
+            tone: 'navy' as const,
+          },
+        ]
+      : []),
+    {
+      label: 'Notaría y registro',
+      amount: inputs.notaryFee + inputs.registryFee,
+      tone: 'slate',
+    },
+    {
+      label: 'Tasación, gestoría y otros',
+      amount: inputs.appraisalFee + inputs.agencyFee + inputs.otherFees,
+      tone: 'muted',
+    },
+  ];
+
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-7">
       {/* Encabezado */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-6">
         <div className="space-y-2 max-w-2xl">
@@ -363,7 +394,22 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+            <div>
+              <h3 className="font-display text-base font-semibold text-[#0B1B32]">
+                Peso de cada partida en los gastos
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Comparativa visual entre impuestos y costes de formalización
+              </p>
+            </div>
+            <PurchaseCostsBreakdownChart
+              segments={chartSegments}
+              total={result.totalPurchaseCosts}
+            />
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
             <h3 className="font-display text-base font-semibold text-[#0B1B32]">
               Desglose detallado de la estimación
             </h3>

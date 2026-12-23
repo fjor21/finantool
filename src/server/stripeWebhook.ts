@@ -11,8 +11,11 @@ import {
 } from './firebaseAdmin.ts';
 import {
   StripeConfigError,
+  formatSafeStripeErrorForLog,
+  getStripeCustomerFieldForMode,
   getStripeWebhookConfig,
   isStripeExplicitlyDisabled,
+  readModeStripeCustomerId,
   type StripeMode,
 } from './stripeClient.ts';
 
@@ -51,7 +54,8 @@ export interface WebhookTransactionContext {
   hasProcessedEvent: (eventId: string) => Promise<boolean>;
   findUserByUid: (uid: string) => Promise<WebhookUserSnapshot | null>;
   findUserByStripeCustomerId: (
-    customerId: string
+    customerId: string,
+    mode: StripeMode
   ) => Promise<WebhookUserSnapshot | null>;
   findKitPurchaseByPaymentIntent: (
     uid: string,
@@ -199,17 +203,42 @@ function createFirestoreWebhookStore(): StripeWebhookStore {
             };
           },
 
-          async findUserByStripeCustomerId(customerId: string) {
-            const q = db
+          async findUserByStripeCustomerId(customerId: string, mode: StripeMode) {
+            const modeField = getStripeCustomerFieldForMode(mode);
+            const oppositeMode: StripeMode = mode === 'live' ? 'test' : 'live';
+            const modeQuery = db
+              .collection('users')
+              .where(modeField, '==', customerId)
+              .limit(1);
+            const modeSnap = await tx.get(modeQuery);
+            if (!modeSnap.empty) {
+              const docSnap = modeSnap.docs[0];
+              return {
+                uid: docSnap.id,
+                data: docSnap.data() as ServerStripeUserProfileFields,
+              };
+            }
+
+            // Compatibilidad temporal con usuarios heredados que solo tienen stripeCustomerId
+            const legacyQuery = db
               .collection('users')
               .where('stripeCustomerId', '==', customerId)
               .limit(1);
-            const snap = await tx.get(q);
-            if (snap.empty) return null;
-            const docSnap = snap.docs[0];
+            const legacySnap = await tx.get(legacyQuery);
+            if (legacySnap.empty) return null;
+            const docSnap = legacySnap.docs[0];
+            const data = docSnap.data() as ServerStripeUserProfileFields;
+            const oppositeId = readModeStripeCustomerId(data, oppositeMode);
+            const existingModeId = readModeStripeCustomerId(data, mode);
+            if (oppositeId === customerId) {
+              return null;
+            }
+            if (existingModeId && existingModeId !== customerId) {
+              return null;
+            }
             return {
               uid: docSnap.id,
-              data: docSnap.data() as ServerStripeUserProfileFields,
+              data,
             };
           },
 
@@ -308,6 +337,28 @@ export class StripeTestEventRejectedError extends Error {
   }
 }
 
+function buildModeCustomerPatch(
+  customerId: string | null,
+  existingData: ServerStripeUserProfileFields,
+  mode: StripeMode
+): Partial<ServerStripeUserProfileFields> {
+  const modeField = getStripeCustomerFieldForMode(mode);
+  const oppositeMode: StripeMode = mode === 'live' ? 'test' : 'live';
+  const oppositeCustomerId = readModeStripeCustomerId(existingData, oppositeMode);
+  const existingModeCustomerId = readModeStripeCustomerId(existingData, mode);
+
+  if (customerId && oppositeCustomerId && customerId === oppositeCustomerId) {
+    // Nunca copiar un cliente del entorno opuesto al entorno activo.
+    return existingModeCustomerId ? { [modeField]: existingModeCustomerId } : {};
+  }
+
+  const nextCustomerId = customerId ?? existingModeCustomerId ?? null;
+  if (!nextCustomerId) {
+    return {};
+  }
+  return { [modeField]: nextCustomerId };
+}
+
 export async function processStripeWebhookEvent(
   event: Stripe.Event,
   store: StripeWebhookStore,
@@ -380,7 +431,7 @@ export async function processStripeWebhookEvent(
       }
 
       if (customerId) {
-        return ctx.findUserByStripeCustomerId(customerId);
+        return ctx.findUserByStripeCustomerId(customerId, expectedMode);
       }
 
       return null;
@@ -449,7 +500,7 @@ export async function processStripeWebhookEvent(
         const paymentIntentId = extractId(session.payment_intent);
 
         await ctx.updateUserProfile(userSnap.uid, {
-          stripeCustomerId: customerId ?? userSnap.data.stripeCustomerId ?? null,
+          ...buildModeCustomerPatch(customerId, userSnap.data, expectedMode),
           hasPurchasedKit: true,
           lastKitEventAt: event.created,
           // Kit NO concede Premium; mantiene el plan actual del usuario.
@@ -496,7 +547,7 @@ export async function processStripeWebhookEvent(
         const nextPlan: ServerPlanId = isSubActive ? 'premium' : 'free';
 
         await ctx.updateUserProfile(userSnap.uid, {
-          stripeCustomerId: customerId ?? userSnap.data.stripeCustomerId ?? null,
+          ...buildModeCustomerPatch(customerId, userSnap.data, expectedMode),
           stripeSubscriptionId:
             subId ?? userSnap.data.stripeSubscriptionId ?? null,
           subscriptionStatus: subStatus,
@@ -603,7 +654,7 @@ export async function processStripeWebhookEvent(
       const nextPlan: ServerPlanId = isSubActive ? 'premium' : 'free';
 
       await ctx.updateUserProfile(userSnap.uid, {
-        stripeCustomerId: customerId ?? userSnap.data.stripeCustomerId ?? null,
+        ...buildModeCustomerPatch(customerId, userSnap.data, expectedMode),
         stripeSubscriptionId: subscription.id,
         subscriptionStatus: nextStatus,
         plan: nextPlan,
@@ -685,7 +736,7 @@ export async function processStripeWebhookEvent(
         );
 
         await ctx.updateUserProfile(userSnap.uid, {
-          stripeCustomerId: customerId ?? userSnap.data.stripeCustomerId ?? null,
+          ...buildModeCustomerPatch(customerId, userSnap.data, expectedMode),
           stripeSubscriptionId: subscriptionId,
           subscriptionStatus: 'active',
           plan: 'premium',
@@ -706,7 +757,7 @@ export async function processStripeWebhookEvent(
         });
       } else {
         await ctx.updateUserProfile(userSnap.uid, {
-          stripeCustomerId: customerId ?? userSnap.data.stripeCustomerId ?? null,
+          ...buildModeCustomerPatch(customerId, userSnap.data, expectedMode),
           stripeSubscriptionId: subscriptionId,
           subscriptionStatus: 'past_due',
           plan: 'free',
@@ -919,7 +970,8 @@ export function createStripeWebhookRouter(
         }
 
         console.error(
-          `[FinanTool Stripe Webhook] Error procesando evento ${event.id} (${event.type}).`
+          `[FinanTool Stripe Webhook] Error procesando evento ${event.id} (${event.type}).`,
+          formatSafeStripeErrorForLog(error)
         );
         res.status(500).json({
           error: 'Error procesando el evento de webhook Stripe.',

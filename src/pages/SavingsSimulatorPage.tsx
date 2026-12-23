@@ -39,7 +39,7 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
   const minYearMonth = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}`;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-7">
       {/* Encabezado */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-6">
         <div className="space-y-2 max-w-2xl">
@@ -84,7 +84,7 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Columna izquierda: Inputs */}
         <div className="lg:col-span-5 space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
             <div className="border-b border-slate-100 pb-3">
               <h2 className="font-display text-base font-semibold text-[#0B1B32]">
                 1. Parámetros de tu plan de ahorro
@@ -154,7 +154,7 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-slate-50/80 p-6 space-y-4">
+          <section className="rounded-xl border border-slate-200 bg-slate-50/80 p-6 space-y-4">
             <div className="border-b border-slate-200 pb-3">
               <h2 className="font-display text-base font-semibold text-[#0B1B32]">
                 2. Planificación por fecha objetivo
@@ -189,7 +189,7 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
 
         {/* Columna derecha: Resultados y gráfico */}
         <div className="lg:col-span-7 space-y-6">
-          <section className="rounded-2xl bg-[#0B1B32] text-white p-6 sm:p-8 space-y-6">
+          <section className="rounded-xl bg-[#0B1B32] text-white p-6 sm:p-8 space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 border-b border-white/10 pb-6">
               <div>
                 <p className="text-xs text-slate-300">
@@ -260,7 +260,7 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
             <div className="border-b border-slate-100 pb-4">
               <h3 className="font-display text-base font-semibold text-[#0B1B32]">
                 Curva de progresión de ahorro
@@ -278,7 +278,7 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
             />
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
             <h3 className="font-display text-base font-semibold text-[#0B1B32]">
               Resumen comparativo de tu objetivo
             </h3>
@@ -307,7 +307,7 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
             </p>
           </section>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-5">
             <span className="text-xs text-slate-600">
               Revisa todos tus cálculos consolidados y descarga tu informe en PDF.
             </span>

@@ -2,6 +2,130 @@ import Stripe from 'stripe';
 
 export type StripeProductKey = 'premium' | 'kit';
 export type StripeMode = 'test' | 'live';
+export type StripeCustomerField = 'stripeCustomerIdTest' | 'stripeCustomerIdLive';
+
+export interface SafeStripeErrorLog {
+  type: string | null;
+  code: string | null;
+  statusCode: number | null;
+  requestId: string | null;
+  param: string | null;
+  message: string;
+}
+
+export function getStripeCustomerFieldForMode(mode: StripeMode): StripeCustomerField {
+  return mode === 'live' ? 'stripeCustomerIdLive' : 'stripeCustomerIdTest';
+}
+
+export function getOppositeStripeCustomerField(mode: StripeMode): StripeCustomerField {
+  return mode === 'live' ? 'stripeCustomerIdTest' : 'stripeCustomerIdLive';
+}
+
+export function normalizeStripeCustomerId(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function readModeStripeCustomerId(
+  profile: Record<string, unknown> | { stripeCustomerIdTest?: string | null; stripeCustomerIdLive?: string | null } | null | undefined,
+  mode: StripeMode
+): string | null {
+  if (!profile) return null;
+  const field = getStripeCustomerFieldForMode(mode);
+  return normalizeStripeCustomerId((profile as Record<string, unknown>)[field]);
+}
+
+export function readLegacyStripeCustomerId(
+  profile: Record<string, unknown> | { stripeCustomerId?: string | null } | null | undefined
+): string | null {
+  if (!profile) return null;
+  return normalizeStripeCustomerId((profile as Record<string, unknown>).stripeCustomerId);
+}
+
+function redactStripeSecrets(text: string): string {
+  return text
+    .replace(/\b(?:sk|rk|pk)_(?:live|test)_[a-zA-Z0-9_]+\b/gi, '[REDACTED_STRIPE_KEY]')
+    .replace(/\bwhsec_[a-zA-Z0-9_]+\b/gi, '[REDACTED_WEBHOOK_SECRET]')
+    .replace(/Bearer\s+[a-zA-Z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
+    .slice(0, 300);
+}
+
+export function formatSafeStripeErrorForLog(error: unknown): SafeStripeErrorLog {
+  if (!error || typeof error !== 'object') {
+    return {
+      type: null,
+      code: null,
+      statusCode: null,
+      requestId: null,
+      param: null,
+      message: redactStripeSecrets(String(error ?? 'Unknown error')),
+    };
+  }
+
+  const record = error as Record<string, unknown>;
+  const raw =
+    record.raw && typeof record.raw === 'object'
+      ? (record.raw as Record<string, unknown>)
+      : null;
+
+  const type =
+    typeof record.type === 'string'
+      ? record.type
+      : typeof raw?.type === 'string'
+        ? raw.type
+        : null;
+  const code =
+    typeof record.code === 'string'
+      ? record.code
+      : typeof raw?.code === 'string'
+        ? raw.code
+        : null;
+  const statusCode =
+    typeof record.statusCode === 'number'
+      ? record.statusCode
+      : typeof raw?.statusCode === 'number'
+        ? raw.statusCode
+        : null;
+  const requestId =
+    typeof record.requestId === 'string'
+      ? record.requestId
+      : typeof raw?.requestId === 'string'
+        ? raw.requestId
+        : null;
+  const param =
+    typeof record.param === 'string'
+      ? record.param
+      : typeof raw?.param === 'string'
+        ? raw.param
+        : null;
+  const rawMessage =
+    typeof record.message === 'string'
+      ? record.message
+      : typeof raw?.message === 'string'
+        ? raw.message
+        : 'Stripe API error';
+
+  return {
+    type,
+    code,
+    statusCode,
+    requestId,
+    param,
+    message: redactStripeSecrets(rawMessage),
+  };
+}
+
+export function isStripeCustomerMissingError(error: unknown): boolean {
+  const safe = formatSafeStripeErrorForLog(error);
+  if (safe.code === 'resource_missing' && (!safe.param || safe.param === 'customer' || safe.param === 'id')) {
+    return true;
+  }
+  if (safe.statusCode === 404 && /no such customer/i.test(safe.message)) {
+    return true;
+  }
+  return /no such customer/i.test(safe.message);
+}
 
 export interface StripeServerConfig {
   enabled: boolean;

@@ -361,6 +361,8 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
         && !incoming().diff(existing()).affectedKeys().hasAny([
           'stripeCustomerId',
+          'stripeCustomerIdTest',
+          'stripeCustomerIdLive',
           'stripeSubscriptionId',
           'entitlements',
           'subscriptionStatus',

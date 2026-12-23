@@ -15,7 +15,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function resolveBillingProviderHint(data: Record<string, unknown>): AiBillingProviderHint {
   const hasStripe =
-    typeof data.stripeCustomerId === 'string' && data.stripeCustomerId.trim().length > 0;
+    (typeof data.stripeCustomerIdLive === 'string' &&
+      data.stripeCustomerIdLive.trim().length > 0) ||
+    (typeof data.stripeCustomerIdTest === 'string' &&
+      data.stripeCustomerIdTest.trim().length > 0) ||
+    (typeof data.stripeCustomerId === 'string' &&
+      data.stripeCustomerId.trim().length > 0);
   const hasPlay =
     isRecord(data.googlePlaySubscription) ||
     isRecord(data.playSubscription) ||
