@@ -5,7 +5,11 @@ import path from 'node:path';
 import Stripe from 'stripe';
 import { createApp } from '../../server.ts';
 import {
+  ANDROID_FIREBASE_TARGET,
+  FirebaseTargetMismatchError,
+  resolveFirebaseTargetConfig,
   resolveServerEntitlementsFromUserData,
+  WEB_FIREBASE_TARGET,
   type ServerStripeUserProfileFields,
 } from './firebaseAdmin.ts';
 import {
@@ -1956,6 +1960,160 @@ async function run() {
     assert.equal(liveStatusResult.state, 'completed');
     assert.equal(liveStatusResult.webhookConfirmed, true);
     assert.equal(liveStatusResult.account.entitlements.hasPurchasedKit, true);
+
+    // LIVE checkout + LIVE Customer Portal routes succeed under STRIPE_MODE=live
+    const liveCheckoutRes = await jsonRequest(
+      liveBaseUrl,
+      'POST',
+      '/api/stripe/create-checkout-session',
+      {
+        headers: { Authorization: 'Bearer token_verified' },
+        body: { product: 'premium' },
+      }
+    );
+    assert.equal(liveCheckoutRes.status, 200);
+    assert.equal(
+      liveCheckoutRes.body.url,
+      'https://checkout.stripe.com/c/pay/cs_live_kit_ok'
+    );
+
+    const livePortalRes = await jsonRequest(
+      liveBaseUrl,
+      'POST',
+      '/api/stripe/create-portal-session',
+      {
+        headers: { Authorization: 'Bearer token_verified' },
+        body: {},
+      }
+    );
+    assert.equal(livePortalRes.status, 200);
+    assert.equal(
+      livePortalRes.body.url,
+      'https://billing.stripe.com/p/session/bps_live_1'
+    );
+
+    // LIVE webhook handles pre-2025-03-31 invoice.paid payload (top-level invoice.subscription)
+    const legacyLiveInvoiceRaw = JSON.stringify({
+      id: 'evt_live_legacy_invoice_paid_1',
+      object: 'event',
+      type: 'invoice.paid',
+      livemode: true,
+      created: 5020,
+      data: {
+        object: {
+          id: 'in_live_legacy_1',
+          object: 'invoice',
+          customer: 'cus_live_1',
+          subscription: 'sub_live_legacy_1',
+          subscription_details: {
+            metadata: { firebaseUid: 'uid_verified' },
+          },
+          amount_paid: 799,
+          currency: 'eur',
+          period_end: 1798761600,
+          lines: { data: [] },
+        },
+      },
+    });
+    const legacyLiveInvoiceSig = Stripe.webhooks.generateTestHeaderString({
+      payload: legacyLiveInvoiceRaw,
+      secret: liveWebhookSecret,
+    });
+    const legacyInvoiceRes = await jsonRequest(
+      liveBaseUrl,
+      'POST',
+      '/api/stripe/webhook',
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'stripe-signature': legacyLiveInvoiceSig,
+        },
+        rawBody: legacyLiveInvoiceRaw,
+      }
+    );
+    assert.equal(legacyInvoiceRes.status, 200);
+    assert.equal(liveStore.users.get('uid_verified')?.plan, 'premium');
+    assert.equal(liveStore.users.get('uid_verified')?.subscriptionStatus, 'active');
+    assert.equal(
+      liveStore.users.get('uid_verified')?.stripeSubscriptionId,
+      'sub_live_legacy_1'
+    );
+
+    // LIVE webhook handles top-level current_period_end on customer.subscription.updated
+    const legacyLiveSubRaw = JSON.stringify({
+      id: 'evt_live_legacy_sub_updated_1',
+      object: 'event',
+      type: 'customer.subscription.updated',
+      livemode: true,
+      created: 5030,
+      data: {
+        object: {
+          id: 'sub_live_legacy_1',
+          object: 'subscription',
+          customer: 'cus_live_1',
+          status: 'active',
+          cancel_at_period_end: true,
+          current_period_end: 1801440000,
+          metadata: { firebaseUid: 'uid_verified' },
+          items: { data: [] },
+        },
+      },
+    });
+    const legacyLiveSubSig = Stripe.webhooks.generateTestHeaderString({
+      payload: legacyLiveSubRaw,
+      secret: liveWebhookSecret,
+    });
+    const legacySubRes = await jsonRequest(
+      liveBaseUrl,
+      'POST',
+      '/api/stripe/webhook',
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'stripe-signature': legacyLiveSubSig,
+        },
+        rawBody: legacyLiveSubRaw,
+      }
+    );
+    assert.equal(legacySubRes.status, 200);
+    assert.equal(liveStore.users.get('uid_verified')?.cancelAtPeriodEnd, true);
+    assert.equal(
+      liveStore.users.get('uid_verified')?.currentPeriodEnd,
+      new Date(1801440000 * 1000).toISOString()
+    );
+
+    // FIREBASE_TARGET=web target resolution & strict Android isolation
+    const webResolved = resolveFirebaseTargetConfig({
+      FIREBASE_TARGET: 'web',
+      FIREBASE_PROJECT_ID: WEB_FIREBASE_TARGET.projectId,
+    });
+    assert.equal(webResolved.target, 'web');
+    assert.equal(webResolved.projectId, WEB_FIREBASE_TARGET.projectId);
+    assert.equal(
+      webResolved.firestoreDatabaseId,
+      WEB_FIREBASE_TARGET.firestoreDatabaseId
+    );
+
+    const webResolvedLegacyVar = resolveFirebaseTargetConfig({
+      FIREBASE_TARGET: 'web',
+      FIREBASE_DATABASE_ID: WEB_FIREBASE_TARGET.firestoreDatabaseId,
+    });
+    assert.equal(
+      webResolvedLegacyVar.firestoreDatabaseId,
+      WEB_FIREBASE_TARGET.firestoreDatabaseId
+    );
+
+    assert.throws(
+      () =>
+        resolveFirebaseTargetConfig({
+          FIREBASE_TARGET: 'web',
+          FIREBASE_PROJECT_ID: ANDROID_FIREBASE_TARGET.projectId,
+          FIRESTORE_DATABASE_ID: ANDROID_FIREBASE_TARGET.firestoreDatabaseId,
+        }),
+      (err: unknown) =>
+        err instanceof FirebaseTargetMismatchError &&
+        err.code === 'FIREBASE_PROJECT_DATABASE_MISMATCH'
+    );
 
     // SEO endpoints (/robots.txt & /sitemap.xml)
     const robotsRes = await fetch(`${liveBaseUrl}/robots.txt`);

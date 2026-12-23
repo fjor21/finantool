@@ -102,6 +102,26 @@ export function resolveFirebaseTargetConfig(
     ''
   ).trim();
 
+  if (rawTarget === 'web') {
+    if (
+      explicitProjectId === ANDROID_FIREBASE_TARGET.projectId ||
+      explicitDatabaseId === ANDROID_FIREBASE_TARGET.firestoreDatabaseId
+    ) {
+      throw new FirebaseTargetMismatchError(
+        'FIREBASE_TARGET=web no puede utilizar el proyecto ni la base Firestore de Android.'
+      );
+    }
+
+    const projectId =
+      explicitProjectId || appletConfig.projectId || WEB_FIREBASE_TARGET.projectId;
+    const firestoreDatabaseId =
+      explicitDatabaseId ||
+      appletConfig.firestoreDatabaseId ||
+      WEB_FIREBASE_TARGET.firestoreDatabaseId;
+    assertNoKnownProjectDatabaseMismatch(projectId, firestoreDatabaseId);
+    return { target: 'web', projectId, firestoreDatabaseId };
+  }
+
   if (explicitProjectId && !explicitDatabaseId) {
     if (explicitProjectId === ANDROID_FIREBASE_TARGET.projectId) {
       throw new FirebaseTargetMismatchError(

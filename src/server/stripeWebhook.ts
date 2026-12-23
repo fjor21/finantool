@@ -166,6 +166,12 @@ function extractSubscriptionPeriodEnd(
   if (typeof firstItemEnd === 'number') {
     return unixSecondsToIso(firstItemEnd);
   }
+  const legacyTopLevelEnd = (
+    sub as unknown as { current_period_end?: number | null }
+  ).current_period_end;
+  if (typeof legacyTopLevelEnd === 'number') {
+    return unixSecondsToIso(legacyTopLevelEnd);
+  }
   return null;
 }
 
@@ -627,11 +633,19 @@ export async function processStripeWebhookEvent(
       event.type === 'invoice.payment_failed'
     ) {
       const invoice = event.data.object as Stripe.Invoice;
+      const legacyInvoice = invoice as unknown as {
+        subscription?: string | { id: string } | null;
+        subscription_details?: { metadata?: Record<string, string> | null } | null;
+      };
       const customerId = extractCustomerId(invoice.customer);
       const subDetails = invoice.parent?.subscription_details;
-      const subscriptionId = extractId(subDetails?.subscription);
+      const subscriptionId =
+        extractId(subDetails?.subscription) ??
+        extractId(legacyInvoice.subscription);
       const userSnap = await resolveUser(
-        subDetails?.metadata?.firebaseUid ?? invoice.metadata?.firebaseUid,
+        subDetails?.metadata?.firebaseUid ??
+          legacyInvoice.subscription_details?.metadata?.firebaseUid ??
+          invoice.metadata?.firebaseUid,
         null,
         customerId
       );
