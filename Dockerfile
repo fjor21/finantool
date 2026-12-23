@@ -34,6 +34,7 @@ RUN chown node:node /app
 COPY --chown=node:node --from=prod-deps /app/node_modules ./node_modules
 COPY --chown=node:node package.json firebase-applet-config.json server.ts ./
 COPY --chown=node:node src/server ./src/server
+COPY --chown=node:node src/utils ./src/utils
 COPY --chown=node:node --from=builder /app/dist ./dist
 
 USER node
