@@ -33,7 +33,7 @@ export interface FaqItem {
   answer: string;
 }
 
-export const SITE_ORIGIN = 'https://finantool.ai.studio';
+export const SITE_ORIGIN = 'https://finantool.es';
 export const SITE_NAME = 'FinanTool';
 
 export const ROUTE_SEO_META: Record<SeoRouteKey, RouteSeoMeta> = {

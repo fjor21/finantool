@@ -3,5 +3,173 @@
     "database": "ai-studio-finantool-ed3fd040-1212-4181-9736-de5c621d3534",
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
+  },
+  "hosting": {
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/auth/action",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/api/**",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/robots.txt",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/sitemap.xml",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/calculadora-hipoteca",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/gastos-compra-vivienda",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/simulador-ahorro-vivienda",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/resumen-financiero",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/analisis-financiero",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/asistente-ia",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/informes",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/planes-y-precios",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/guias",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/finanzas-premium",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/plan-de-compra",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/comparador-viviendas",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/homebuyer-kit",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/privacidad",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/terminos",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/aviso-legal",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/resumen",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
   }
 }
