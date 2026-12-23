@@ -1,0 +1,35 @@
+name: Validate FinanTool
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [fix/production-hosting-domain]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.18.0"
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: TypeScript validation
+        run: bun run lint
+      - name: Production frontend build
+        run: bun run build
+      - name: Validate Firebase configuration JSON
+        run: node -e "const c=require('./firebase.json'); if(!c.firestore || !c.hosting || !Array.isArray(c.hosting.rewrites)) process.exit(1); console.log('firebase.json OK')"
+      - name: Build production container
+        run: docker build --tag finantool:pr-validation .
