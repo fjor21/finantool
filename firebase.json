@@ -13,6 +13,20 @@
     ],
     "rewrites": [
       {
+        "source": "/auth/action",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/",
+        "run": {
+          "serviceId": "finantool",
+          "region": "europe-west2"
+        }
+      },
+      {
         "source": "/api/**",
         "run": {
           "serviceId": "finantool",
