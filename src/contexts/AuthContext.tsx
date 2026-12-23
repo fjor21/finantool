@@ -3,9 +3,10 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import { onIdTokenChanged, type User } from 'firebase/auth';
 import { auth, isFirebaseConfigured } from '../lib/firebase';
 import {
   CloudUserProfile,
@@ -22,6 +23,7 @@ import {
   resolveUserEntitlements,
   type UserEntitlements,
 } from '../utils/entitlements';
+import { refreshUserVerificationSession } from '../lib/emailVerification';
 
 export type EntitlementsStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
@@ -53,11 +55,15 @@ const AuthContext = createContext<AuthContextValue>({
   refreshEntitlements: async () => null,
 });
 
+const FOCUS_RELOAD_THROTTLE_MS = 3_000;
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  // Explicit React state so in-place Firebase User.reload() mutations always trigger re-renders
+  const [emailVerified, setEmailVerified] = useState(false);
   const [cloudProfile, setCloudProfile] = useState<CloudUserProfile | null>(
     null
   );
@@ -73,6 +79,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     EMPTY_BILLING_ACCOUNT_META
   );
   const [, setRefreshTick] = useState(0);
+
+  const lastLoadedIdentityRef = useRef<{
+    uid: string | null;
+    emailVerified: boolean;
+  }>({ uid: null, emailVerified: false });
+  const lastFocusSyncAtRef = useRef<number>(0);
 
   const loadServerEntitlements = useCallback(
     async (
@@ -95,6 +107,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         });
         setEntitlements(res.entitlements);
         setBillingAccount(res.billing);
+        if (res.emailVerified) {
+          setEmailVerified(true);
+        }
         setEntitlementsStatus('loaded');
         return res.entitlements;
       } catch (error) {
@@ -125,20 +140,73 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
+  const refreshEntitlements = useCallback(
+    async (forceTokenRefresh = false): Promise<UserEntitlements | null> => {
+      const current = auth.currentUser ?? user;
+      return loadServerEntitlements(current, forceTokenRefresh);
+    },
+    [loadServerEntitlements, user]
+  );
+
+  const refreshAuthUser = useCallback(async (): Promise<User | null> => {
+    const current = auth.currentUser;
+    if (!current) {
+      setUser(null);
+      setEmailVerified(false);
+      return null;
+    }
+
+    const refreshed = await refreshUserVerificationSession(
+      current,
+      () => auth.currentUser
+    );
+    const reloadedUser = refreshed.user;
+
+    setUser(reloadedUser);
+    setEmailVerified(refreshed.emailVerified);
+    setRefreshTick((t) => t + 1);
+    lastLoadedIdentityRef.current = {
+      uid: reloadedUser?.uid ?? null,
+      emailVerified: refreshed.emailVerified,
+    };
+
+    if (reloadedUser) {
+      await Promise.all([
+        loadUserProfile(reloadedUser),
+        loadServerEntitlements(reloadedUser, true),
+      ]);
+    }
+    return reloadedUser;
+  }, [loadUserProfile, loadServerEntitlements]);
+
   useEffect(() => {
     if (!isFirebaseConfigured) {
       setAuthReady(true);
       return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+    const unsubscribe = onIdTokenChanged(auth, (firebaseUser) => {
+      const nextUid = firebaseUser?.uid ?? null;
+      const nextVerified = Boolean(firebaseUser?.emailVerified);
+      const prev = lastLoadedIdentityRef.current;
+
       setUser(firebaseUser);
+      setEmailVerified(nextVerified);
       setAuthReady(true);
 
       if (firebaseUser) {
-        void loadUserProfile(firebaseUser);
-        void loadServerEntitlements(firebaseUser, false);
+        const identityChanged =
+          prev.uid !== nextUid || prev.emailVerified !== nextVerified;
+        if (identityChanged) {
+          lastLoadedIdentityRef.current = {
+            uid: nextUid,
+            emailVerified: nextVerified,
+          };
+          void loadUserProfile(firebaseUser);
+          void loadServerEntitlements(firebaseUser, nextVerified && !prev.emailVerified);
+        }
       } else {
+        lastLoadedIdentityRef.current = { uid: null, emailVerified: false };
         setCloudProfile(null);
         setEntitlements(EMPTY_FREE_ENTITLEMENTS);
         setBillingAccount(EMPTY_BILLING_ACCOUNT_META);
@@ -150,38 +218,66 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => unsubscribe();
   }, [loadUserProfile, loadServerEntitlements]);
 
-  const refreshEntitlements = useCallback(
-    async (forceTokenRefresh = false): Promise<UserEntitlements | null> => {
-      const current = auth.currentUser ?? user;
-      return loadServerEntitlements(current, forceTokenRefresh);
-    },
-    [loadServerEntitlements, user]
-  );
-
-  const refreshAuthUser = useCallback(async (): Promise<User | null> => {
-    const current = auth.currentUser;
-    if (!current) return null;
-
-    await current.reload();
-    await current.getIdToken(true);
-    const reloaded = auth.currentUser;
-    setUser(reloaded);
-    setRefreshTick((t) => t + 1);
-    if (reloaded) {
-      await Promise.all([
-        loadUserProfile(reloaded),
-        loadServerEntitlements(reloaded, true),
-      ]);
+  // Automatically check fresh verification status when returning to the tab while unverified
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      typeof document === 'undefined' ||
+      !isFirebaseConfigured ||
+      !user ||
+      emailVerified
+    ) {
+      return;
     }
-    return reloaded;
-  }, [loadUserProfile, loadServerEntitlements]);
+
+    const syncIfVerifiedInBackground = async () => {
+      const now = Date.now();
+      if (now - lastFocusSyncAtRef.current < FOCUS_RELOAD_THROTTLE_MS) {
+        return;
+      }
+      lastFocusSyncAtRef.current = now;
+
+      const current = auth.currentUser;
+      if (!current || current.emailVerified) {
+        if (current?.emailVerified) {
+          await refreshAuthUser();
+        }
+        return;
+      }
+
+      try {
+        await current.reload();
+        if (auth.currentUser?.emailVerified) {
+          await refreshAuthUser();
+        }
+      } catch {
+        // Ignore transient network errors during passive focus checks
+      }
+    };
+
+    const handleFocus = () => {
+      void syncIfVerifiedInBackground();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void syncIfVerifiedInBackground();
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [user, emailVerified, refreshAuthUser]);
 
   return (
     <AuthContext.Provider
       value={{
         user,
         authReady,
-        emailVerified: Boolean(user?.emailVerified),
+        emailVerified,
         cloudProfile,
         entitlements,
         entitlementsStatus,

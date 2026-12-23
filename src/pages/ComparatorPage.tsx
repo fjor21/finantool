@@ -33,6 +33,7 @@ import {
   validatePropertyScenario,
 } from '../utils/scenarios';
 import { NumericInputField } from '../components/FormControls';
+import { PageHeader } from '../components/ui/FinanToolUI';
 import {
   ComparedScenarioItem,
   ScenarioComparisonChart,
@@ -238,49 +239,41 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
       {/* Cabecera */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 border-b border-slate-200 pb-6">
-        <div className="space-y-2 max-w-2xl">
-          <p className="text-xs font-medium text-[#0E7C5B]">
-            FinanTool Premium · Comparador e historial en la nube
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32] text-balance">
-            Comparador de hasta 5 viviendas e historial de escenarios
-          </h1>
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Contrasta precio, entrada disponible, gastos e impuestos, cuota mensual y coste total
-            de cada inmueble en paralelo, guarda tus variantes y expórtalas a Excel en CSV.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleImportCurrent}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap min-h-[40px]"
-          >
-            <FolderPlus className="h-4 w-4 text-[#0E7C5B]" />
-            Importar simulación actual
-          </button>
-          <button
-            type="button"
-            onClick={openCreateForm}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0B664B] transition-colors whitespace-nowrap min-h-[40px]"
-          >
-            <Plus className="h-4 w-4" />
-            Nueva vivienda
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        kicker="FinanTool Premium · Comparador e historial en la nube"
+        title="Comparador de hasta 5 viviendas e historial de escenarios"
+        description="Contrasta precio, entrada disponible, gastos e impuestos, cuota mensual y coste total de cada inmueble en paralelo, guarda tus variantes y expórtalas a Excel en CSV."
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleImportCurrent}
+              className="ft-btn-secondary px-3.5 py-2.5 text-xs whitespace-nowrap min-h-[40px]"
+            >
+              <FolderPlus className="h-4 w-4 text-[#0C7A59]" />
+              Importar simulación actual
+            </button>
+            <button
+              type="button"
+              onClick={openCreateForm}
+              className="ft-btn-accent px-4 py-2.5 text-xs whitespace-nowrap min-h-[40px]"
+            >
+              <Plus className="h-4 w-4" />
+              Nueva vivienda
+            </button>
+          </div>
+        }
+      />
 
       {/* Estado de sincronización en la nube / local */}
-      <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
+      <div className="ft-card px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#475467]">
         <div className="flex items-center gap-2">
           {syncStatus === 'synced' || syncStatus === 'syncing' ? (
-            <Cloud className="h-4 w-4 text-[#0E7C5B] shrink-0" />
+            <Cloud className="h-4 w-4 text-[#0C7A59] shrink-0" />
           ) : (
-            <CloudOff className="h-4 w-4 text-slate-400 shrink-0" />
+            <CloudOff className="h-4 w-4 text-[#98A2B3] shrink-0" />
           )}
           <span>
             {syncStatus === 'synced' &&
@@ -300,7 +293,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
           <button
             type="button"
             onClick={onOpenAuth}
-            className="self-start sm:self-auto font-semibold text-[#0E7C5B] hover:underline whitespace-nowrap shrink-0"
+            className="self-start sm:self-auto font-semibold text-[#0C7A59] hover:underline whitespace-nowrap shrink-0"
           >
             {syncStatus === 'local'
               ? 'Iniciar sesión'
@@ -317,17 +310,17 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
           role="status"
           className={`rounded-xl border px-4 py-3 flex items-start justify-between gap-3 text-xs sm:text-sm ${
             feedback.type === 'warning'
-              ? 'border-amber-200 bg-amber-50 text-amber-950'
+              ? 'border-[#F5D6A7] bg-[#FFFAEB] text-[#7A2E0E]'
               : feedback.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
-                : 'border-slate-200 bg-slate-50 text-slate-800'
+                ? 'border-[#BCE3D6] bg-[#ECF7F3] text-[#094D38]'
+                : 'border-[#E4E7EC] bg-[#F7F8FA] text-[#344054]'
           }`}
         >
           <div className="flex items-start gap-2.5">
             {feedback.type === 'warning' ? (
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-[#B54708]" />
             ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#0E7C5B]" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#0C7A59]" />
             )}
             <span>{feedback.text}</span>
           </div>
@@ -345,17 +338,17 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
       {formOpen && (
         <section
           aria-labelledby="scenario-editor-title"
-          className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 space-y-6"
+          className="ft-card p-6 sm:p-7 space-y-6"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EAECF0] pb-4">
             <div>
               <h2
                 id="scenario-editor-title"
-                className="font-display text-lg font-bold text-[#0B1B32]"
+                className="font-display text-lg font-bold text-[#0C192C]"
               >
                 {editingId ? 'Editar escenario guardado' : 'Añadir nueva vivienda'}
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-[#667085] mt-0.5">
                 Los cálculos de hipoteca, cuota y coste total se actualizan al instante.
               </p>
             </div>
@@ -365,7 +358,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                 setFormOpen(false);
                 setEditingId(null);
               }}
-              className="self-start sm:self-auto text-xs font-medium text-slate-500 hover:text-[#0B1B32]"
+              className="self-start sm:self-auto text-xs font-medium text-[#667085] hover:text-[#0C192C]"
             >
               Cancelar
             </button>
@@ -375,7 +368,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
             <div className="space-y-2">
               <label
                 htmlFor="scenario-name-input"
-                className="block text-sm font-medium text-[#0B1B32]"
+                className="block text-sm font-medium text-[#0C192C]"
               >
                 Nombre identificativo del inmueble o escenario
               </label>
@@ -388,7 +381,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                   setFormState((prev) => ({ ...prev, name: e.target.value }))
                 }
                 placeholder="Ej. Piso Tetuán · Tipo fijo 2,95 %"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/30"
+                className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3.5 py-2.5 text-sm text-[#0C192C] focus:border-[#0C7A59] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/25"
               />
             </div>
 
@@ -453,26 +446,26 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
               />
 
               {/* Vista previa en tiempo real */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-col justify-between space-y-2">
-                <div className="text-xs font-medium text-slate-500">
+              <div className="ft-card-subtle p-4 flex flex-col justify-between space-y-2">
+                <div className="text-xs font-medium text-[#667085]">
                   Previsión inmediata
                 </div>
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span className="text-slate-600">Importe hipoteca</span>
-                    <span className="font-mono font-semibold text-[#0B1B32] tabular-nums">
+                    <span className="text-[#475467]">Importe hipoteca</span>
+                    <span className="font-mono font-semibold text-[#0C192C] tabular-nums">
                       {formatEUR(formPreview.loanAmount)}
                     </span>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <span className="text-slate-600">Cuota mensual</span>
-                    <span className="font-mono font-semibold text-[#0E7C5B] tabular-nums">
+                    <span className="text-[#475467]">Cuota mensual</span>
+                    <span className="font-mono font-semibold text-[#0C7A59] tabular-nums">
                       {formatEUR(formPreview.monthlyPayment, 2)}/mes
                     </span>
                   </div>
                   <div className="flex justify-between text-xs">
-                    <span className="text-slate-600">Coste total estimado</span>
-                    <span className="font-mono font-semibold text-[#0B1B32] tabular-nums">
+                    <span className="text-[#475467]">Coste total estimado</span>
+                    <span className="font-mono font-semibold text-[#0C192C] tabular-nums">
                       {formatEUR(formPreview.totalEstimatedCost)}
                     </span>
                   </div>
@@ -481,12 +474,12 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
             </div>
 
             {!editingId && (
-              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-[#344054] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={addToComparatorOnCreate}
                   onChange={(e) => setAddToComparatorOnCreate(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-[#0E7C5B] focus:ring-[#0E7C5B]"
+                  className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0C7A59] focus:ring-[#0C7A59]"
                 />
                 <span>
                   Añadir directamente al comparador activo ({comparedScenarios.length}/
@@ -496,7 +489,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
             )}
 
             {formValidationErrors.length > 0 && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-4 space-y-1 text-xs text-red-800">
+              <div className="rounded-xl border border-[#F5C2C0] bg-[#FEF3F2] p-4 space-y-1 text-xs text-[#B42318]">
                 <div className="font-semibold">Revisa los valores introducidos:</div>
                 <ul className="list-disc pl-4 space-y-0.5">
                   {formValidationErrors.map((err) => (
@@ -506,20 +499,20 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#EAECF0] pt-4">
               <button
                 type="button"
                 onClick={() => {
                   setFormOpen(false);
                   setEditingId(null);
                 }}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="ft-btn-secondary px-4 py-2 text-xs"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-[#0B1B32] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#162D4C] transition-colors"
+                className="ft-btn-primary px-5 py-2.5 text-xs"
               >
                 {editingId ? 'Guardar cambios' : 'Guardar escenario'}
               </button>
@@ -532,10 +525,10 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
       <section className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-xl font-bold text-[#0B1B32]">
+            <h2 className="font-display text-xl font-bold text-[#0C192C]">
               01. Comparador paralelo ({comparedItems.length}/{MAX_COMPARED_PROPERTIES} viviendas)
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+            <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
               Activa o desactiva escenarios en tu historial inferior para compararlos lado a lado.
             </p>
           </div>
@@ -547,9 +540,9 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                 type="button"
                 onClick={() => void handleExportCsv('compared')}
                 disabled={comparedItems.length === 0 || exportingMode !== null}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                className="ft-btn-secondary px-3.5 py-2 text-xs disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
               >
-                <FileSpreadsheet className="h-3.5 w-3.5 text-[#0E7C5B]" />
+                <FileSpreadsheet className="h-3.5 w-3.5 text-[#0C7A59]" />
                 {exportingMode === 'compared'
                   ? 'Exportando...'
                   : 'Exportar comparador CSV'}
@@ -558,9 +551,9 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                 type="button"
                 onClick={() => void handleExportCsv('all')}
                 disabled={scenarios.length === 0 || exportingMode !== null}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                className="ft-btn-secondary px-3.5 py-2 text-xs disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
               >
-                <Download className="h-3.5 w-3.5 text-slate-600" />
+                <Download className="h-3.5 w-3.5 text-[#475467]" />
                 {exportingMode === 'all'
                   ? 'Exportando...'
                   : 'Exportar historial completo CSV'}
@@ -570,18 +563,18 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
         </div>
 
         {comparedItems.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center space-y-3">
-            <p className="font-display text-base font-semibold text-[#0B1B32]">
+          <div className="rounded-xl border border-dashed border-[#D0D5DD] bg-white p-8 text-center space-y-3">
+            <p className="font-display text-base font-semibold text-[#0C192C]">
               No hay viviendas activas en el comparador
             </p>
-            <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+            <p className="text-xs sm:text-sm text-[#475467] max-w-md mx-auto">
               Selecciona hasta 5 escenarios en tu historial guardado o crea una nueva vivienda para
               comparar su cuota mensual y coste total.
             </p>
             <button
               type="button"
               onClick={openCreateForm}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0E7C5B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B664B]"
+              className="ft-btn-accent px-4 py-2 text-xs"
             >
               <Plus className="h-4 w-4" />
               Crear vivienda para comparar
@@ -590,35 +583,35 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
         ) : (
           <>
             {/* Tabla comparativa en escritorio */}
-            <div className="hidden md:block rounded-2xl border border-slate-200 bg-white overflow-hidden">
+            <div className="hidden md:block ft-card overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50">
-                      <th className="py-3.5 px-5 text-xs font-semibold text-slate-600 min-w-[200px]">
+                    <tr className="border-b border-[#E4E7EC] bg-[#F7F8FA]">
+                      <th className="py-3.5 px-5 text-xs font-semibold text-[#475467] min-w-[200px]">
                         Métrica financiera
                       </th>
                       {comparedItems.map(({ record }) => (
                         <th
                           key={record.id}
-                          className="py-3.5 px-4 text-xs font-semibold text-[#0B1B32] min-w-[165px] align-top"
+                          className="py-3.5 px-4 text-xs font-semibold text-[#0C192C] min-w-[165px] align-top"
                         >
                           <div className="space-y-1.5">
                             <div className="font-display text-sm font-bold leading-snug">
                               {record.input.name}
                             </div>
-                            <div className="flex items-center gap-3 text-[11px] font-medium text-slate-500">
+                            <div className="flex items-center gap-3 text-[11px] font-medium text-[#667085]">
                               <button
                                 type="button"
                                 onClick={() => openEditForm(record)}
-                                className="hover:text-[#0B1B32] underline"
+                                className="hover:text-[#0C192C] underline"
                               >
                                 Editar
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleToggle(record.id)}
-                                className="hover:text-red-700 underline"
+                                className="hover:text-[#B42318] underline"
                               >
                                 Quitar
                               </button>
@@ -628,80 +621,80 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+                  <tbody className="divide-y divide-[#EAECF0] text-xs sm:text-sm">
                     <tr>
-                      <td className="py-3 px-5 font-medium text-slate-700">
+                      <td className="py-3 px-5 font-medium text-[#344054]">
                         Precio de compra
                       </td>
                       {comparedItems.map(({ record }) => (
                         <td
                           key={record.id}
-                          className="py-3 px-4 font-mono tabular-nums font-semibold text-[#0B1B32]"
+                          className="py-3 px-4 font-mono tabular-nums font-semibold text-[#0C192C]"
                         >
                           {formatEUR(record.input.propertyPrice)}
                         </td>
                       ))}
                     </tr>
                     <tr>
-                      <td className="py-3 px-5 font-medium text-slate-700">
+                      <td className="py-3 px-5 font-medium text-[#344054]">
                         Entrada disponible
                       </td>
                       {comparedItems.map(({ record }) => (
                         <td
                           key={record.id}
-                          className="py-3 px-4 font-mono tabular-nums text-slate-700"
+                          className="py-3 px-4 font-mono tabular-nums text-[#344054]"
                         >
                           {formatEUR(record.input.downPaymentAvailable)}
                         </td>
                       ))}
                     </tr>
                     <tr>
-                      <td className="py-3 px-5 font-medium text-slate-700">
+                      <td className="py-3 px-5 font-medium text-[#344054]">
                         Gastos e impuestos estimados
                       </td>
                       {comparedItems.map(({ record, result }) => (
                         <td
                           key={record.id}
-                          className="py-3 px-4 font-mono tabular-nums text-slate-700"
+                          className="py-3 px-4 font-mono tabular-nums text-[#344054]"
                         >
                           <div>{formatEUR(result.estimatedExpenses)}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-[11px] text-[#667085]">
                             {formatPercentES(record.input.expenseRatePercent, 2)} sobre precio
                           </div>
                         </td>
                       ))}
                     </tr>
-                    <tr className="bg-slate-50/60">
-                      <td className="py-3 px-5 font-medium text-slate-700">
+                    <tr className="bg-[#F7F8FA]/80">
+                      <td className="py-3 px-5 font-medium text-[#344054]">
                         Liquidez inicial necesaria
                       </td>
                       {comparedItems.map(({ record, result }) => (
                         <td
                           key={record.id}
-                          className="py-3 px-4 font-mono tabular-nums font-medium text-[#0B1B32]"
+                          className="py-3 px-4 font-mono tabular-nums font-medium text-[#0C192C]"
                         >
                           {formatEUR(result.totalInitialCashNeeded)}
                         </td>
                       ))}
                     </tr>
                     <tr>
-                      <td className="py-3 px-5 font-medium text-slate-700">
+                      <td className="py-3 px-5 font-medium text-[#344054]">
                         Importe de hipoteca
                       </td>
                       {comparedItems.map(({ record, result }) => (
                         <td
                           key={record.id}
-                          className="py-3 px-4 font-mono tabular-nums text-[#0B1B32]"
+                          className="py-3 px-4 font-mono tabular-nums text-[#0C192C]"
                         >
                           <div>{formatEUR(result.loanAmount)}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-[11px] text-[#667085]">
                             {formatPercentES(result.financingPercentage, 1)} financiación
                           </div>
                         </td>
                       ))}
                     </tr>
-                    <tr className="bg-emerald-50/40">
-                      <td className="py-3.5 px-5 font-semibold text-[#0B1B32]">
+                    <tr className="bg-[#ECF7F3]/55">
+                      <td className="py-3.5 px-5 font-semibold text-[#0C192C]">
                         Cuota mensual
                       </td>
                       {comparedItems.map(({ record, result }) => {
@@ -715,13 +708,13 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                           >
                             <div
                               className={`text-base font-bold ${
-                                isBest ? 'text-[#0E7C5B]' : 'text-[#0B1B32]'
+                                isBest ? 'text-[#0C7A59]' : 'text-[#0C192C]'
                               }`}
                             >
                               {formatEUR(result.monthlyPayment, 2)}/mes
                             </div>
                             {isBest && (
-                              <div className="inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-[#0E7C5B] mt-0.5">
+                              <div className="inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-[#0C7A59] mt-0.5">
                                 <Award className="h-3 w-3" />
                                 Menor cuota
                               </div>
@@ -731,46 +724,46 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                       })}
                     </tr>
                     <tr>
-                      <td className="py-3 px-5 font-medium text-slate-700">
+                      <td className="py-3 px-5 font-medium text-[#344054]">
                         Tipo de interés anual
                       </td>
                       {comparedItems.map(({ record }) => (
                         <td
                           key={record.id}
-                          className="py-3 px-4 font-mono tabular-nums text-slate-700"
+                          className="py-3 px-4 font-mono tabular-nums text-[#344054]"
                         >
                           {formatPercentES(record.input.annualInterestRate, 2)}
                         </td>
                       ))}
                     </tr>
                     <tr>
-                      <td className="py-3 px-5 font-medium text-slate-700">Plazo</td>
+                      <td className="py-3 px-5 font-medium text-[#344054]">Plazo</td>
                       {comparedItems.map(({ record }) => (
                         <td
                           key={record.id}
-                          className="py-3 px-4 font-mono tabular-nums text-slate-700"
+                          className="py-3 px-4 font-mono tabular-nums text-[#344054]"
                         >
                           {record.input.durationYears} años
                         </td>
                       ))}
                     </tr>
                     <tr>
-                      <td className="py-3 px-5 font-medium text-slate-700">
+                      <td className="py-3 px-5 font-medium text-[#344054]">
                         Intereses totales del préstamo
                       </td>
                       {comparedItems.map(({ record, result }) => (
                         <td
                           key={record.id}
-                          className="py-3 px-4 font-mono tabular-nums text-slate-600"
+                          className="py-3 px-4 font-mono tabular-nums text-[#475467]"
                         >
                           {formatEUR(result.totalInterestPaid)}
                         </td>
                       ))}
                     </tr>
-                    <tr className="bg-slate-50/80">
-                      <td className="py-3.5 px-5 font-semibold text-[#0B1B32]">
+                    <tr className="bg-[#F7F8FA]">
+                      <td className="py-3.5 px-5 font-semibold text-[#0C192C]">
                         Coste total estimado
-                        <div className="text-[11px] font-normal text-slate-500">
+                        <div className="text-[11px] font-normal text-[#667085]">
                           Entrada + gastos + capital + intereses
                         </div>
                       </td>
@@ -785,13 +778,13 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                           >
                             <div
                               className={`font-bold ${
-                                isBest ? 'text-[#0E7C5B]' : 'text-[#0B1B32]'
+                                isBest ? 'text-[#0C7A59]' : 'text-[#0C192C]'
                               }`}
                             >
                               {formatEUR(result.totalEstimatedCost)}
                             </div>
                             {isBest && (
-                              <div className="inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-[#0E7C5B] mt-0.5">
+                              <div className="inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-[#0C7A59] mt-0.5">
                                 <Award className="h-3 w-3" />
                                 Menor coste total
                               </div>
@@ -817,26 +810,26 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                 return (
                   <article
                     key={record.id}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4"
+                    className="ft-card p-5 space-y-4"
                   >
-                    <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div className="flex items-start justify-between gap-3 border-b border-[#EAECF0] pb-3">
                       <div>
-                        <h3 className="font-display text-base font-bold text-[#0B1B32]">
+                        <h3 className="font-display text-base font-bold text-[#0C192C]">
                           {record.input.name}
                         </h3>
                         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold">
                           {isBestMonthly && (
-                            <span className="text-[#0E7C5B]">Menor cuota mensual</span>
+                            <span className="text-[#0C7A59]">Menor cuota mensual</span>
                           )}
                           {isBestTotal && (
-                            <span className="text-[#0E7C5B]">Menor coste total</span>
+                            <span className="text-[#0C7A59]">Menor coste total</span>
                           )}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleToggle(record.id)}
-                        className="text-xs font-medium text-slate-500 hover:text-red-700 shrink-0"
+                        className="text-xs font-medium text-[#667085] hover:text-[#B42318] shrink-0"
                       >
                         Quitar
                       </button>
@@ -844,48 +837,48 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
 
                     <div className="grid grid-cols-2 gap-3 text-xs">
                       <div>
-                        <div className="text-slate-500">Precio compra</div>
-                        <div className="font-mono font-semibold text-[#0B1B32] tabular-nums">
+                        <div className="text-[#667085]">Precio compra</div>
+                        <div className="font-mono font-semibold text-[#0C192C] tabular-nums">
                           {formatEUR(record.input.propertyPrice)}
                         </div>
                       </div>
                       <div>
-                        <div className="text-slate-500">Entrada disponible</div>
-                        <div className="font-mono font-semibold text-[#0B1B32] tabular-nums">
+                        <div className="text-[#667085]">Entrada disponible</div>
+                        <div className="font-mono font-semibold text-[#0C192C] tabular-nums">
                           {formatEUR(record.input.downPaymentAvailable)}
                         </div>
                       </div>
                       <div>
-                        <div className="text-slate-500">Gastos e impuestos</div>
-                        <div className="font-mono font-medium text-slate-700 tabular-nums">
+                        <div className="text-[#667085]">Gastos e impuestos</div>
+                        <div className="font-mono font-medium text-[#344054] tabular-nums">
                           {formatEUR(result.estimatedExpenses)} (
                           {formatPercentES(record.input.expenseRatePercent, 2)})
                         </div>
                       </div>
                       <div>
-                        <div className="text-slate-500">Importe hipoteca</div>
-                        <div className="font-mono font-medium text-slate-700 tabular-nums">
+                        <div className="text-[#667085]">Importe hipoteca</div>
+                        <div className="font-mono font-medium text-[#344054] tabular-nums">
                           {formatEUR(result.loanAmount)}
                         </div>
                       </div>
                       <div>
-                        <div className="text-slate-500">Cuota mensual</div>
-                        <div className="font-mono font-bold text-[#0E7C5B] tabular-nums">
+                        <div className="text-[#667085]">Cuota mensual</div>
+                        <div className="font-mono font-bold text-[#0C7A59] tabular-nums">
                           {formatEUR(result.monthlyPayment, 2)}/mes
                         </div>
                       </div>
                       <div>
-                        <div className="text-slate-500">Interés y plazo</div>
-                        <div className="font-mono font-medium text-slate-700 tabular-nums">
+                        <div className="text-[#667085]">Interés y plazo</div>
+                        <div className="font-mono font-medium text-[#344054] tabular-nums">
                           {formatPercentES(record.input.annualInterestRate, 2)} ·{' '}
                           {record.input.durationYears} años
                         </div>
                       </div>
-                      <div className="col-span-2 border-t border-slate-100 pt-2 flex justify-between items-baseline">
-                        <span className="font-semibold text-[#0B1B32]">
+                      <div className="col-span-2 border-t border-[#EAECF0] pt-2 flex justify-between items-baseline">
+                        <span className="font-semibold text-[#0C192C]">
                           Coste total estimado
                         </span>
-                        <span className="font-mono font-bold text-[#0B1B32] tabular-nums">
+                        <span className="font-mono font-bold text-[#0C192C] tabular-nums">
                           {formatEUR(result.totalEstimatedCost)}
                         </span>
                       </div>
@@ -903,13 +896,13 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
 
       {/* SECCIÓN 2: HISTORIAL DE ESCENARIOS GUARDADOS */}
       {canManageHistory && (
-      <section className="space-y-5 border-t border-slate-200 pt-8">
+      <section className="space-y-5 border-t border-[#E4E7EC] pt-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-xl font-bold text-[#0B1B32]">
+            <h2 className="font-display text-xl font-bold text-[#0C192C]">
               02. Historial de escenarios guardados ({scenarios.length})
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+            <p className="text-xs sm:text-sm text-[#475467] mt-0.5">
               Edita cualquiera de tus simulaciones, consulta cuándo las creaste o modifícalas en tu
               calculadora principal.
             </p>
@@ -923,7 +916,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                 'Se han restaurado los escenarios de ejemplo iniciales.'
               );
             }}
-            className="inline-flex items-center gap-1.5 self-start sm:self-auto text-xs font-medium text-slate-500 hover:text-[#0B1B32]"
+            className="inline-flex items-center gap-1.5 self-start sm:self-auto text-xs font-medium text-[#667085] hover:text-[#0C192C]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Restaurar ejemplos
@@ -931,14 +924,14 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
         </div>
 
         {scenarios.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center space-y-3">
-            <p className="text-sm font-medium text-[#0B1B32]">
+          <div className="ft-card p-8 text-center space-y-3">
+            <p className="text-sm font-medium text-[#0C192C]">
               Tu historial de escenarios está vacío.
             </p>
             <button
               type="button"
               onClick={openCreateForm}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0B1B32] px-4 py-2 text-xs font-semibold text-white"
+              className="ft-btn-primary px-4 py-2 text-xs"
             >
               <Plus className="h-4 w-4" />
               Añadir primer escenario
@@ -951,26 +944,26 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
               return (
                 <article
                   key={record.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+                  className="ft-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
                 >
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h3 className="font-display text-base font-bold text-[#0B1B32]">
+                      <h3 className="font-display text-base font-bold text-[#0C192C]">
                         {record.input.name}
                       </h3>
                       {record.inComparator && (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7C5B]">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0C7A59]">
                           <Check className="h-3.5 w-3.5" />
                           Activo en comparador
                         </span>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-600 font-mono tabular-nums">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#475467] font-mono tabular-nums">
                       <span>Precio: {formatEUR(record.input.propertyPrice)}</span>
                       <span>Entrada: {formatEUR(record.input.downPaymentAvailable)}</span>
                       <span>Hipoteca: {formatEUR(calc.loanAmount)}</span>
-                      <span className="font-semibold text-[#0B1B32]">
+                      <span className="font-semibold text-[#0C192C]">
                         Cuota: {formatEUR(calc.monthlyPayment, 2)}/mes
                       </span>
                       <span>
@@ -980,7 +973,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                       <span>Total: {formatEUR(calc.totalEstimatedCost)}</span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#667085]">
                       <span>Creado: {formatIsoDateES(record.createdAt)}</span>
                       <span aria-hidden="true">·</span>
                       <span>
@@ -995,8 +988,8 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                       onClick={() => handleToggle(record.id)}
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                         record.inComparator
-                          ? 'border-[#0E7C5B] bg-emerald-50 text-[#0E7C5B] hover:bg-emerald-100'
-                          : 'border-slate-200 bg-white text-[#0B1B32] hover:bg-slate-50'
+                          ? 'border-[#BCE3D6] bg-[#ECF7F3] text-[#0C7A59] hover:bg-[#DCF1E9]'
+                          : 'border-[#E4E7EC] bg-white text-[#0C192C] hover:bg-[#F7F8FA]'
                       }`}
                     >
                       {record.inComparator ? 'En comparador' : 'Comparar'}
@@ -1005,7 +998,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                     <button
                       type="button"
                       onClick={() => openEditForm(record)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                      className="ft-btn-secondary px-3 py-2 text-xs whitespace-nowrap"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                       Editar
@@ -1017,7 +1010,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                         onLoadIntoMortgage(record.input);
                         onNavigate('hipoteca');
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#0B1B32] hover:bg-slate-50 whitespace-nowrap"
+                      className="ft-btn-secondary px-3 py-2 text-xs whitespace-nowrap"
                     >
                       Cargar en hipoteca
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -1033,7 +1026,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                         );
                       }}
                       aria-label={`Eliminar escenario ${record.input.name}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 transition-colors"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E4E7EC] bg-white px-2.5 py-2 text-xs font-medium text-[#B42318] hover:bg-[#FEF3F2] transition-colors"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1047,16 +1040,16 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
       )}
 
       {/* Nota informativa */}
-      <section className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 text-xs text-slate-600 leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="ft-card-subtle p-5 text-xs text-[#475467] leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <p>
-          <strong className="text-[#0B1B32]">Formato Excel (CSV):</strong> los archivos exportados
+          <strong className="text-[#0C192C]">Formato Excel (CSV):</strong> los archivos exportados
           utilizan codificación UTF-8 con BOM, separador punto y coma (;) y coma decimal para abrir
           directamente columnas y cifras numéricas en Microsoft Excel en español.
         </p>
         <button
           type="button"
           onClick={() => onNavigate('kit')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E7C5B] hover:underline whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0C7A59] hover:underline whitespace-nowrap shrink-0"
         >
           Ir al Kit de Compra
           <ArrowRight className="h-3.5 w-3.5" />

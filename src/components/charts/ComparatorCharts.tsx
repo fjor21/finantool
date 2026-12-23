@@ -56,15 +56,15 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
   return (
     <div className="space-y-4">
       {/* Barra de inspección interactiva */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
-        <div className="font-medium text-[#0B1B32] truncate max-w-md">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] px-4 py-2.5 text-xs">
+        <div className="font-medium text-[#0C192C] truncate max-w-md">
           Detalle seleccionado:{' '}
           <span className="font-semibold">{activeItem.record.input.name}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[#0B1B32]">
+        <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[#0C192C]">
           <span>
             Cuota:{' '}
-            <strong className="text-[#0E7C5B]">
+            <strong className="text-[#0C7A59]">
               {formatEUR(activeItem.result.monthlyPayment, 2)}/mes
             </strong>
           </span>
@@ -74,7 +74,7 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
           </span>
           <span>
             Intereses:{' '}
-            <span className="text-slate-600">
+            <span className="text-[#475467]">
               {formatEUR(activeItem.result.totalInterestPaid)}
             </span>
           </span>
@@ -83,13 +83,13 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Gráfico 1: Cuota mensual */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <div className="ft-card p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-semibold text-[#0B1B32]">
+            <h3 className="font-display text-sm font-semibold text-[#0C192C]">
               Cuota mensual estimada (€/mes)
             </h3>
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#0E7C5B] font-medium">
-              <span className="inline-block h-2 w-2 rounded-xs bg-[#0E7C5B]" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#0C7A59] font-medium">
+              <span className="inline-block h-2 w-2 rounded-xs bg-[#0C7A59]" />
               Menor cuota
             </span>
           </div>
@@ -110,14 +110,15 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                     x2={width - padRight}
                     y1={y}
                     y2={y}
-                    stroke="#E2E8F0"
-                    strokeDasharray={tick === 0 ? undefined : '3 3'}
+                    stroke="#EAECF0"
+                    strokeWidth={tick === 0 ? 1 : 0.75}
+                    strokeDasharray={tick === 0 ? undefined : '2 3'}
                   />
                   <text
                     x={padLeft - 8}
-                    y={y + 4}
+                    y={y + 3.5}
                     textAnchor="end"
-                    className="fill-slate-400 text-[10px] font-mono"
+                    className="fill-[#98A2B3] text-[10px] font-mono"
                   >
                     {formatEUR(val, 0)}
                   </text>
@@ -146,17 +147,17 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                     y={y}
                     width={barWidth}
                     height={Math.max(2, h)}
-                    rx={4}
-                    fill={isBest ? '#0E7C5B' : '#0B1B32'}
-                    opacity={isSelected ? 1 : 0.85}
-                    stroke={isSelected ? '#0B1B32' : 'none'}
+                    rx={3}
+                    fill={isBest ? '#0C7A59' : '#0C192C'}
+                    opacity={isSelected ? 1 : 0.84}
+                    stroke={isSelected ? '#0C192C' : 'none'}
                     strokeWidth={isSelected ? 1.5 : 0}
                   />
                   <text
                     x={cx}
                     y={Math.max(12, y - 5)}
                     textAnchor="middle"
-                    className="fill-[#0B1B32] text-[10px] font-mono font-semibold"
+                    className="fill-[#0C192C] text-[10px] font-mono font-semibold"
                   >
                     {formatEUR(item.result.monthlyPayment, 0)}
                   </text>
@@ -164,7 +165,7 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                     x={cx}
                     y={height - 10}
                     textAnchor="middle"
-                    className="fill-slate-600 text-[10px] font-medium"
+                    className="fill-[#475467] text-[10px] font-medium"
                   >
                     {shortLabel(item.record.input.name, idx)}
                   </text>
@@ -175,22 +176,22 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
         </div>
 
         {/* Gráfico 2: Desglose de coste total estimado */}
-        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <div className="ft-card p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-semibold text-[#0B1B32]">
+            <h3 className="font-display text-sm font-semibold text-[#0C192C]">
               Coste total estimado de la operación (€)
             </h3>
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#475467]">
               <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-2 w-2 rounded-xs bg-slate-500" />
+                <span className="inline-block h-2 w-2 rounded-xs bg-[#667085]" />
                 Entrada + gastos
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-2 w-2 rounded-xs bg-[#0B1B32]" />
+                <span className="inline-block h-2 w-2 rounded-xs bg-[#0C192C]" />
                 Hipoteca
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-2 w-2 rounded-xs bg-[#0E7C5B]/75" />
+                <span className="inline-block h-2 w-2 rounded-xs bg-[#0C7A59]/75" />
                 Intereses
               </span>
             </div>
@@ -212,14 +213,15 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                     x2={width - padRight}
                     y1={y}
                     y2={y}
-                    stroke="#E2E8F0"
-                    strokeDasharray={tick === 0 ? undefined : '3 3'}
+                    stroke="#EAECF0"
+                    strokeWidth={tick === 0 ? 1 : 0.75}
+                    strokeDasharray={tick === 0 ? undefined : '2 3'}
                   />
                   <text
                     x={padLeft - 8}
-                    y={y + 4}
+                    y={y + 3.5}
                     textAnchor="end"
-                    className="fill-slate-400 text-[10px] font-mono"
+                    className="fill-[#98A2B3] text-[10px] font-mono"
                   >
                     {`${Math.round(val / 1000)}k €`}
                   </text>
@@ -258,7 +260,7 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                     width={barWidth}
                     height={Math.max(0, interestH)}
                     rx={2}
-                    fill="rgba(14, 124, 91, 0.72)"
+                    fill="rgba(12, 122, 89, 0.68)"
                     opacity={isSelected ? 1 : 0.88}
                   />
                   <rect
@@ -266,7 +268,7 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                     y={yLoan}
                     width={barWidth}
                     height={Math.max(0, loanH)}
-                    fill="#0B1B32"
+                    fill="#0C192C"
                     opacity={isSelected ? 1 : 0.88}
                   />
                   <rect
@@ -275,7 +277,7 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                     width={barWidth}
                     height={Math.max(2, cashH)}
                     rx={2}
-                    fill="#64748B"
+                    fill="#667085"
                     opacity={isSelected ? 1 : 0.88}
                   />
                   <text
@@ -283,7 +285,7 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                     y={Math.max(12, yInterest - 5)}
                     textAnchor="middle"
                     className={`text-[10px] font-mono font-semibold ${
-                      isLowestTotal ? 'fill-[#0E7C5B]' : 'fill-[#0B1B32]'
+                      isLowestTotal ? 'fill-[#0C7A59]' : 'fill-[#0C192C]'
                     }`}
                   >
                     {`${Math.round(item.result.totalEstimatedCost / 1000)}k €`}
@@ -292,7 +294,7 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                     x={cx}
                     y={height - 10}
                     textAnchor="middle"
-                    className="fill-slate-600 text-[10px] font-medium"
+                    className="fill-[#475467] text-[10px] font-medium"
                   >
                     {shortLabel(item.record.input.name, idx)}
                   </text>
@@ -318,20 +320,20 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
               key={item.record.id}
               type="button"
               onClick={() => setSelectedId(item.record.id)}
-              className={`rounded-xl border p-3 text-left transition-colors ${
+              className={`rounded-xl border p-3.5 text-left transition-colors ${
                 activeItem.record.id === item.record.id
-                  ? 'border-[#0B1B32] bg-slate-50'
-                  : 'border-slate-200 bg-white hover:bg-slate-50/70'
+                  ? 'border-[#0C192C] bg-[#F7F8FA]'
+                  : 'border-[#E4E7EC] bg-white hover:bg-[#F7F8FA]/80 hover:border-[#D0D5DD]'
               }`}
             >
-              <div className="text-xs font-semibold text-[#0B1B32] truncate">
+              <div className="text-xs font-semibold text-[#0C192C] truncate">
                 {item.record.input.name}
               </div>
-              <div className="mt-1 font-mono text-xs text-slate-600 tabular-nums">
+              <div className="mt-1 font-mono text-xs text-[#475467] tabular-nums">
                 Peso intereses: {formatPercentES(interestWeight, 1)}
               </div>
               {isBestTotal && (
-                <div className="mt-1 text-[11px] font-semibold text-[#0E7C5B]">
+                <div className="mt-1 text-[11px] font-semibold text-[#0C7A59]">
                   Menor coste total
                 </div>
               )}

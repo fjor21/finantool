@@ -9,8 +9,10 @@ export type AppRoute =
   | 'comparador'
   | 'kit'
   | 'precios'
+  | 'guias'
   | 'privacidad'
-  | 'terminos';
+  | 'terminos'
+  | 'aviso-legal';
 
 export type PropertyType = 'second-hand' | 'new';
 

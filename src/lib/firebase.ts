@@ -1,6 +1,7 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
+  applyActionCode,
   browserLocalPersistence,
   createUserWithEmailAndPassword,
   getAuth,
@@ -14,6 +15,11 @@ import {
   type Auth,
   type User,
 } from 'firebase/auth';
+import {
+  VerificationCooldownError,
+  sendVerificationEmailWithCooldown,
+  type SendVerificationResult,
+} from './emailVerification';
 import {
   doc,
   getDocFromServer,
@@ -155,7 +161,10 @@ export async function registerWithEmail(
   if (cleanName) {
     await updateProfile(credential.user, { displayName: cleanName });
   }
-  await sendEmailVerification(credential.user);
+  await sendVerificationEmailWithCooldown(credential.user, {
+    sendEmailVerificationFn: (u, settings) =>
+      sendEmailVerification(u, settings),
+  });
   return credential.user;
 }
 
@@ -180,11 +189,28 @@ export async function sendPasswordReset(email: string): Promise<void> {
   await sendPasswordResetEmail(auth, email.trim());
 }
 
-export async function resendVerificationEmail(): Promise<void> {
+export async function resendVerificationEmail(): Promise<SendVerificationResult> {
   if (!auth.currentUser) {
     throw new Error('No hay ninguna sesión activa.');
   }
-  await sendEmailVerification(auth.currentUser);
+  return sendVerificationEmailWithCooldown(auth.currentUser, {
+    sendEmailVerificationFn: (u, settings) =>
+      sendEmailVerification(u, settings),
+  });
+}
+
+export async function applyEmailVerificationCode(
+  oobCode: string
+): Promise<void> {
+  const cleanCode = oobCode.trim();
+  if (!cleanCode) {
+    const err = new Error('Código de verificación ausente.') as Error & {
+      code?: string;
+    };
+    err.code = 'auth/invalid-action-code';
+    throw err;
+  }
+  await applyActionCode(auth, cleanCode);
 }
 
 export async function logoutAccount(): Promise<void> {
@@ -192,12 +218,28 @@ export async function logoutAccount(): Promise<void> {
 }
 
 export function translateFirebaseAuthError(error: unknown): string {
+  if (error instanceof VerificationCooldownError) {
+    return error.message;
+  }
+
   const code =
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code?: unknown }).code)
       : '';
 
   switch (code) {
+    case 'auth/verification-cooldown':
+      return error instanceof Error
+        ? error.message
+        : 'Espera unos segundos antes de solicitar otro correo de verificación.';
+    case 'auth/expired-action-code':
+      return 'El enlace de verificación ha caducado. Solicita un nuevo correo desde tu cuenta.';
+    case 'auth/invalid-action-code':
+      return 'El enlace de verificación no es válido o ya fue utilizado.';
+    case 'auth/missing-continue-uri':
+    case 'auth/invalid-continue-uri':
+    case 'auth/unauthorized-continue-uri':
+      return 'La URL de retorno de verificación no está autorizada en Firebase Authentication.';
     case 'auth/invalid-email':
       return 'El formato del correo electrónico no es válido.';
     case 'auth/user-disabled':

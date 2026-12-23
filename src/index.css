@@ -4,6 +4,36 @@
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-ft-canvas: #F7F8FA;
+  --color-ft-surface: #FFFFFF;
+  --color-ft-subtle: #F2F4F7;
+  --color-ft-ink: #0C192C;
+  --color-ft-ink-hover: #16263E;
+  --color-ft-ink-secondary: #475467;
+  --color-ft-ink-muted: #667085;
+  --color-ft-border: #E4E7EC;
+  --color-ft-border-strong: #D0D5DD;
+  --color-ft-accent: #0C7A59;
+  --color-ft-accent-hover: #096348;
+  --color-ft-accent-soft: #ECF7F3;
+}
+
+:root {
+  --ft-canvas: #F7F8FA;
+  --ft-surface: #FFFFFF;
+  --ft-subtle: #F2F4F7;
+  --ft-ink: #0C192C;
+  --ft-ink-hover: #16263E;
+  --ft-ink-secondary: #475467;
+  --ft-ink-muted: #667085;
+  --ft-border: #E4E7EC;
+  --ft-border-strong: #D0D5DD;
+  --ft-accent: #0C7A59;
+  --ft-accent-hover: #096348;
+  --ft-accent-soft: #ECF7F3;
+  --ft-shadow-card: 0 1px 2px rgba(12, 25, 44, 0.04);
+  --ft-shadow-modal: 0 24px 48px -12px rgba(12, 25, 44, 0.18), 0 0 0 1px rgba(12, 25, 44, 0.06);
 }
 
 @layer base {
@@ -12,15 +42,117 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   body {
-    background-color: #F8FAFC;
-    color: #0B1B32;
+    background-color: var(--ft-canvas);
+    color: var(--ft-ink);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    background-color: rgba(12, 122, 89, 0.14);
+    color: #0C192C;
+  }
+}
+
+@layer components {
+  .ft-card {
+    background-color: var(--ft-surface);
+    border: 1px solid var(--ft-border);
+    border-radius: 0.75rem;
+    box-shadow: var(--ft-shadow-card);
+  }
+
+  .ft-card-subtle {
+    background-color: var(--ft-subtle);
+    border: 1px solid var(--ft-border);
+    border-radius: 0.75rem;
+  }
+
+  .ft-card-dark {
+    background-color: var(--ft-ink);
+    border: 1px solid #182942;
+    border-radius: 0.75rem;
+    color: #FFFFFF;
+  }
+
+  .ft-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.5rem;
+    background-color: var(--ft-ink);
+    color: #FFFFFF;
+    font-weight: 600;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ft-btn-primary:hover:not(:disabled) {
+    background-color: var(--ft-ink-hover);
+  }
+
+  .ft-btn-primary:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  .ft-btn-accent {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.5rem;
+    background-color: var(--ft-accent);
+    color: #FFFFFF;
+    font-weight: 600;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ft-btn-accent:hover:not(:disabled) {
+    background-color: var(--ft-accent-hover);
+  }
+
+  .ft-btn-accent:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  .ft-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--ft-border-strong);
+    background-color: var(--ft-surface);
+    color: var(--ft-ink);
+    font-weight: 600;
+    transition: background-color 150ms ease, border-color 150ms ease,
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ft-btn-secondary:hover:not(:disabled) {
+    background-color: var(--ft-canvas);
+    border-color: #B8C2D0;
+  }
+
+  .ft-btn-secondary:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  .ft-kicker {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--ft-accent);
   }
 }
 
@@ -32,13 +164,22 @@
   text-wrap: balance;
 }
 
-/* Custom clean fintech range input */
+.ft-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.ft-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Precision Swiss-instrument fintech range slider */
 input[type="range"].fintech-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 4px;
   border-radius: 9999px;
-  background: #E2E8F0;
+  background: #E4E7EC;
   outline: none;
   cursor: pointer;
 }
@@ -46,32 +187,42 @@ input[type="range"].fintech-slider {
 input[type="range"].fintech-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 9999px;
-  background: #0B1B32;
+  background: #0C192C;
   border: 2px solid #FFFFFF;
-  box-shadow: 0 1px 3px rgba(11, 27, 50, 0.35);
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease;
+  box-shadow: 0 1px 2px rgba(12, 25, 44, 0.28), 0 0 0 1px rgba(12, 25, 44, 0.14);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 input[type="range"].fintech-slider::-webkit-slider-thumb:hover {
   transform: scale(1.1);
-  background: #0E7C5B;
+  background: #0C7A59;
+  box-shadow: 0 2px 5px rgba(12, 122, 89, 0.28), 0 0 0 1px rgba(12, 122, 89, 0.22);
 }
 
 input[type="range"].fintech-slider::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 9999px;
-  background: #0B1B32;
+  background: #0C192C;
   border: 2px solid #FFFFFF;
-  box-shadow: 0 1px 3px rgba(11, 27, 50, 0.35);
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease;
+  box-shadow: 0 1px 2px rgba(12, 25, 44, 0.28), 0 0 0 1px rgba(12, 25, 44, 0.14);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+input[type="range"].fintech-slider::-moz-range-thumb:hover {
+  transform: scale(1.1);
+  background: #0C7A59;
 }
 
 input[type="range"].fintech-slider:focus-visible {
-  box-shadow: 0 0 0 3px rgba(14, 124, 91, 0.25);
+  box-shadow: 0 0 0 3px rgba(12, 122, 89, 0.2);
 }
 
 @media (prefers-reduced-motion: reduce) {

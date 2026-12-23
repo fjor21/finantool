@@ -147,16 +147,16 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       {/* Cabecera e indicador de 3 pasos */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6">
+      <div className="ft-card p-6 sm:p-8 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <p className="text-xs font-medium text-[#0E7C5B]">
+            <p className="ft-kicker">
               Asistente guiado · Paso {step} de 3
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32]">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0C192C]">
               Configura «Mi plan de compra»
             </h1>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[#475467]">
               Define tu punto de partida financiero y tu vivienda objetivo para obtener tu
               hoja de ruta personalizada en euros.
             </p>
@@ -165,7 +165,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 whitespace-nowrap shrink-0"
+              className="ft-btn-secondary px-3.5 py-2 text-xs whitespace-nowrap shrink-0"
             >
               Volver al panel
             </button>
@@ -191,20 +191,20 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                   }}
                   className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
                     isCurrent
-                      ? 'border-[#0B1B32] bg-[#0B1B32] text-white'
+                      ? 'border-[#0C192C] bg-[#0C192C] text-white'
                       : isDone
-                        ? 'border-emerald-200 bg-emerald-50/60 text-[#0B1B32]'
-                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                        ? 'border-[#BCE3D6] bg-[#ECF7F3] text-[#0C192C]'
+                        : 'border-[#E4E7EC] bg-[#F7F8FA] text-[#475467] hover:bg-[#F2F4F7]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-xs font-mono">
                     <span>0{item.id}.</span>
-                    {isDone && <Check className="h-3.5 w-3.5 text-[#0E7C5B]" />}
+                    {isDone && <Check className="h-3.5 w-3.5 text-[#0C7A59]" />}
                   </div>
                   <div className="mt-1 text-sm font-semibold">{item.title}</div>
                   <div
                     className={`text-xs mt-0.5 ${
-                      isCurrent ? 'text-slate-300' : 'text-slate-500'
+                      isCurrent ? 'text-[#D0D5DD]' : 'text-[#667085]'
                     }`}
                   >
                     {item.subtitle}
@@ -218,12 +218,12 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
 
       {/* Paso 1: Situación financiera */}
       {step === 1 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6">
+        <section className="ft-card p-6 sm:p-8 space-y-6">
           <div className="space-y-1">
-            <h2 className="font-display text-lg font-bold text-[#0B1B32]">
+            <h2 className="font-display text-lg font-bold text-[#0C192C]">
               Paso 1 · Tu situación financiera actual
             </h2>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[#475467]">
               Introduce las cifras netas del hogar en euros para estimar tu ritmo de ahorro
               y capacidad hipotecaria.
             </p>
@@ -233,7 +233,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
             <div className="sm:col-span-2 space-y-2">
               <label
                 htmlFor="plan-name-input"
-                className="text-sm font-medium text-[#0B1B32]"
+                className="text-sm font-medium text-[#0C192C]"
               >
                 Nombre del plan
               </label>
@@ -244,7 +244,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                 value={draft.name}
                 onChange={(e) => patchDraft({ name: e.target.value })}
                 placeholder="Ej. Mi primer piso en Madrid"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/30"
+                className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3.5 py-2.5 text-sm text-[#0C192C] focus:border-[#0C7A59] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/25"
               />
             </div>
 
@@ -294,8 +294,8 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
           </div>
 
           {draft.plannedMonthlySavings > disposableMargin + 0.01 && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 flex items-start gap-3 text-xs text-amber-900">
-              <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+            <div className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-4 flex items-start gap-3 text-xs text-[#7A2E0E]">
+              <AlertTriangle className="h-4 w-4 text-[#B54708] shrink-0 mt-0.5" />
               <p>
                 El ahorro mensual previsto ({formatEUR(draft.plannedMonthlySavings)}) supera tu
                 margen actual tras gastos ({formatEUR(disposableMargin)}). Puedes seguir si
@@ -305,7 +305,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
           )}
 
           <div className="space-y-2 pt-2">
-            <span className="block text-sm font-medium text-[#0B1B32]">
+            <span className="block text-sm font-medium text-[#0C192C]">
               Número de compradores titulares
             </span>
             <div className="grid grid-cols-2 gap-3 max-w-md">
@@ -318,8 +318,8 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                     onClick={() => patchDraft({ buyersCount: count })}
                     className={`rounded-xl border px-4 py-3 text-sm font-semibold transition-colors whitespace-nowrap ${
                       selected
-                        ? 'border-[#0B1B32] bg-[#0B1B32] text-white'
-                        : 'border-slate-200 bg-white text-[#0B1B32] hover:bg-slate-50'
+                        ? 'border-[#0C192C] bg-[#0C192C] text-white'
+                        : 'border-[#E4E7EC] bg-white text-[#0C192C] hover:bg-[#F7F8FA]'
                     }`}
                   >
                     {count === 1 ? '1 comprador' : '2 compradores'}
@@ -333,12 +333,12 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
 
       {/* Paso 2: Objetivo inmobiliario */}
       {step === 2 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6">
+        <section className="ft-card p-6 sm:p-8 space-y-6">
           <div className="space-y-1">
-            <h2 className="font-display text-lg font-bold text-[#0B1B32]">
+            <h2 className="font-display text-lg font-bold text-[#0C192C]">
               Paso 2 · Tu objetivo inmobiliario
             </h2>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[#475467]">
               Indica la vivienda que buscas y tu horizonte de compra. Si aún no tienes claro
               el porcentaje de hipoteca, aplicamos un 80 % orientativo editable.
             </p>
@@ -348,7 +348,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
             <div className="space-y-2">
               <label
                 htmlFor="plan-community-select"
-                className="text-sm font-medium text-[#0B1B32]"
+                className="text-sm font-medium text-[#0C192C]"
               >
                 Comunidad autónoma
               </label>
@@ -358,7 +358,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                 onChange={(e) =>
                   handleCommunityChange(e.target.value as AutonomousCommunity)
                 }
-                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/30"
+                className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3.5 py-2.5 text-sm text-[#0C192C] focus:border-[#0C7A59] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/25"
               >
                 {AUTONOMOUS_COMMUNITIES.map((ccaa) => (
                   <option key={ccaa} value={ccaa}>
@@ -369,7 +369,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
             </div>
 
             <div className="space-y-2">
-              <span className="block text-sm font-medium text-[#0B1B32]">
+              <span className="block text-sm font-medium text-[#0C192C]">
                 Tipo de vivienda
               </span>
               <div className="grid grid-cols-2 gap-2.5">
@@ -385,8 +385,8 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                       onClick={() => patchDraft({ propertyType: opt.value })}
                       className={`rounded-lg border px-3 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap ${
                         selected
-                          ? 'border-[#0B1B32] bg-[#0B1B32] text-white'
-                          : 'border-slate-200 bg-white text-[#0B1B32] hover:bg-slate-50'
+                          ? 'border-[#0C192C] bg-[#0C192C] text-white'
+                          : 'border-[#E4E7EC] bg-white text-[#0C192C] hover:bg-[#F7F8FA]'
                       }`}
                     >
                       {opt.label}
@@ -410,7 +410,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
             <div className="space-y-2">
               <label
                 htmlFor="plan-target-date"
-                className="text-sm font-medium text-[#0B1B32]"
+                className="text-sm font-medium text-[#0C192C]"
               >
                 Fecha objetivo de compra
               </label>
@@ -419,24 +419,24 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                 type="month"
                 value={draft.targetPurchaseDate}
                 onChange={(e) => patchDraft({ targetPurchaseDate: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/30"
+                className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3.5 py-2.5 font-mono text-sm text-[#0C192C] focus:border-[#0C7A59] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/25"
               />
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#667085]">
                 Calculamos si llegarás a tiempo con tu ahorro mensual previsto.
               </p>
             </div>
 
-            <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
+            <div className="sm:col-span-2 rounded-xl border border-[#E4E7EC] bg-[#F7F8FA] p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-semibold text-[#0B1B32]">
+                  <div className="text-sm font-semibold text-[#0C192C]">
                     Porcentaje de financiación deseado
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#667085]">
                     Por defecto en España se financia hasta el 80 % (20 % de entrada + gastos).
                   </p>
                 </div>
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#0B1B32] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#0C192C] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draft.desiredFinancingPercent === null}
@@ -447,7 +447,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                           : DEFAULT_ASSUMED_FINANCING_PERCENT,
                       })
                     }
-                    className="h-4 w-4 rounded border-slate-300 text-[#0E7C5B] focus:ring-[#0E7C5B]"
+                    className="h-4 w-4 rounded border-[#D0D5DD] accent-[#0C7A59] focus:ring-[#0C7A59]"
                   />
                   No lo sé todavía (aplicar 80 % orientativo)
                 </label>
@@ -474,10 +474,10 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
           </div>
 
           {/* Aviso fiscal transparente y ajuste opcional de impuestos/gastos */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5 text-xs text-amber-950 leading-relaxed">
-                <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+          <div className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-4 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs text-[#7A2E0E] leading-relaxed">
+                <AlertTriangle className="h-4 w-4 text-[#B54708] shrink-0 mt-0.5" />
                 <div>
                   <span className="font-semibold">Estimación fiscal orientativa editable:</span>{' '}
                   {regionalProfile.verificationNote}
@@ -486,9 +486,9 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
               <button
                 type="button"
                 onClick={() => setShowCostDetails((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1B32] hover:bg-amber-50 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5D6A7] bg-white px-3 py-1.5 text-xs font-semibold text-[#0C192C] hover:bg-[#FFFAEB] whitespace-nowrap shrink-0 transition-colors"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-amber-700" />
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#B54708]" />
                 {showCostDetails ? 'Ocultar impuestos y gastos' : 'Editar impuestos y gastos'}
                 <ChevronDown
                   className={`h-3.5 w-3.5 transition-transform ${
@@ -499,7 +499,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
             </div>
 
             {showCostDetails && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-amber-200/80 pt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-[#F5D6A7]/70 pt-4">
                 {draft.propertyType === 'second-hand' ? (
                   <NumericInputField
                     label="ITP estimado (%)"
@@ -592,119 +592,119 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
 
       {/* Paso 3: Confirmación y resumen editable */}
       {step === 3 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6">
+        <section className="ft-card p-6 sm:p-8 space-y-6">
           <div className="space-y-1">
-            <h2 className="font-display text-lg font-bold text-[#0B1B32]">
+            <h2 className="font-display text-lg font-bold text-[#0C192C]">
               Paso 3 · Confirmación editable antes de generar tu plan
             </h2>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[#475467]">
               Revisa tus datos principales, ajusta si lo deseas el interés o plazo
               hipotecario orientativo y genera tu plan personalizado.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-5 space-y-3">
+            <div className="ft-card-subtle p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[#0B1B32]">
+                <h3 className="text-sm font-semibold text-[#0C192C]">
                   1. Situación financiera
                 </h3>
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="text-xs font-semibold text-[#0E7C5B] hover:underline"
+                  className="text-xs font-semibold text-[#0C7A59] hover:underline"
                 >
                   Editar
                 </button>
               </div>
               <dl className="space-y-2 text-sm">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Plan</dt>
-                  <dd className="font-medium text-[#0B1B32]">{draft.name}</dd>
+                  <dt className="text-[#475467]">Plan</dt>
+                  <dd className="font-medium text-[#0C192C]">{draft.name}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Ingresos netos/mes</dt>
-                  <dd className="font-mono font-semibold tabular-nums">
+                  <dt className="text-[#475467]">Ingresos netos/mes</dt>
+                  <dd className="font-mono font-semibold text-[#0C192C] tabular-nums">
                     {formatEUR(draft.monthlyNetHouseholdIncome)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Ahorros actuales</dt>
-                  <dd className="font-mono font-semibold tabular-nums">
+                  <dt className="text-[#475467]">Ahorros actuales</dt>
+                  <dd className="font-mono font-semibold text-[#0C192C] tabular-nums">
                     {formatEUR(draft.currentSavings)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Gastos habituales/mes</dt>
-                  <dd className="font-mono font-medium tabular-nums">
+                  <dt className="text-[#475467]">Gastos habituales/mes</dt>
+                  <dd className="font-mono font-medium text-[#0C192C] tabular-nums">
                     {formatEUR(draft.monthlyHabitualExpenses)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Ahorro mensual previsto</dt>
-                  <dd className="font-mono font-semibold text-[#0E7C5B] tabular-nums">
+                  <dt className="text-[#475467]">Ahorro mensual previsto</dt>
+                  <dd className="font-mono font-semibold text-[#0C7A59] tabular-nums">
                     {formatEUR(draft.plannedMonthlySavings)}/mes
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Compradores</dt>
-                  <dd className="font-medium text-[#0B1B32]">
+                  <dt className="text-[#475467]">Compradores</dt>
+                  <dd className="font-medium text-[#0C192C]">
                     {draft.buyersCount === 1 ? '1 titular' : '2 titulares'}
                   </dd>
                 </div>
               </dl>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-5 space-y-3">
+            <div className="ft-card-subtle p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[#0B1B32]">
+                <h3 className="text-sm font-semibold text-[#0C192C]">
                   2. Objetivo inmobiliario
                 </h3>
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="text-xs font-semibold text-[#0E7C5B] hover:underline"
+                  className="text-xs font-semibold text-[#0C7A59] hover:underline"
                 >
                   Editar
                 </button>
               </div>
               <dl className="space-y-2 text-sm">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Comunidad</dt>
-                  <dd className="font-medium text-[#0B1B32] text-right">
+                  <dt className="text-[#475467]">Comunidad</dt>
+                  <dd className="font-medium text-[#0C192C] text-right">
                     {draft.community}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Precio objetivo</dt>
-                  <dd className="font-mono font-semibold tabular-nums">
+                  <dt className="text-[#475467]">Precio objetivo</dt>
+                  <dd className="font-mono font-semibold text-[#0C192C] tabular-nums">
                     {formatEUR(draft.targetPropertyPrice)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Tipo de vivienda</dt>
-                  <dd className="font-medium text-[#0B1B32]">
+                  <dt className="text-[#475467]">Tipo de vivienda</dt>
+                  <dd className="font-medium text-[#0C192C]">
                     {draft.propertyType === 'second-hand'
                       ? 'Segunda mano'
                       : 'Obra nueva'}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Fecha objetivo</dt>
-                  <dd className="font-mono font-medium tabular-nums">
+                  <dt className="text-[#475467]">Fecha objetivo</dt>
+                  <dd className="font-mono font-medium text-[#0C192C] tabular-nums">
                     {draft.targetPurchaseDate}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-slate-600">Financiación deseada</dt>
-                  <dd className="font-mono font-medium tabular-nums">
+                  <dt className="text-[#475467]">Financiación deseada</dt>
+                  <dd className="font-mono font-medium text-[#0C192C] tabular-nums">
                     {formatPercentES(previewCalc.effectiveFinancingPercent, 0)}
                     {previewCalc.isDefaultFinancingAssumed ? ' (orientativa)' : ''}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-2 border-t border-slate-200 pt-2">
-                  <dt className="font-semibold text-[#0B1B32]">Liquidez total estimada</dt>
-                  <dd className="font-mono font-bold text-[#0E7C5B] tabular-nums">
+                <div className="flex justify-between gap-2 border-t border-[#E4E7EC] pt-2">
+                  <dt className="font-semibold text-[#0C192C]">Liquidez total estimada</dt>
+                  <dd className="font-mono font-bold text-[#0C7A59] tabular-nums">
                     {formatEUR(previewCalc.totalCashNeeded)}
                   </dd>
                 </div>
@@ -713,7 +713,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
           </div>
 
           {/* Supuestos editables de hipoteca y rentabilidad */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-slate-100 pt-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-[#EAECF0] pt-5">
             <NumericInputField
               label="Interés hipotecario orientativo"
               value={draft.annualInterestRate}
@@ -753,20 +753,20 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
       {stepError && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+          className="rounded-xl border border-[#F5C2C0] bg-[#FEF3F2] px-4 py-3 text-xs font-medium text-[#B42318]"
         >
           {stepError}
         </div>
       )}
 
       {/* Barra inferior de acciones del asistente */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-4">
-        <div className="flex items-center gap-2.5">
+      <div className="ft-card flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+        <div className="flex flex-wrap items-center gap-2.5">
           {step > 1 && (
             <button
               type="button"
               onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 whitespace-nowrap"
+              className="ft-btn-secondary px-4 py-2.5 text-xs whitespace-nowrap"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Anterior
@@ -775,9 +775,9 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
           <button
             type="button"
             onClick={handleSaveDraft}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="ft-btn-secondary px-4 py-2.5 text-xs whitespace-nowrap"
           >
-            <Save className="h-3.5 w-3.5 text-[#0E7C5B]" />
+            <Save className="h-3.5 w-3.5 text-[#0C7A59]" />
             Guardar borrador y seguir más tarde
           </button>
         </div>
@@ -786,7 +786,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
           <button
             type="button"
             onClick={handleNext}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0E7C5B] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0B664B] whitespace-nowrap"
+            className="ft-btn-accent px-5 py-2.5 text-xs whitespace-nowrap"
           >
             Continuar al paso {step + 1}
             <ArrowRight className="h-3.5 w-3.5" />
@@ -795,9 +795,9 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
           <button
             type="button"
             onClick={handleFinish}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0B1B32] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#162D4C] whitespace-nowrap"
+            className="ft-btn-primary px-6 py-2.5 text-xs whitespace-nowrap"
           >
-            <Check className="h-4 w-4 text-emerald-300" />
+            <Check className="h-4 w-4 text-[#6FE3B9]" />
             Generar mi plan de compra
           </button>
         )}

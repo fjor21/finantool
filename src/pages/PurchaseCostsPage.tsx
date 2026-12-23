@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
+  HelpCircle,
   Info,
   RotateCcw,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import {
   PurchaseCostsBreakdownChart,
   type CostBreakdownSegment,
 } from '../components/charts/FinancialCharts';
+import { PageHeader } from '../components/ui/FinanToolUI';
 
 interface PurchaseCostsPageProps {
   inputs: PurchaseCostsInputs;
@@ -40,6 +42,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
 }) => {
   const [appliedFeedback, setAppliedFeedback] = useState(false);
   const [communityChangedNotice, setCommunityChangedNotice] = useState(false);
+  const [guidedMode, setGuidedMode] = useState(false);
   const result = calculatePurchaseCosts(inputs);
 
   const taxShare =
@@ -87,51 +90,90 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-7">
-      {/* Encabezado */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-6">
-        <div className="space-y-2 max-w-2xl">
-          <p className="text-xs font-medium text-[#0E7C5B]">
-            Gastos de compraventa · Estimación con supuestos editables
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32] text-balance">
-            Impuestos y gastos al comprar vivienda
-          </h1>
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Configura el precio del inmueble, la comunidad autónoma y el tipo de vivienda para
-            estimar impuestos, notaría, registro, tasación y gestoría.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onReset}
-          className="inline-flex items-center gap-2 self-start sm:self-auto rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-[#0B1B32] transition-colors whitespace-nowrap shrink-0"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          Restablecer ejemplo
-        </button>
-      </div>
+      <PageHeader
+        kicker="Gastos de compraventa · Estimación con supuestos editables"
+        title="Impuestos y gastos al comprar vivienda"
+        description="Configura el precio del inmueble, la comunidad autónoma y el tipo de vivienda para estimar impuestos, notaría, registro, tasación y gestoría."
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setGuidedMode((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors min-h-[38px] ${
+                guidedMode
+                  ? 'bg-[#0C192C] text-white'
+                  : 'bg-[#F2F4F7] text-[#0C192C] hover:bg-[#EAECF0]'
+              }`}
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              {guidedMode ? 'Ocultar guía' : 'Modo guiado'}
+            </button>
+            <button
+              type="button"
+              onClick={onReset}
+              className="ft-btn-secondary px-4 py-2 text-xs min-h-[38px]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Restablecer ejemplo
+            </button>
+          </div>
+        }
+      />
 
-      {/* Aviso de transparencia fiscal */}
-      <div className="rounded-xl border border-slate-200 bg-white px-5 py-4 flex items-start gap-3">
-        <Info className="h-5 w-5 text-[#0B1B32] shrink-0 mt-0.5" />
-        <div className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-          <strong className="font-semibold text-[#0B1B32]">
-            Supuestos configurables pendientes de verificación:
-          </strong>{' '}
-          los impuestos (ITP, IVA y AJD) y aranceles notariales/registrales varían según la
-          normativa autonómica vigente, posibles bonificaciones (jóvenes, vivienda habitual,
-          VPO o familia numerosa) y el valor de referencia catastral. Ajusta cada porcentaje o
-          importe según tu caso concreto y confírmalo con tu notaría o asesoría fiscal.
+      {guidedMode && (
+        <div className="rounded-xl border border-[#BCE3D6] bg-[#ECF7F3] p-5 text-xs sm:text-sm text-[#0C192C] space-y-3">
+          <div className="font-semibold text-sm flex items-center gap-2 text-[#0C7A59]">
+            <HelpCircle className="h-4 w-4 shrink-0" />
+            ¿Qué son los gastos de compra y por qué los debes pagar al contado?
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[#475467]">
+            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
+              <p className="font-semibold text-[#0C192C]">1. ITP o IVA + AJD</p>
+              <p>
+                Impuestos autonómicos y estatales (ITP en segunda mano, IVA y AJD en obra nueva) que rondan entre el 7% y el 11% según tu comunidad.
+              </p>
+            </div>
+            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
+              <p className="font-semibold text-[#0C192C]">2. Notaría y Registro</p>
+              <p>
+                Honorarios oficiales por elevar la compra a escritura pública e inscribir la titularidad a tu nombre en el Registro de la Propiedad.
+              </p>
+            </div>
+            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
+              <p className="font-semibold text-[#0C192C]">3. Sin financiación bancaria</p>
+              <p>
+                Los bancos en España no financian los impuestos ni los gastos notariales; debes disponer de este dinero ahorrado además de la entrada.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Aviso de transparencia fiscal (3 niveles en España) */}
+      <div className="ft-card px-5 py-4 flex items-start gap-3">
+        <Info className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
+        <div className="text-xs sm:text-sm text-[#475467] leading-relaxed space-y-1.5">
+          <p>
+            <strong className="font-semibold text-[#0C192C]">
+              Supuestos configurables por tres niveles fiscales en España:
+            </strong>{' '}
+            (1) <strong className="text-[#0C192C]">estatal</strong> (IVA en obra nueva península/Baleares o IGIC en Canarias),
+            (2) <strong className="text-[#0C192C]">autonómico</strong> (ITP en segunda mano y AJD en obra nueva, liquidados sobre el mayor valor entre escritura y valor de referencia catastral) y
+            (3) <strong className="text-[#0C192C]">circunstancias personales</strong> (bonificaciones por menor de 35 años, vivienda habitual, VPO, familia numerosa o discapacidad).
+          </p>
+          <p className="text-xs text-[#667085]">
+            Ajusta cada tipo según tu situación concreta y confirma el importe final con tu notaría o asesoría fiscal.
+          </p>
         </div>
       </div>
 
       {!result.isValid && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800 space-y-1"
+          className="rounded-xl border border-[#F5C2C0] bg-[#FEF3F2] px-5 py-4 text-sm text-[#912018] space-y-1"
         >
           <div className="font-semibold flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <AlertTriangle className="h-4 w-4 text-[#B42318] shrink-0" />
             Revisa los datos introducidos
           </div>
           <ul className="list-disc pl-5 text-xs space-y-0.5">
@@ -145,9 +187,9 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Columna izquierda: Datos + Supuestos configurables */}
         <div className="lg:col-span-6 space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
-            <div className="border-b border-slate-100 pb-3">
-              <h2 className="font-display text-base font-semibold text-[#0B1B32]">
+          <section className="ft-card p-6 space-y-5">
+            <div className="border-b border-[#EAECF0] pb-3.5">
+              <h2 className="font-display text-base font-semibold text-[#0C192C]">
                 1. Datos de la operación
               </h2>
             </div>
@@ -171,16 +213,16 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onChange({ propertyPrice: mortgagePropertyPrice })}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E7C5B] hover:underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0C7A59] hover:underline"
                 >
                   Usar precio de la calculadora hipotecaria ({formatEUR(mortgagePropertyPrice)})
                 </button>
               )}
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label
                 htmlFor="community-select"
-                className="block text-sm font-medium text-[#0B1B32]"
+                className="block text-[13px] font-medium text-[#0C192C]"
               >
                 Comunidad o ciudad autónoma
               </label>
@@ -193,7 +235,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                   });
                   setCommunityChangedNotice(true);
                 }}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/30"
+                className="w-full min-h-[42px] rounded-lg border border-[#D0D5DD] bg-white px-3.5 py-2 text-sm text-[#0C192C] focus:border-[#0C192C] focus:outline-none focus:ring-2 focus:ring-[#0C7A59]/15 transition-colors"
               >
                 {AUTONOMOUS_COMMUNITIES.map((com) => (
                   <option key={com} value={com}>
@@ -201,30 +243,36 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-slate-500">
+              <p className="text-[11px] text-[#667085] leading-relaxed">
                 La selección de comunidad no modifica automáticamente los impuestos: ajusta abajo
                 el tipo de ITP o AJD correspondiente.
               </p>
               {communityChangedNotice && (
-                <p className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                <p className="text-xs font-medium text-[#7A3508] bg-[#FFFAEB] border border-[#F5D6A7] rounded-lg px-3 py-2">
                   Has seleccionado {inputs.community}. Verifica y actualiza manualmente el porcentaje
                   de {inputs.propertyType === 'second-hand' ? 'ITP' : 'AJD'} aplicable a tu perfil.
                 </p>
               )}
+              {inputs.community === 'Canarias' && inputs.propertyType === 'new' && (
+                <p className="text-xs font-medium text-[#0C192C] bg-[#F7F8FA] border border-[#E4E7EC] rounded-lg px-3 py-2">
+                  Nota para Canarias: en vivienda de obra nueva se aplica el IGIC en lugar del IVA
+                  peninsular. Introduce el tipo de IGIC aplicable en el campo inferior.
+                </p>
+              )}
             </div>
 
-            <div className="space-y-2">
-              <span className="block text-sm font-medium text-[#0B1B32]">
+            <div className="space-y-1.5">
+              <span className="block text-[13px] font-medium text-[#0C192C]">
                 Tipo de vivienda
               </span>
-              <div className="grid grid-cols-2 gap-2 p-1 rounded-lg bg-slate-100">
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#F2F4F7]">
                 <button
                   type="button"
                   onClick={() => onChange({ propertyType: 'second-hand' })}
-                  className={`rounded-md px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`rounded-md px-3 py-2 min-h-[38px] text-xs font-medium transition-colors whitespace-nowrap ${
                     inputs.propertyType === 'second-hand'
-                      ? 'bg-white text-[#0B1B32] shadow-xs'
-                      : 'text-slate-600 hover:text-[#0B1B32]'
+                      ? 'bg-white text-[#0C192C] ring-1 ring-[#E4E7EC] font-semibold'
+                      : 'text-[#475467] hover:text-[#0C192C]'
                   }`}
                 >
                   Segunda mano (ITP)
@@ -232,24 +280,24 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onChange({ propertyType: 'new' })}
-                  className={`rounded-md px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`rounded-md px-3 py-2 min-h-[38px] text-xs font-medium transition-colors whitespace-nowrap ${
                     inputs.propertyType === 'new'
-                      ? 'bg-white text-[#0B1B32] shadow-xs'
-                      : 'text-slate-600 hover:text-[#0B1B32]'
+                      ? 'bg-white text-[#0C192C] ring-1 ring-[#E4E7EC] font-semibold'
+                      : 'text-[#475467] hover:text-[#0C192C]'
                   }`}
                 >
-                  Obra nueva (IVA + AJD)
+                  Obra nueva ({inputs.community === 'Canarias' ? 'IGIC + AJD' : 'IVA + AJD'})
                 </button>
               </div>
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-slate-50/80 p-6 space-y-5">
-            <div className="border-b border-slate-200 pb-3">
-              <h2 className="font-display text-base font-semibold text-[#0B1B32]">
+          <section className="ft-card-subtle p-6 space-y-5">
+            <div className="border-b border-[#E4E7EC] pb-3.5">
+              <h2 className="font-display text-base font-semibold text-[#0C192C]">
                 2. Supuestos fiscales y gastos estimados
               </h2>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <p className="text-xs text-[#475467] mt-0.5">
                 Todos los porcentajes e importes son supuestos orientativos editables
               </p>
             </div>
@@ -264,12 +312,16 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                 step={0.1}
                 unit="%"
                 isAssumption
-                helper="Porcentaje orientativo editable. El ITP real depende de cada comunidad autónoma y de bonificaciones personales (edad, VPO, familia numerosa)."
+                helper="Porcentaje orientativo editable. El ITP depende de cada comunidad y de bonificaciones personales (edad, vivienda habitual, VPO o familia numerosa)."
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <NumericInputField
-                  label="IVA vivienda nueva"
+                  label={
+                    inputs.community === 'Canarias'
+                      ? 'IGIC vivienda nueva (Canarias)'
+                      : 'IVA vivienda nueva'
+                  }
                   value={inputs.ivaRatePercent}
                   onChange={(v) => onChange({ ivaRatePercent: v })}
                   min={0}
@@ -277,7 +329,11 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                   step={0.5}
                   unit="%"
                   isAssumption
-                  helper="Generalmente 10 % en vivienda libre (4 % en VPO de régimen especial, sujeto a verificación)."
+                  helper={
+                    inputs.community === 'Canarias'
+                      ? 'En Canarias aplica el IGIC autonómico en lugar del IVA peninsular (verifica el tipo vigente).'
+                      : 'Generalmente 10 % en vivienda libre península/Baleares (4 % en VPO de régimen especial, sujeto a verificación).'
+                  }
                 />
                 <NumericInputField
                   label="AJD (Actos Jurídicos Documentados)"
@@ -288,12 +344,12 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                   step={0.05}
                   unit="%"
                   isAssumption
-                  helper="Impuesto autonómico por escritura de obra nueva."
+                  helper="Impuesto autonómico por escritura de compraventa de obra nueva."
                 />
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[#E4E7EC]">
               <NumericInputField
                 label="Notaría estimada"
                 value={inputs.notaryFee}
@@ -351,7 +407,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
 
         {/* Columna derecha: Resultados */}
         <div className="lg:col-span-6 space-y-6">
-          <section className="rounded-2xl bg-[#0B1B32] text-white p-6 sm:p-8 space-y-5">
+          <section className="ft-card-dark p-6 sm:p-8 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-white/10 pb-5">
               <div>
                 <p className="text-xs text-slate-300">
@@ -363,7 +419,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
               </div>
               <div className="text-left sm:text-right">
                 <p className="text-xs text-slate-300">Sobre el precio de compra</p>
-                <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-emerald-300">
+                <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#6FE3B9]">
                   {formatPercentES(result.effectiveCostPercentage, 2)}
                 </div>
               </div>
@@ -374,9 +430,9 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                 <span>Impuestos ({formatPercentES(taxShare, 0)})</span>
                 <span>Notaría, registro y gestión ({formatPercentES(feesShare, 0)})</span>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/15 flex">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-white/15 flex">
                 <div
-                  className="h-full bg-emerald-400"
+                  className="h-full bg-[#3EC79A]"
                   style={{ width: `${taxShare}%` }}
                 />
                 <div
@@ -394,12 +450,12 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
             </div>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+          <section className="ft-card p-6 space-y-4">
             <div>
-              <h3 className="font-display text-base font-semibold text-[#0B1B32]">
+              <h3 className="font-display text-base font-semibold text-[#0C192C]">
                 Peso de cada partida en los gastos
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-[#667085] mt-0.5">
                 Comparativa visual entre impuestos y costes de formalización
               </p>
             </div>
@@ -409,8 +465,8 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
             />
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
-            <h3 className="font-display text-base font-semibold text-[#0B1B32]">
+          <section className="ft-card p-6 space-y-4">
+            <h3 className="font-display text-base font-semibold text-[#0C192C]">
               Desglose detallado de la estimación
             </h3>
             <div>
@@ -455,11 +511,11 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
               />
             </div>
 
-            <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="pt-4 border-t border-[#EAECF0] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={handleApplyToMortgage}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0B664B] transition-colors whitespace-nowrap"
+                className="ft-btn-accent px-4 py-2.5 text-xs min-h-[40px]"
               >
                 {appliedFeedback ? (
                   <>
@@ -476,19 +532,41 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('ahorro')}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-medium text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap"
+                className="ft-btn-secondary px-4 py-2.5 text-xs min-h-[40px]"
               >
                 03. Ir al simulador de ahorro
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-500 leading-relaxed pt-2">
-              <strong className="text-[#0B1B32]">Qué significa este resultado:</strong> estos
+            <p className="text-xs text-[#667085] leading-relaxed pt-2">
+              <strong className="text-[#0C192C]">Qué significa este resultado:</strong> estos
               gastos se abonan al contado en torno a la firma de la escritura y el banco no suele
               financiarlos dentro de la hipoteca. Si compras con hipoteca, deberás sumar la entrada
               (habitualmente el 20 % del precio) a este importe total.
             </p>
+          </section>
+
+          <section className="ft-card-subtle p-5 space-y-3">
+            <h3 className="font-display text-sm font-semibold text-[#0C192C]">
+              Reparto legal de gastos en España (Ley 5/2019 LCCI)
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#475467] leading-relaxed">
+              <div className="rounded-lg border border-[#E4E7EC] bg-white p-3.5 space-y-1">
+                <p className="font-semibold text-[#0C192C]">Asume el comprador</p>
+                <p>
+                  Impuestos de compraventa (ITP o IVA/IGIC + AJD), notaría y registro de la
+                  compraventa, gestoría de compraventa y tasación homologada del inmueble.
+                </p>
+              </div>
+              <div className="rounded-lg border border-[#E4E7EC] bg-white p-3.5 space-y-1">
+                <p className="font-semibold text-[#0C192C]">Asume el banco (préstamo)</p>
+                <p>
+                  Notaría, Registro de la Propiedad, gestoría y AJD correspondientes a la
+                  escritura del préstamo hipotecario (excepto copias solicitadas por el cliente).
+                </p>
+              </div>
+            </div>
           </section>
         </div>
       </div>

@@ -5,6 +5,7 @@ import {
   PricingSection,
   type CheckoutReturnState,
 } from '../components/PricingSection';
+import { PageHeader } from '../components/ui/FinanToolUI';
 import { useAuth } from '../contexts/AuthContext';
 import { type StripeProductChoice } from '../lib/billingApi';
 
@@ -93,33 +94,26 @@ export const PricingPage: React.FC<PricingPageProps> = ({
   return (
     <div className="py-8 sm:py-10 space-y-8">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 border-b border-slate-200 pb-6">
-          <div className="space-y-2 max-w-2xl">
-            <p className="text-xs font-medium text-[#0E7C5B]">
-              Planes y facturación · Pagos gestionados con Stripe
-            </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32] text-balance">
-              Amplía tus herramientas cuando compares viviendas
-            </h1>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Las calculadoras principales y el informe PDF básico son gratuitos. Premium
-              (7,99 €/mes) y el Kit de Compra (29 € pago único) se contratan de forma
-              independiente y transparente.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 flex items-center gap-3 shrink-0">
-            <ShieldCheck className="h-4 w-4 text-[#0E7C5B] shrink-0" />
-            <div className="text-xs">
-              <div className="text-slate-500">
-                {user ? 'Estado de tu cuenta' : 'Pago seguro'}
-              </div>
-              <div className="font-semibold text-[#0B1B32]">
-                {user ? activePlanSummary : 'Stripe Checkout · Cancela cuando quieras'}
+        <PageHeader
+          kicker="Planes y facturación · Pagos gestionados con Stripe"
+          title="Amplía tus herramientas cuando compares viviendas"
+          description="Las calculadoras principales y el informe PDF básico son gratuitos. Premium (7,99 €/mes) y el Kit de Compra (29 € pago único) se contratan de forma independiente y transparente."
+          actions={
+            <div className="ft-card px-4 py-3 flex items-center gap-3 shrink-0">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#ECF7F3] text-[#0C7A59] shrink-0">
+                <ShieldCheck className="h-4 w-4" />
+              </span>
+              <div className="text-xs">
+                <div className="text-[#667085]">
+                  {user ? 'Estado de tu cuenta' : 'Pago seguro'}
+                </div>
+                <div className="font-semibold text-[#0C192C]">
+                  {user ? activePlanSummary : 'Stripe Checkout · Cancela cuando quieras'}
+                </div>
               </div>
             </div>
-          </div>
-        </div>
+          }
+        />
       </div>
 
       <PricingSection
@@ -132,43 +126,43 @@ export const PricingPage: React.FC<PricingPageProps> = ({
       />
 
       {/* Matriz comparativa clara y escaneable */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pb-8">
-        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h2 className="font-display text-base font-semibold text-[#0B1B32]">
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pb-4">
+        <div className="ft-card overflow-hidden">
+          <div className="px-6 py-4 border-b border-[#E4E7EC] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 className="font-display text-base font-semibold text-[#0C192C]">
               Comparativa detallada de capacidades
             </h2>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-[#667085]">
               Impuestos incluidos · Sin permanencia
             </span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[#E4E7EC] bg-[#F7F8FA] text-xs font-semibold text-[#475467]">
                   <th className="py-3 px-6">Funcionalidad</th>
                   <th className="py-3 px-6">Gratis (0 €)</th>
-                  <th className="py-3 px-6 text-[#0B1B32]">Premium (7,99 €/mes)</th>
+                  <th className="py-3 px-6 text-[#0C192C]">Premium (7,99 €/mes)</th>
                   <th className="py-3 px-6">Kit Compra (29 €)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
+              <tbody className="divide-y divide-[#EAECF0] text-xs sm:text-sm">
                 {COMPARISON_ROWS.map((row) => (
-                  <tr key={row.feature} className="hover:bg-slate-50/50">
-                    <td className="py-3.5 px-6 font-medium text-[#0B1B32]">
+                  <tr key={row.feature} className="hover:bg-[#F7F8FA]/70 transition-colors">
+                    <td className="py-3.5 px-6 font-medium text-[#0C192C]">
                       {row.feature}
                     </td>
                     {[row.free, row.premium, row.kit].map((cell, idx) => (
                       <td key={idx} className="py-3.5 px-6">
                         <span
                           className={`inline-flex items-center gap-1.5 ${
-                            cell.included ? 'text-slate-700' : 'text-slate-400'
+                            cell.included ? 'text-[#344054]' : 'text-[#98A2B3]'
                           }`}
                         >
                           {cell.included ? (
-                            <Check className="h-3.5 w-3.5 text-[#0E7C5B] shrink-0" />
+                            <Check className="h-3.5 w-3.5 text-[#0C7A59] shrink-0" />
                           ) : (
-                            <Minus className="h-3.5 w-3.5 text-slate-300 shrink-0" />
+                            <Minus className="h-3.5 w-3.5 text-[#D0D5DD] shrink-0" />
                           )}
                           <span>{cell.detail}</span>
                         </span>
@@ -179,7 +173,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
               </tbody>
             </table>
           </div>
-          <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+          <div className="border-t border-[#E4E7EC] bg-[#F7F8FA] px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#475467]">
             <span>
               Los cobros se tramitan exclusivamente mediante Stripe Checkout. Premium no incluye el Kit y el Kit no concede suscripción Premium.
             </span>
@@ -187,17 +181,92 @@ export const PricingPage: React.FC<PricingPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('finanzas')}
-                className="font-semibold text-[#0E7C5B] hover:underline whitespace-nowrap"
+                className="font-semibold text-[#0C7A59] hover:underline whitespace-nowrap"
               >
                 {isPremium ? 'Abrir Suite Finanzas Premium' : 'Ver Suite Finanzas Premium'}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('kit')}
-                className="font-semibold text-[#0B1B32] hover:underline whitespace-nowrap"
+                className="font-semibold text-[#0C192C] hover:underline whitespace-nowrap"
               >
                 {hasKit ? 'Abrir Homebuyer Kit' : 'Ver Homebuyer Kit'}
               </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Guía de decisión: cuándo elegir Premium vs Homebuyer Kit */}
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="ft-card p-6 space-y-3">
+            <p className="ft-kicker">
+              Cuándo elegir FinanTool Premium · 7,99 €/mes
+            </p>
+            <h2 className="font-display text-lg font-bold tracking-[-0.015em] text-[#0C192C]">
+              Si buscas control financiero mensual y comparar varias viviendas
+            </h2>
+            <p className="text-xs sm:text-sm text-[#475467] leading-relaxed">
+              Ideal si estás ahorrando para comprar en los próximos meses o quieres organizar tu
+              presupuesto, proyectar tu patrimonio a 1–20 años (ajustado a inflación), calcular tu
+              objetivo FIRE, consultar al Asistente IA y guardar hasta 5 pisos en paralelo con
+              exportación CSV.
+            </p>
+            <p className="text-xs text-[#667085]">
+              Sin permanencia: cancela la renovación cuando quieras en un clic desde el portal de
+              Stripe.
+            </p>
+          </div>
+
+          <div className="ft-card p-6 space-y-3">
+            <p className="ft-kicker">
+              Cuándo elegir Homebuyer Kit · 29 € pago único
+            </p>
+            <h2 className="font-display text-lg font-bold tracking-[-0.015em] text-[#0C192C]">
+              Si estás a punto de ofertar, negociar hipoteca o firmar arras
+            </h2>
+            <p className="text-xs sm:text-sm text-[#475467] leading-relaxed">
+              Pensado para la fase decisiva de compra en España: evalúa la viabilidad real del
+              inmueble, compara ofertas de bancos, simula subidas de tipos (+1/+2/+3 %) y
+              amortizaciones anticipadas, revisa arras/FEIN/nota simple con el analizador
+              documental, sigue la checklist de 9 etapas y genera tu Informe Final PDF de 10
+              secciones.
+            </p>
+            <p className="text-xs text-[#667085]">
+              Pago único con acceso permanente en tu cuenta. No requiere suscripción mensual.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Preguntas frecuentes sobre pagos y facturación */}
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pb-8">
+        <div className="ft-card-subtle p-6 space-y-4">
+          <h2 className="font-display text-base font-semibold text-[#0C192C]">
+            Transparencia de facturación y seguridad de pagos
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs text-[#475467] leading-relaxed">
+            <div className="space-y-1">
+              <h3 className="font-semibold text-[#0C192C]">Pagos cifrados con Stripe</h3>
+              <p>
+                FinanTool nunca ve ni almacena los datos de tu tarjeta. Todo el proceso de pago,
+                recibos y gestión de método de pago se realiza en Stripe.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-semibold text-[#0C192C]">Cancelación sin llamadas ni trámites</h3>
+              <p>
+                En Premium puedes cancelar la renovación automática desde el botón «Gestionar
+                suscripción» y conservarás el acceso hasta el final del mes ya abonado.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-semibold text-[#0C192C]">Activación verificada en servidor</h3>
+              <p>
+                Tus permisos se activan automáticamente en cuanto Stripe confirma el pago por
+                webhook, y quedan vinculados a tu cuenta verificada en cualquier dispositivo.
+              </p>
             </div>
           </div>
         </div>

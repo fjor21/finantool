@@ -11,6 +11,10 @@ import {
 import { AppRoute } from '../utils/finance';
 import { useAuth } from '../contexts/AuthContext';
 import { BillingApiError, startStripeCheckout } from '../lib/billingApi';
+import {
+  clearPendingCheckoutIntent,
+  savePendingCheckoutIntent,
+} from '../lib/emailVerification';
 
 interface FeaturePaywallProps {
   feature: 'comparator' | 'kit' | 'finanzas';
@@ -86,6 +90,7 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
     emailVerified,
     entitlementsStatus,
     entitlementsError,
+    refreshAuthUser,
     refreshEntitlements,
   } = useAuth();
 
@@ -94,25 +99,45 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
 
   const copy = FEATURE_COPY[feature];
 
+  const handleOpenAuthForProduct = (message: string) => {
+    savePendingCheckoutIntent(copy.product);
+    onOpenAuth('login', message);
+  };
+
   const handleStartCheckout = async () => {
     if (busy) return;
     setErrorMessage(null);
 
     if (!user) {
-      onOpenAuth('login', copy.authContext);
+      handleOpenAuthForProduct(copy.authContext);
       return;
     }
+
+    let checkoutUser = user;
     if (!emailVerified) {
-      onOpenAuth(
-        'login',
-        'Verifica tu correo electrónico antes de iniciar el pago en Stripe.'
-      );
-      return;
+      setBusy(true);
+      try {
+        const reloaded = await refreshAuthUser();
+        if (reloaded) {
+          checkoutUser = reloaded;
+        }
+      } catch {
+        // Keep current user state if reload fails
+      }
+
+      if (!checkoutUser.emailVerified) {
+        setBusy(false);
+        handleOpenAuthForProduct(
+          'Verifica tu correo electrónico antes de iniciar el pago en Stripe.'
+        );
+        return;
+      }
     }
 
     setBusy(true);
     try {
-      await startStripeCheckout(user, copy.product);
+      clearPendingCheckoutIntent();
+      await startStripeCheckout(checkoutUser, copy.product);
     } catch (error) {
       const msg =
         error instanceof BillingApiError
@@ -126,8 +151,8 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
   if (!authReady || (user && entitlementsStatus === 'loading')) {
     return (
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-14">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 flex items-center gap-3 text-sm text-slate-600">
-          <Loader2 className="h-5 w-5 animate-spin text-[#0E7C5B] shrink-0" />
+        <div className="ft-card p-8 flex items-center gap-3 text-sm text-[#475467]">
+          <Loader2 className="h-5 w-5 animate-spin text-[#0C7A59] shrink-0" />
           <span>Comprobando permisos verificados de tu cuenta...</span>
         </div>
       </div>
@@ -135,43 +160,68 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-12 space-y-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-100 pb-6">
+    <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-6">
+      <div className="ft-card p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-[#EAECF0] pb-6">
           <div className="space-y-2 max-w-2xl">
-            <p className="text-xs font-medium text-[#0E7C5B]">{copy.kicker}</p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32] text-balance">
+            <p className="ft-kicker">{copy.kicker}</p>
+            <h1 className="font-display text-2xl sm:text-[30px] font-bold tracking-[-0.025em] text-[#0C192C] leading-tight text-balance">
               {copy.title}
             </h1>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+            <p className="text-sm sm:text-[15px] text-[#475467] leading-relaxed">
               {copy.description}
             </p>
           </div>
-          <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-[#0B1B32] shrink-0">
+          <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#E4E7EC] bg-[#F7F8FA] text-[#0C192C] shrink-0">
             <Lock className="h-5 w-5" />
           </div>
         </div>
 
-        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-700">
+        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs sm:text-sm text-[#344054]">
           {copy.highlights.map((item) => (
             <li key={item} className="flex items-start gap-2.5">
-              <Check className="h-4 w-4 text-[#0E7C5B] shrink-0 mt-0.5" />
+              <Check className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
               <span>{item}</span>
             </li>
           ))}
         </ul>
 
-        <p className="text-xs text-slate-500 border-t border-slate-100 pt-4">
+        {feature === 'kit' && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-[#EAECF0] pt-5 text-xs">
+            <div className="rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] p-4 space-y-1">
+              <p className="font-semibold text-[#0C192C]">Qué problema resuelve</p>
+              <p className="text-[#475467] leading-relaxed">
+                Evita errores costosos al firmar arras, comparar ofertas hipotecarias o calcular
+                impuestos y liquidez real.
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] p-4 space-y-1">
+              <p className="font-semibold text-[#0C192C]">Qué recibes al momento</p>
+              <p className="text-[#475467] leading-relaxed">
+                Acceso permanente a los 6 módulos interactivos, analizador documental IA e Informe
+                Final PDF de 10 secciones.
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] p-4 space-y-1">
+              <p className="font-semibold text-[#0C192C]">Pago único sin cuotas</p>
+              <p className="text-[#475467] leading-relaxed">
+                29 € una sola vez vía Stripe Checkout. Sin suscripción ni cargos recurrentes.
+              </p>
+            </div>
+          </div>
+        )}
+
+        <p className="text-xs text-[#667085] border-t border-[#EAECF0] pt-4">
           {copy.independenceNote}
         </p>
 
         {user && entitlementsStatus === 'error' && (
           <div
             role="alert"
-            className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-950"
+            className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#7A2E0E]"
           >
             <div className="flex items-start gap-2.5">
-              <AlertCircle className="h-4 w-4 text-amber-800 shrink-0 mt-0.5" />
+              <AlertCircle className="h-4 w-4 text-[#B54708] shrink-0 mt-0.5" />
               <span>
                 {entitlementsError ||
                   'No pudimos confirmar tus permisos en el servidor. Por seguridad mantenemos el acceso bloqueado hasta verificarlo.'}
@@ -180,7 +230,7 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
             <button
               type="button"
               onClick={() => void refreshEntitlements(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1B32] px-3 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] shrink-0"
+              className="ft-btn-primary px-3 py-2 text-xs shrink-0"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Reintentar
@@ -191,17 +241,17 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
         {errorMessage && (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 p-4 flex items-start gap-2.5 text-xs text-red-900"
+            className="rounded-xl border border-[#F4C7C3] bg-[#FEF3F2] p-4 flex items-start gap-2.5 text-xs text-[#7A271A]"
           >
-            <AlertCircle className="h-4 w-4 text-red-700 shrink-0 mt-0.5" />
+            <AlertCircle className="h-4 w-4 text-[#B42318] shrink-0 mt-0.5" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {user && !emailVerified && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-950">
+          <div className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#7A2E0E]">
             <div className="flex items-start gap-2.5">
-              <MailCheck className="h-4 w-4 text-amber-800 shrink-0 mt-0.5" />
+              <MailCheck className="h-4 w-4 text-[#B54708] shrink-0 mt-0.5" />
               <span>
                 Has iniciado sesión con <strong>{user.email}</strong>, pero necesitas
                 verificar tu correo electrónico antes de contratar o sincronizar tus datos.
@@ -210,12 +260,11 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
             <button
               type="button"
               onClick={() =>
-                onOpenAuth(
-                  'login',
+                handleOpenAuthForProduct(
                   'Verifica tu correo electrónico y pulsa "Ya verifiqué mi correo" para continuar.'
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1B32] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] shrink-0"
+              className="ft-btn-primary px-3.5 py-2 text-xs shrink-0"
             >
               Verificar correo
             </button>
@@ -226,8 +275,8 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
           {!user ? (
             <button
               type="button"
-              onClick={() => onOpenAuth('login', copy.authContext)}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0E7C5B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0B664B] transition-colors"
+              onClick={() => handleOpenAuthForProduct(copy.authContext)}
+              className="ft-btn-accent px-5 py-3 text-sm"
             >
               Iniciar sesión para adquirir
               <ArrowRight className="h-4 w-4" />
@@ -235,23 +284,28 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
           ) : !emailVerified ? (
             <button
               type="button"
-              onClick={() =>
-                onOpenAuth(
-                  'login',
-                  'Verifica tu correo electrónico para desbloquear el pago seguro en Stripe.'
-                )
-              }
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0B1B32] px-5 py-3 text-sm font-semibold text-white hover:bg-[#162D4C] transition-colors"
+              disabled={busy}
+              onClick={() => void handleStartCheckout()}
+              className="ft-btn-primary px-5 py-3 text-sm disabled:opacity-60"
             >
-              Completar verificación de correo
-              <ArrowRight className="h-4 w-4" />
+              {busy ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Comprobando verificación...
+                </>
+              ) : (
+                <>
+                  Completar verificación de correo
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
             </button>
           ) : (
             <button
               type="button"
               disabled={busy}
               onClick={handleStartCheckout}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0E7C5B] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0B664B] disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+              className="ft-btn-accent px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {busy ? (
                 <>
@@ -270,7 +324,7 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('precios')}
-            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs sm:text-sm font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors"
+            className="ft-btn-secondary px-4 py-3 text-xs sm:text-sm"
           >
             Ver comparativa de planes
           </button>
@@ -278,7 +332,7 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('hipoteca')}
-            className="inline-flex items-center justify-center rounded-lg px-3 py-3 text-xs font-medium text-slate-600 hover:text-[#0B1B32] transition-colors"
+            className="inline-flex items-center justify-center rounded-lg px-3 py-3 text-xs font-medium text-[#475467] hover:text-[#0C192C] transition-colors"
           >
             Seguir con calculadoras gratuitas
           </button>

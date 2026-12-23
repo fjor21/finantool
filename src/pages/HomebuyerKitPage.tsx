@@ -4,7 +4,6 @@ import {
   AlertCircle,
   AlertTriangle,
   Building2,
-  CheckCircle2,
   CheckSquare,
   Cloud,
   CloudOff,
@@ -22,6 +21,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { StatusBanner } from '../components/ui/FinanToolUI';
 import {
   BillingApiError,
   analyzeKitDocument,
@@ -364,18 +364,22 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 pb-6">
+      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#E4E7EC] pb-6">
         <div className="space-y-1.5 max-w-3xl">
-          <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#0E7C5B]">
-            <span>Homebuyer Kit (29 € pago único) · Licencia activa</span>
-            <span className="text-slate-300">|</span>
-            <span className="inline-flex items-center gap-1.5 text-slate-600">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium">
+            <span className="ft-kicker">
+              Homebuyer Kit (29 € pago único) · Licencia activa
+            </span>
+            <span className="text-[#D0D5DD]" aria-hidden="true">
+              /
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[#475467]">
               {canCloudSync && (syncState === 'synced' || syncState === 'syncing') ? (
-                <Cloud className="h-3.5 w-3.5 text-[#0E7C5B]" />
+                <Cloud className="h-3.5 w-3.5 text-[#0C7A59]" />
               ) : (
-                <CloudOff className="h-3.5 w-3.5 text-slate-400" />
+                <CloudOff className="h-3.5 w-3.5 text-[#98A2B3]" />
               )}
               {canCloudSync
                 ? syncState === 'syncing'
@@ -386,10 +390,10 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                 : 'Guardado local automático'}
             </span>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32]">
+          <h1 className="font-display text-2xl sm:text-[30px] font-bold tracking-[-0.025em] text-[#0C192C] leading-tight text-balance">
             Suite Integral de Compra de Vivienda
           </h1>
-          <p className="text-sm text-slate-600 leading-relaxed">
+          <p className="text-sm text-[#475467] leading-relaxed">
             Analiza inmuebles con impuestos autonómicos configurables, compara ofertas bancarias y
             escenarios de estrés, gestiona las 9 etapas de compra, revisa contratos con IA y genera
             tu Informe Final ejecutivo en PDF.
@@ -400,7 +404,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
           <button
             type="button"
             onClick={() => exportHomebuyerFinalReportPdf(workspace)}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0B1B32] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#162D4C] transition-colors min-h-[40px]"
+            className="ft-btn-primary px-4 py-2.5 text-xs min-h-[40px]"
           >
             <FileDown className="h-4 w-4" />
             Informe Final PDF (10 secciones)
@@ -409,62 +413,62 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors min-h-[40px]"
+              className="ft-btn-secondary px-3.5 py-2.5 text-xs min-h-[40px]"
             >
               Mi cuenta
             </button>
           )}
         </div>
-      </div>
+      </header>
 
       {/* Executive KPI Bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="text-xs text-slate-500">Liquidez inicial necesaria</div>
-          <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-[#0B1B32] tabular-nums">
+        <div className="ft-card p-4">
+          <div className="text-xs font-medium text-[#667085]">Liquidez inicial necesaria</div>
+          <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-[#0C192C] tabular-nums">
             {formatEUR(analysis.totalCashNeeded)}
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+          <div className="mt-0.5 text-[11px] text-[#667085] tabular-nums">
             {analysis.cashGap > 0
               ? `Faltan ${formatEUR(analysis.cashGap)}`
               : `Sobran ${formatEUR(analysis.remainingLiquidityAfterPurchase)}`}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="text-xs text-slate-500">Cuota hipoteca + vivienda</div>
-          <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-[#0B1B32] tabular-nums">
+        <div className="ft-card p-4">
+          <div className="text-xs font-medium text-[#667085]">Cuota hipoteca + vivienda</div>
+          <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-[#0C192C] tabular-nums">
             {formatEUR(analysis.totalMonthlyHousingOutflow, 0)}/mes
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+          <div className="mt-0.5 text-[11px] text-[#667085] tabular-nums">
             Hipoteca {formatEUR(analysis.initialMonthlyMortgagePayment, 0)} + mant.{' '}
             {formatEUR(analysis.estimatedMonthlyMaintenance, 0)}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="text-xs text-slate-500">Esfuerzo total (DTI)</div>
+        <div className="ft-card p-4">
+          <div className="text-xs font-medium text-[#667085]">Esfuerzo total (DTI)</div>
           <div
             className={`mt-1 font-mono text-lg sm:text-xl font-bold tabular-nums ${
               analysis.dtiTotalDebtPercent <= 32
-                ? 'text-[#0E7C5B]'
+                ? 'text-[#0C7A59]'
                 : analysis.dtiTotalDebtPercent <= 38
-                  ? 'text-amber-700'
-                  : 'text-red-700'
+                  ? 'text-[#B54708]'
+                  : 'text-[#B42318]'
             }`}
           >
             {formatPercentES(analysis.dtiTotalDebtPercent, 1)}
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+          <div className="mt-0.5 text-[11px] text-[#667085] tabular-nums">
             Máx. recomendado: {formatEUR(viability.recommendedMaxPropertyPrice)}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="text-xs text-slate-500">Checklist 9 etapas</div>
-          <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-[#0B1B32] tabular-nums">
+        <div className="ft-card p-4">
+          <div className="text-xs font-medium text-[#667085]">Checklist 9 etapas</div>
+          <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-[#0C192C] tabular-nums">
             {completedTasksCount}/{TOTAL_9_STAGE_TASKS} ({checklistPct} %)
           </div>
-          <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div className="mt-1.5 h-1.5 w-full rounded-full bg-[#F2F4F7] overflow-hidden">
             <div
-              className="h-full bg-[#0E7C5B] transition-all"
+              className="h-full bg-[#0C7A59] transition-all"
               style={{ width: `${checklistPct}%` }}
             />
           </div>
@@ -474,7 +478,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
       {/* Navigation Tabs */}
       <nav
         aria-label="Módulos del Homebuyer Kit"
-        className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 pb-px"
+        className="ft-no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-[#E4E7EC] pb-px"
       >
         {TAB_ITEMS.map((tab) => {
           const active = activeTab === tab.id;
@@ -483,10 +487,10 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
+              className={`px-4 py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 border-b-2 transition-colors ${
                 active
-                  ? 'border-[#0B1B32] text-[#0B1B32]'
-                  : 'border-transparent text-slate-500 hover:text-[#0B1B32]'
+                  ? 'border-[#0C192C] text-[#0C192C]'
+                  : 'border-transparent text-[#667085] hover:text-[#0C192C]'
               }`}
             >
               {tab.label}
@@ -495,41 +499,33 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
         })}
       </nav>
 
-      {savedBanner && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs sm:text-sm text-emerald-950 flex items-center gap-2"
-        >
-          <CheckCircle2 className="h-4 w-4 text-[#0E7C5B] shrink-0" />
-          <span>{savedBanner}</span>
-        </div>
-      )}
+      {savedBanner && <StatusBanner tone="success">{savedBanner}</StatusBanner>}
 
       {/* TAB 1: ANALYZER & VIABILITY */}
       {activeTab === 'analyzer' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 space-y-6">
             {/* Buyer financial profile */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <section className="ft-card p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-[#EAECF0] pb-3">
                 <div>
-                  <h2 className="font-display text-base font-bold text-[#0B1B32]">
+                  <h2 className="font-display text-base font-bold text-[#0C192C]">
                     1. Tu perfil financiero como comprador
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#667085]">
                     Datos reales del hogar para calcular viabilidad, colchón y precio máximo.
                   </p>
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Perfil de compra</span>
+                  <span className="font-medium text-[#344054]">Perfil de compra</span>
                   <select
                     value={workspace.buyer.buyerProfile}
                     onChange={(e) =>
                       updateBuyer({ buyerProfile: e.target.value as BuyerProfileType })
                     }
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   >
                     <option value="primera_vivienda">Primera vivienda habitual</option>
                     <option value="joven_menor_35">Joven menor de 35 años</option>
@@ -538,7 +534,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-[#344054]">
                     Ingresos netos mensuales del hogar (€)
                   </span>
                   <input
@@ -549,11 +545,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     onChange={(e) =>
                       updateBuyer({ monthlyNetHouseholdIncome: numInput(e.target.value, 0) })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-[#344054]">
                     Ahorro líquido disponible total (€)
                   </span>
                   <input
@@ -564,11 +560,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     onChange={(e) =>
                       updateBuyer({ availableSavings: numInput(e.target.value, 0) })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-[#344054]">
                     Otras cuotas mensuales de deuda (€)
                   </span>
                   <input
@@ -579,11 +575,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     onChange={(e) =>
                       updateBuyer({ otherMonthlyDebts: numInput(e.target.value, 0) })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1 sm:col-span-2">
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-[#344054]">
                     Gastos mensuales habituales de vida (sin hipoteca) (€)
                   </span>
                   <input
@@ -594,27 +590,27 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     onChange={(e) =>
                       updateBuyer({ monthlyLivingExpenses: numInput(e.target.value, 0) })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
               </div>
             </section>
 
             {/* Property details */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <section className="ft-card p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EAECF0] pb-3">
                 <div>
-                  <h2 className="font-display text-base font-bold text-[#0B1B32]">
+                  <h2 className="font-display text-base font-bold text-[#0C192C]">
                     2. Datos del inmueble y gastos reales
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#667085]">
                     Impuestos autonómicos orientativos editables + reforma, agencia y mantenimiento.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleSaveToComparator}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B664B] shrink-0"
+                  className="ft-btn-accent px-3.5 py-2 text-xs shrink-0"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Guardar en comparador
@@ -623,17 +619,17 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <label className="space-y-1 sm:col-span-2">
-                  <span className="font-medium text-slate-700">Nombre identificador del inmueble</span>
+                  <span className="font-medium text-[#344054]">Nombre identificador del inmueble</span>
                   <input
                     type="text"
                     value={workspace.activeProperty.name}
                     onChange={(e) => updateActiveProperty({ name: e.target.value })}
                     placeholder="Ej.: Piso 3 hab. Calle Mayor"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Comunidad Autónoma</span>
+                  <span className="font-medium text-[#344054]">Comunidad Autónoma</span>
                   <select
                     value={workspace.activeProperty.community}
                     onChange={(e) =>
@@ -642,7 +638,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                         taxOverrides: undefined,
                       })
                     }
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   >
                     {AUTONOMOUS_COMMUNITIES.map((ccaa) => (
                       <option key={ccaa} value={ccaa}>
@@ -652,7 +648,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Tipo de vivienda</span>
+                  <span className="font-medium text-[#344054]">Tipo de vivienda</span>
                   <select
                     value={workspace.activeProperty.propertyType}
                     onChange={(e) =>
@@ -660,14 +656,14 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                         propertyType: e.target.value === 'new' ? 'new' : 'second-hand',
                       })
                     }
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   >
                     <option value="second-hand">Segunda mano (ITP)</option>
                     <option value="new">Obra nueva (IVA + AJD)</option>
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Precio de compraventa (€)</span>
+                  <span className="font-medium text-[#344054]">Precio de compraventa (€)</span>
                   <input
                     type="number"
                     min={1000}
@@ -676,11 +672,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     onChange={(e) =>
                       updateActiveProperty({ price: numInput(e.target.value, 0) })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Superficie (m²)</span>
+                  <span className="font-medium text-[#344054]">Superficie (m²)</span>
                   <input
                     type="number"
                     min={1}
@@ -688,11 +684,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     onChange={(e) =>
                       updateActiveProperty({ areaSqm: numInput(e.target.value, 1) })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Estado del inmueble</span>
+                  <span className="font-medium text-[#344054]">Estado del inmueble</span>
                   <select
                     value={workspace.activeProperty.condition}
                     onChange={(e) =>
@@ -700,7 +696,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                         condition: e.target.value as PropertyCondition,
                       })
                     }
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   >
                     <option value="buen_estado">Buen estado / listo para entrar</option>
                     <option value="obra_nueva">Obra nueva</option>
@@ -708,7 +704,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Financiación deseada (% LTV)</span>
+                  <span className="font-medium text-[#344054]">Financiación deseada (% LTV)</span>
                   <input
                     type="number"
                     min={0}
@@ -719,11 +715,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                         desiredFinancingPercent: Math.min(100, numInput(e.target.value, 80)),
                       })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Presupuesto de reforma (€)</span>
+                  <span className="font-medium text-[#344054]">Presupuesto de reforma (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -732,11 +728,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     onChange={(e) =>
                       updateActiveProperty({ renovationBudget: numInput(e.target.value, 0) })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-[#344054]">
                     Honorarios agencia comprador (€)
                   </span>
                   <input
@@ -749,11 +745,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                         realEstateCommissionEur: numInput(e.target.value, 0),
                       })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Comunidad mensual (€)</span>
+                  <span className="font-medium text-[#344054]">Comunidad mensual (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -763,11 +759,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                         monthlyCommunityFee: numInput(e.target.value, 0),
                       })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">IBI anual (€)</span>
+                  <span className="font-medium text-[#344054]">IBI anual (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -775,14 +771,14 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     onChange={(e) =>
                       updateActiveProperty({ annualIbiEur: numInput(e.target.value, 0) })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
               </div>
 
               {/* Tax transparency disclaimer */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 leading-relaxed">
-                <strong className="text-[#0B1B32]">Transparencia fiscal:</strong> Los tipos
+              <div className="ft-card-subtle p-3.5 text-xs text-[#475467] leading-relaxed">
+                <strong className="text-[#0C192C]">Transparencia fiscal:</strong> Los tipos
                 autonómicos de ITP/IVA/AJD aplicados son valores generales de referencia
                 orientativos y pueden variar según bonificaciones por edad, familia numerosa o
                 normativa autonómica vigente. Confirma siempre el tipo exacto con tu gestoría o
@@ -793,23 +789,23 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
 
           {/* Right Column: Viability Verdict + Closing Costs Breakdown */}
           <div className="lg:col-span-5 space-y-6">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <section className="ft-card p-6 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-[#667085]">
                     Diagnóstico de viabilidad
                   </div>
-                  <h2 className="mt-1 font-display text-lg font-bold text-[#0B1B32]">
+                  <h2 className="mt-1 font-display text-lg font-bold text-[#0C192C]">
                     {viability.verdictTitle}
                   </h2>
                 </div>
                 <span
-                  className={`rounded-md px-2.5 py-1 text-xs font-semibold shrink-0 ${
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold shrink-0 border ${
                     viability.verdict === 'viable'
-                      ? 'bg-emerald-50 text-[#0E7C5B] border border-emerald-200'
+                      ? 'border-[#BCE3D6] bg-[#ECF7F3] text-[#094D38]'
                       : viability.verdict === 'tight'
-                        ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                        : 'bg-red-50 text-red-800 border border-red-200'
+                        ? 'border-[#F5D6A7] bg-[#FFFAEB] text-[#7A2E0E]'
+                        : 'border-[#F5C2C0] bg-[#FEF3F2] text-[#B42318]'
                   }`}
                 >
                   {viability.verdict === 'viable'
@@ -819,42 +815,42 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                       : 'Riesgo alto'}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#475467] leading-relaxed">
                 {viability.verdictSummary}
               </p>
 
-              <div className="space-y-2.5 pt-2 border-t border-slate-100">
+              <div className="space-y-2.5 pt-2 border-t border-[#EAECF0]">
                 {viability.criteria.map((c) => (
                   <div
                     key={c.id}
-                    className="rounded-xl border border-slate-200 p-3 space-y-1"
+                    className="rounded-xl border border-[#E4E7EC] p-3 space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-[#0B1B32]">{c.label}</span>
+                      <span className="font-semibold text-[#0C192C]">{c.label}</span>
                       <span
                         className={`font-mono font-semibold tabular-nums ${
                           c.status === 'ok'
-                            ? 'text-[#0E7C5B]'
+                            ? 'text-[#0C7A59]'
                             : c.status === 'warning'
-                              ? 'text-amber-700'
-                              : 'text-red-700'
+                              ? 'text-[#B54708]'
+                              : 'text-[#B42318]'
                         }`}
                       >
                         {c.metric}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">{c.explanation}</p>
+                    <p className="text-[11px] text-[#475467] leading-relaxed">{c.explanation}</p>
                   </div>
                 ))}
               </div>
 
               {viability.risks.length > 0 && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-950">
-                    <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
+                <div className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-3.5 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#7A2E0E]">
+                    <AlertTriangle className="h-4 w-4 text-[#B54708] shrink-0" />
                     Riesgos detectados
                   </div>
-                  <ul className="list-disc pl-4 space-y-1 text-xs text-amber-900">
+                  <ul className="list-disc pl-4 space-y-1 text-xs text-[#7A2E0E]">
                     {viability.risks.map((risk) => (
                       <li key={risk}>{risk}</li>
                     ))}
@@ -864,44 +860,44 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
             </section>
 
             {/* Closing costs breakdown */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
-              <h3 className="font-display text-base font-bold text-[#0B1B32]">
+            <section className="ft-card p-6 space-y-3">
+              <h3 className="font-display text-base font-bold text-[#0C192C]">
                 Desglose completo de liquidez y cierre
               </h3>
-              <div className="divide-y divide-slate-100 text-xs sm:text-sm">
+              <div className="divide-y divide-[#EAECF0] text-xs sm:text-sm">
                 <div className="py-2 flex justify-between">
-                  <span className="text-slate-600">Precio por m²</span>
-                  <span className="font-mono font-semibold tabular-nums text-[#0B1B32]">
+                  <span className="text-[#475467]">Precio por m²</span>
+                  <span className="font-mono font-semibold tabular-nums text-[#0C192C]">
                     {formatEUR(analysis.pricePerSqm)}/m²
                   </span>
                 </div>
                 <div className="py-2 flex justify-between">
-                  <span className="text-slate-600">
+                  <span className="text-[#475467]">
                     Entrada ({formatPercentES(100 - analysis.ltvPercent, 0)})
                   </span>
-                  <span className="font-mono tabular-nums text-[#0B1B32]">
+                  <span className="font-mono tabular-nums text-[#0C192C]">
                     {formatEUR(analysis.downPayment)}
                   </span>
                 </div>
                 <div className="py-2 flex justify-between">
-                  <span className="text-slate-600">{analysis.closingCosts.primaryTaxLabel}</span>
-                  <span className="font-mono tabular-nums text-[#0B1B32]">
+                  <span className="text-[#475467]">{analysis.closingCosts.primaryTaxLabel}</span>
+                  <span className="font-mono tabular-nums text-[#0C192C]">
                     {formatEUR(analysis.closingCosts.primaryTaxAmount)}
                   </span>
                 </div>
                 {analysis.closingCosts.secondaryTaxLabel && (
                   <div className="py-2 flex justify-between">
-                    <span className="text-slate-600">
+                    <span className="text-[#475467]">
                       {analysis.closingCosts.secondaryTaxLabel}
                     </span>
-                    <span className="font-mono tabular-nums text-[#0B1B32]">
+                    <span className="font-mono tabular-nums text-[#0C192C]">
                       {formatEUR(analysis.closingCosts.secondaryTaxAmount)}
                     </span>
                   </div>
                 )}
                 <div className="py-2 flex justify-between">
-                  <span className="text-slate-600">Notaría, registro, gestoría y tasación</span>
-                  <span className="font-mono tabular-nums text-[#0B1B32]">
+                  <span className="text-[#475467]">Notaría, registro, gestoría y tasación</span>
+                  <span className="font-mono tabular-nums text-[#0C192C]">
                     {formatEUR(
                       analysis.closingCosts.notaryFee +
                         analysis.closingCosts.registryFee +
@@ -912,27 +908,27 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                 </div>
                 {workspace.activeProperty.renovationBudget > 0 && (
                   <div className="py-2 flex justify-between">
-                    <span className="text-slate-600">Reforma prevista</span>
-                    <span className="font-mono tabular-nums text-[#0B1B32]">
+                    <span className="text-[#475467]">Reforma prevista</span>
+                    <span className="font-mono tabular-nums text-[#0C192C]">
                       {formatEUR(workspace.activeProperty.renovationBudget)}
                     </span>
                   </div>
                 )}
                 {workspace.activeProperty.realEstateCommissionEur > 0 && (
                   <div className="py-2 flex justify-between">
-                    <span className="text-slate-600">Honorarios agencia</span>
-                    <span className="font-mono tabular-nums text-[#0B1B32]">
+                    <span className="text-[#475467]">Honorarios agencia</span>
+                    <span className="font-mono tabular-nums text-[#0C192C]">
                       {formatEUR(workspace.activeProperty.realEstateCommissionEur)}
                     </span>
                   </div>
                 )}
-                <div className="py-2.5 flex justify-between font-semibold text-[#0B1B32]">
+                <div className="py-2.5 flex justify-between font-semibold text-[#0C192C]">
                   <span>Total liquidez inicial necesaria</span>
                   <span className="font-mono tabular-nums">
                     {formatEUR(analysis.totalCashNeeded)}
                   </span>
                 </div>
-                <div className="py-2 flex justify-between text-xs text-slate-500">
+                <div className="py-2 flex justify-between text-xs text-[#667085]">
                   <span>Coste total integral (con intereses)</span>
                   <span className="font-mono tabular-nums">
                     {formatEUR(analysis.totalOperationCost)}
@@ -948,18 +944,18 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
       {activeTab === 'mortgage' && (
         <div className="space-y-6">
           {/* Active mortgage modality settings */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <section className="ft-card p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#EAECF0] pb-3">
               <div>
-                <h2 className="font-display text-base font-bold text-[#0B1B32]">
+                <h2 className="font-display text-base font-bold text-[#0C192C]">
                   Hipoteca activa sobre {formatEUR(analysis.loanAmount)} ({analysis.ltvPercent}% LTV)
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#667085]">
                   Configura modalidad fija, mixta o variable para recalcular cuota, estrés y
                   amortización anticipada.
                 </p>
               </div>
-              <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
+              <div className="inline-flex rounded-lg border border-[#E4E7EC] p-0.5 bg-[#F7F8FA] text-xs shrink-0">
                 {(['fixed', 'mixed', 'variable'] as MortgageModality[]).map((mod) => (
                   <button
                     key={mod}
@@ -967,8 +963,8 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     onClick={() => updateActiveProperty({ mortgageModality: mod })}
                     className={`px-3 py-1.5 rounded-md font-semibold transition-colors ${
                       workspace.activeProperty.mortgageModality === mod
-                        ? 'bg-[#0B1B32] text-white'
-                        : 'text-slate-600 hover:text-[#0B1B32]'
+                        ? 'bg-[#0C192C] text-white'
+                        : 'text-[#475467] hover:text-[#0C192C]'
                     }`}
                   >
                     {mod === 'fixed' ? 'Fija' : mod === 'mixed' ? 'Mixta' : 'Variable'}
@@ -979,7 +975,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
               <label className="space-y-1">
-                <span className="font-medium text-slate-700">Plazo (años)</span>
+                <span className="font-medium text-[#344054]">Plazo (años)</span>
                 <input
                   type="number"
                   min={5}
@@ -990,12 +986,12 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                       durationYears: Math.max(5, Math.min(40, numInput(e.target.value, 30))),
                     })
                   }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                  className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                 />
               </label>
               {workspace.activeProperty.mortgageModality !== 'variable' && (
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Tipo fijo TIN (%)</span>
+                  <span className="font-medium text-[#344054]">Tipo fijo TIN (%)</span>
                   <input
                     type="number"
                     step={0.05}
@@ -1004,13 +1000,13 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     onChange={(e) =>
                       updateActiveProperty({ fixedRatePercent: numInput(e.target.value, 3) })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
               )}
               {workspace.activeProperty.mortgageModality === 'mixed' && (
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Años tramo fijo</span>
+                  <span className="font-medium text-[#344054]">Años tramo fijo</span>
                   <input
                     type="number"
                     min={1}
@@ -1019,14 +1015,14 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     onChange={(e) =>
                       updateActiveProperty({ mixedFixedYears: numInput(e.target.value, 5) })
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
               )}
               {workspace.activeProperty.mortgageModality !== 'fixed' && (
                 <>
                   <label className="space-y-1">
-                    <span className="font-medium text-slate-700">Euríbor supuesto (%)</span>
+                    <span className="font-medium text-[#344054]">Euríbor supuesto (%)</span>
                     <input
                       type="number"
                       step={0.05}
@@ -1035,11 +1031,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                       onChange={(e) =>
                         updateActiveProperty({ euriborPercent: numInput(e.target.value, 2.6) })
                       }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                      className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-medium text-slate-700">Diferencial banco (%)</span>
+                    <span className="font-medium text-[#344054]">Diferencial banco (%)</span>
                     <input
                       type="number"
                       step={0.05}
@@ -1050,7 +1046,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                           variableSpreadPercent: numInput(e.target.value, 0.65),
                         })
                       }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                      className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                     />
                   </label>
                 </>
@@ -1059,19 +1055,19 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
           </section>
 
           {/* Bank offers comparison */}
-          <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-            <div className="p-6 border-b border-slate-200">
-              <h2 className="font-display text-base font-bold text-[#0B1B32]">
+          <section className="ft-card overflow-hidden">
+            <div className="p-6 border-b border-[#E4E7EC]">
+              <h2 className="font-display text-base font-bold text-[#0C192C]">
                 Comparador de ofertas bancarias reales (con vinculaciones y apertura)
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-[#667085] mt-0.5">
                 Compara el coste total pagado al banco incluyendo seguros/productos bonificados.
               </p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                  <tr className="bg-[#F7F8FA] border-b border-[#E4E7EC] text-xs font-semibold text-[#475467]">
                     <th className="py-3 px-4">Entidad / Oferta</th>
                     <th className="py-3 px-4">Modalidad</th>
                     <th className="py-3 px-4">Cuota inicial</th>
@@ -1081,39 +1077,39 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     <th className="py-3 px-4 text-right">Acción</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {bankOfferSimulations.map(({ offer, result }) => (
-                    <tr key={offer.id}>
-                      <td className="py-3 px-4 font-semibold text-[#0B1B32]">
+                    <tr key={offer.id} className="hover:bg-[#F7F8FA]/70 transition-colors">
+                      <td className="py-3 px-4 font-semibold text-[#0C192C]">
                         {offer.bankName}
-                        <div className="text-[11px] font-normal text-slate-500">
+                        <div className="text-[11px] font-normal text-[#667085]">
                           {offer.durationYears} años · Vinc. {formatEUR(offer.annualLinkedProductsCostEur)}/año
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-slate-600">
+                      <td className="py-3 px-4 text-[#475467]">
                         {offer.modality === 'fixed'
                           ? `Fija ${formatPercentES(offer.fixedRatePercent, 2)}`
                           : offer.modality === 'mixed'
                             ? `Mixta ${offer.mixedFixedYears}a (${formatPercentES(offer.fixedRatePercent, 2)})`
                             : `Variable E+${formatPercentES(offer.variableSpreadPercent, 2)}`}
                       </td>
-                      <td className="py-3 px-4 font-mono font-semibold tabular-nums text-[#0E7C5B]">
+                      <td className="py-3 px-4 font-mono font-semibold tabular-nums text-[#0C7A59]">
                         {formatEUR(result.initialMonthlyPayment, 2)}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-slate-700">
+                      <td className="py-3 px-4 font-mono tabular-nums text-[#344054]">
                         {formatEUR(result.subsequentMonthlyPayment, 2)}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-slate-700">
+                      <td className="py-3 px-4 font-mono tabular-nums text-[#344054]">
                         {formatEUR(result.totalInterest)}
                       </td>
-                      <td className="py-3 px-4 font-mono font-semibold tabular-nums text-[#0B1B32]">
+                      <td className="py-3 px-4 font-mono font-semibold tabular-nums text-[#0C192C]">
                         {formatEUR(result.totalPaidToBank)}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <button
                           type="button"
                           onClick={() => removeBankOffer(offer.id)}
-                          className="text-slate-400 hover:text-red-600 p-1"
+                          className="text-[#98A2B3] hover:text-[#B42318] p-1 transition-colors"
                           aria-label={`Eliminar ${offer.bankName}`}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -1127,24 +1123,24 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
 
             <form
               onSubmit={handleAddBankOffer}
-              className="p-5 bg-slate-50 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-6 gap-3 items-end text-xs"
+              className="p-5 bg-[#F7F8FA] border-t border-[#E4E7EC] grid grid-cols-2 sm:grid-cols-6 gap-3 items-end text-xs"
             >
               <label className="col-span-2 sm:col-span-2 space-y-1">
-                <span className="font-medium text-slate-700">Nombre banco / oferta</span>
+                <span className="font-medium text-[#344054]">Nombre banco / oferta</span>
                 <input
                   type="text"
                   value={newOfferName}
                   onChange={(e) => setNewOfferName(e.target.value)}
                   placeholder="Ej.: Banco X Fija Bonificada"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                 />
               </label>
               <label className="space-y-1">
-                <span className="font-medium text-slate-700">Modalidad</span>
+                <span className="font-medium text-[#344054]">Modalidad</span>
                 <select
                   value={newOfferModality}
                   onChange={(e) => setNewOfferModality(e.target.value as MortgageModality)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                  className="w-full rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-2 text-xs text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                 >
                   <option value="fixed">Fija</option>
                   <option value="mixed">Mixta</option>
@@ -1152,7 +1148,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                 </select>
               </label>
               <label className="space-y-1">
-                <span className="font-medium text-slate-700">
+                <span className="font-medium text-[#344054]">
                   {newOfferModality === 'variable' ? 'Diferencial %' : 'TIN Fijo %'}
                 </span>
                 <input
@@ -1164,22 +1160,22 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                       ? setNewOfferSpread(e.target.value)
                       : setNewOfferFixedRate(e.target.value)
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono"
+                  className="w-full rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-2 text-xs font-mono text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                 />
               </label>
               <label className="space-y-1">
-                <span className="font-medium text-slate-700">Vinculaciones €/año</span>
+                <span className="font-medium text-[#344054]">Vinculaciones €/año</span>
                 <input
                   type="number"
                   step="50"
                   value={newOfferLinkedCost}
                   onChange={(e) => setNewOfferLinkedCost(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono"
+                  className="w-full rounded-lg border border-[#D0D5DD] bg-white px-2.5 py-2 text-xs font-mono text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                 />
               </label>
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0B1B32] px-3 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] h-[34px]"
+                className="ft-btn-primary px-3 py-2 text-xs h-[34px]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Añadir
@@ -1193,33 +1189,33 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
 
           {/* Stress Test + Early Repayment side by side */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <section className="ft-card p-6 space-y-4">
               <div>
-                <h3 className="font-display text-base font-bold text-[#0B1B32]">
+                <h3 className="font-display text-base font-bold text-[#0C192C]">
                   Test de estrés de tipos (+1 %, +2 %, +3 %)
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#667085]">
                   Impacto real en cuota mensual y esfuerzo DTI si suben los tipos de interés.
                 </p>
               </div>
-              <div className="divide-y divide-slate-100 text-xs">
+              <div className="divide-y divide-[#EAECF0] text-xs">
                 {stressScenarios.map((s) => (
                   <div
                     key={s.label}
                     className="py-2.5 flex items-center justify-between gap-3"
                   >
                     <div>
-                      <div className="font-semibold text-[#0B1B32]">{s.label}</div>
-                      <div className="text-slate-500">
+                      <div className="font-semibold text-[#0C192C]">{s.label}</div>
+                      <div className="text-[#667085]">
                         TIN aplicado: {formatPercentES(s.appliedRatePercent, 2)} · DTI{' '}
                         {formatPercentES(s.stressedDtiPercent, 1)}
                       </div>
                     </div>
                     <div className="text-right font-mono tabular-nums">
-                      <div className="font-bold text-[#0B1B32]">
+                      <div className="font-bold text-[#0C192C]">
                         {formatEUR(s.monthlyPayment, 2)}/mes
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-[#667085]">
                         {s.deltaMonthlyEur > 0
                           ? `+${formatEUR(s.deltaMonthlyEur, 0)}/mes`
                           : 'Referencia'}
@@ -1230,18 +1226,18 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <section className="ft-card p-6 space-y-4">
               <div>
-                <h3 className="font-display text-base font-bold text-[#0B1B32]">
+                <h3 className="font-display text-base font-bold text-[#0C192C]">
                   Amortización anticipada: reducir cuota vs reducir plazo
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#667085]">
                   Compara el ahorro real de intereses y tiempo según la estrategia elegida.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Capital a amortizar (€)</span>
+                  <span className="font-medium text-[#344054]">Capital a amortizar (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -1253,11 +1249,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                         workspace.earlyRepaymentAtYear
                       )
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">En el año</span>
+                  <span className="font-medium text-[#344054]">En el año</span>
                   <input
                     type="number"
                     min={1}
@@ -1269,27 +1265,27 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                         Math.max(1, numInput(e.target.value, 5))
                       )
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </label>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1">
-                  <div className="text-xs font-semibold text-[#0B1B32]">Reducir cuota</div>
-                  <div className="font-mono text-base font-bold text-[#0E7C5B] tabular-nums">
+                <div className="ft-card-subtle p-3.5 space-y-1">
+                  <div className="text-xs font-semibold text-[#0C192C]">Reducir cuota</div>
+                  <div className="font-mono text-base font-bold text-[#0C7A59] tabular-nums">
                     Ahorras {formatEUR(earlyRepayment.reducePayment.interestSaved)}
                   </div>
-                  <div className="text-[11px] text-slate-600 tabular-nums">
+                  <div className="text-[11px] text-[#475467] tabular-nums">
                     Nueva cuota: {formatEUR(earlyRepayment.reducePayment.newMonthlyPayment, 2)}/mes
                     (-{formatEUR(earlyRepayment.reducePayment.monthlySavings, 0)}/mes)
                   </div>
                 </div>
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-1">
-                  <div className="text-xs font-semibold text-[#0B1B32]">Reducir plazo</div>
-                  <div className="font-mono text-base font-bold text-[#0E7C5B] tabular-nums">
+                <div className="rounded-xl border border-[#BCE3D6] bg-[#ECF7F3] p-3.5 space-y-1">
+                  <div className="text-xs font-semibold text-[#0C192C]">Reducir plazo</div>
+                  <div className="font-mono text-base font-bold text-[#0C7A59] tabular-nums">
                     Ahorras {formatEUR(earlyRepayment.reduceTerm.interestSaved)}
                   </div>
-                  <div className="text-[11px] text-slate-600 tabular-nums">
+                  <div className="text-[11px] text-[#094D38] tabular-nums">
                     Eliminas {earlyRepayment.reduceTerm.monthsEliminated} meses (
                     {earlyRepayment.reduceTerm.yearsEliminated.toFixed(1)} años)
                   </div>
@@ -1302,20 +1298,20 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
 
       {/* TAB 3: MULTI-PROPERTY COMPARATOR */}
       {activeTab === 'comparator' && (
-        <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-          <div className="p-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section className="ft-card overflow-hidden">
+          <div className="p-6 border-b border-[#E4E7EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-bold text-[#0B1B32]">
+              <h2 className="font-display text-base font-bold text-[#0C192C]">
                 Comparador multi-vivienda del Homebuyer Kit
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#667085]">
                 Compara €/m², liquidez restante tras firmar, mantenimiento mensual y coste total.
               </p>
             </div>
             <button
               type="button"
               onClick={handleSaveToComparator}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B664B] shrink-0"
+              className="ft-btn-accent px-3.5 py-2 text-xs shrink-0"
             >
               <Plus className="h-3.5 w-3.5" />
               Añadir vivienda activa actual
@@ -1324,11 +1320,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
 
           {comparedPropertiesAnalysis.length === 0 ? (
             <div className="p-10 text-center space-y-2">
-              <Building2 className="h-8 w-8 text-slate-300 mx-auto" />
-              <p className="text-sm font-medium text-[#0B1B32]">
+              <Building2 className="h-8 w-8 text-[#D0D5DD] mx-auto" />
+              <p className="text-sm font-medium text-[#0C192C]">
                 Aún no has guardado viviendas en este comparador
               </p>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
+              <p className="text-xs text-[#667085] max-w-md mx-auto">
                 Configura cada opción en «Analizador y Viabilidad» y pulsa «Guardar en comparador»
                 para evaluar todas tus candidatas lado a lado.
               </p>
@@ -1337,7 +1333,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                  <tr className="bg-[#F7F8FA] border-b border-[#E4E7EC] text-xs font-semibold text-[#475467]">
                     <th className="py-3 px-4">Vivienda</th>
                     <th className="py-3 px-3">Precio (€/m²)</th>
                     <th className="py-3 px-3">Liquidez inicial</th>
@@ -1348,12 +1344,12 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     <th className="py-3 px-4 text-right">Acciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#EAECF0]">
                   {comparedPropertiesAnalysis.map(({ prop, res, viab }) => (
-                    <tr key={prop.id}>
+                    <tr key={prop.id} className="hover:bg-[#F7F8FA]/70 transition-colors">
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-[#0B1B32]">{prop.name}</div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="font-semibold text-[#0C192C]">{prop.name}</div>
+                        <div className="text-[11px] text-[#667085]">
                           {prop.community} · {prop.areaSqm} m² ·{' '}
                           {viab.verdict === 'viable'
                             ? 'Viable'
@@ -1363,30 +1359,30 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                         </div>
                       </td>
                       <td className="py-3 px-3 font-mono tabular-nums">
-                        <div className="font-semibold text-[#0B1B32]">{formatEUR(prop.price)}</div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="font-semibold text-[#0C192C]">{formatEUR(prop.price)}</div>
+                        <div className="text-[11px] text-[#667085]">
                           {formatEUR(res.pricePerSqm)}/m²
                         </div>
                       </td>
-                      <td className="py-3 px-3 font-mono tabular-nums">
+                      <td className="py-3 px-3 font-mono tabular-nums text-[#344054]">
                         {formatEUR(res.totalCashNeeded)}
                       </td>
                       <td
                         className={`py-3 px-3 font-mono tabular-nums font-semibold ${
                           res.remainingLiquidityAfterPurchase >= 0
-                            ? 'text-[#0E7C5B]'
-                            : 'text-red-700'
+                            ? 'text-[#0C7A59]'
+                            : 'text-[#B42318]'
                         }`}
                       >
                         {formatEUR(res.remainingLiquidityAfterPurchase)}
                       </td>
-                      <td className="py-3 px-3 font-mono tabular-nums">
+                      <td className="py-3 px-3 font-mono tabular-nums text-[#344054]">
                         {formatEUR(res.totalMonthlyHousingOutflow, 0)}/mes
                       </td>
-                      <td className="py-3 px-3 font-mono tabular-nums">
+                      <td className="py-3 px-3 font-mono tabular-nums text-[#344054]">
                         {formatPercentES(res.dtiTotalDebtPercent, 1)}
                       </td>
-                      <td className="py-3 px-3 font-mono tabular-nums font-semibold text-[#0B1B32]">
+                      <td className="py-3 px-3 font-mono tabular-nums font-semibold text-[#0C192C]">
                         {formatEUR(res.totalOperationCost)}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap space-x-2">
@@ -1396,14 +1392,14 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                             loadPropertyIntoAnalyzer(prop);
                             setActiveTab('analyzer');
                           }}
-                          className="text-xs font-semibold text-[#0E7C5B] hover:underline"
+                          className="text-xs font-semibold text-[#0C7A59] hover:underline"
                         >
                           Cargar
                         </button>
                         <button
                           type="button"
                           onClick={() => removeSavedProperty(prop.id)}
-                          className="text-slate-400 hover:text-red-600 align-middle"
+                          className="text-[#98A2B3] hover:text-[#B42318] align-middle transition-colors"
                           aria-label={`Eliminar ${prop.name}`}
                         >
                           <Trash2 className="h-4 w-4 inline" />
@@ -1428,19 +1424,19 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
             return (
               <section
                 key={stage.id}
-                className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4"
+                className="ft-card p-6 space-y-4"
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#EAECF0] pb-3">
                   <div>
-                    <div className="text-xs font-mono font-semibold text-[#0E7C5B]">
+                    <div className="text-xs font-mono font-semibold text-[#0C7A59]">
                       ETAPA 0{stage.number} DE 09
                     </div>
-                    <h2 className="font-display text-base sm:text-lg font-bold text-[#0B1B32]">
+                    <h2 className="font-display text-base sm:text-lg font-bold text-[#0C192C]">
                       {stage.title}
                     </h2>
-                    <p className="text-xs text-slate-600">{stage.subtitle}</p>
+                    <p className="text-xs text-[#475467]">{stage.subtitle}</p>
                   </div>
-                  <div className="font-mono text-xs font-semibold text-[#0B1B32] shrink-0">
+                  <div className="font-mono text-xs font-semibold text-[#0C192C] shrink-0">
                     {doneCount}/{stage.tasks.length} completadas
                   </div>
                 </div>
@@ -1457,24 +1453,24 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                           aria-pressed={checked}
                           className={`w-full text-left rounded-xl border p-3.5 flex items-start gap-3 transition-colors ${
                             checked
-                              ? 'border-emerald-200 bg-emerald-50/40'
-                              : 'border-slate-200 hover:bg-slate-50'
+                              ? 'border-[#BCE3D6] bg-[#ECF7F3]'
+                              : 'border-[#E4E7EC] hover:bg-[#F7F8FA]'
                           }`}
                         >
                           {checked ? (
-                            <CheckSquare className="h-4 w-4 text-[#0E7C5B] shrink-0 mt-0.5" />
+                            <CheckSquare className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
                           ) : (
-                            <Square className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
+                            <Square className="h-4 w-4 text-[#98A2B3] shrink-0 mt-0.5" />
                           )}
                           <div>
                             <div
                               className={`text-xs sm:text-sm font-semibold ${
-                                checked ? 'line-through text-slate-400' : 'text-[#0B1B32]'
+                                checked ? 'line-through text-[#667085]' : 'text-[#0C192C]'
                               }`}
                             >
                               {task.label}
                             </div>
-                            <p className="text-xs text-slate-500 mt-0.5">{task.detail}</p>
+                            <p className="text-xs text-[#667085] mt-0.5">{task.detail}</p>
                           </div>
                         </button>
                       );
@@ -1482,18 +1478,18 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                   </div>
 
                   <div className="lg:col-span-5 space-y-3 text-xs">
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
-                      <div className="font-semibold text-[#0B1B32]">Documentos necesarios</div>
-                      <ul className="list-disc pl-4 space-y-1 text-slate-600">
+                    <div className="ft-card-subtle p-3.5 space-y-1.5">
+                      <div className="font-semibold text-[#0C192C]">Documentos necesarios</div>
+                      <ul className="list-disc pl-4 space-y-1 text-[#475467]">
                         {stage.documents.map((doc) => (
                           <li key={doc}>{doc}</li>
                         ))}
                       </ul>
                     </div>
 
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-1.5">
-                      <div className="font-semibold text-amber-950">Advertencias clave</div>
-                      <ul className="list-disc pl-4 space-y-1 text-amber-900">
+                    <div className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-3.5 space-y-1.5">
+                      <div className="font-semibold text-[#7A2E0E]">Advertencias clave</div>
+                      <ul className="list-disc pl-4 space-y-1 text-[#7A2E0E]">
                         {stage.warnings.map((w) => (
                           <li key={w}>{w}</li>
                         ))}
@@ -1501,7 +1497,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     </div>
 
                     <label className="block space-y-1">
-                      <span className="font-medium text-slate-700">
+                      <span className="font-medium text-[#344054]">
                         Notas personales de esta etapa
                       </span>
                       <textarea
@@ -1509,7 +1505,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                         value={workspace.stageNotes[stage.id] ?? ''}
                         onChange={(e) => updateStageNote(stage.id, e.target.value)}
                         placeholder="Anota fechas, contactos de banco/notaría o acuerdos..."
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#0B1B32]"
+                        className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                       />
                     </label>
                   </div>
@@ -1523,16 +1519,16 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
       {/* TAB 5: AI DOCUMENT ANALYZER */}
       {activeTab === 'documents' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+          <section className="lg:col-span-5 ft-card p-6 space-y-4">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#0E7C5B]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#0C7A59]">
                 <FileSearch className="h-4 w-4" />
                 Exclusivo Homebuyer Kit · Procesamiento puntual sin almacenamiento
               </div>
-              <h2 className="font-display text-lg font-bold text-[#0B1B32]">
+              <h2 className="font-display text-lg font-bold text-[#0C192C]">
                 Analizador Documental con IA
               </h2>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-[#475467] leading-relaxed">
                 Sube una Nota Simple, borrador de arras, oferta hipotecaria, FEIN o provisión de
                 gastos (PDF, imagen o texto) para extraer datos clave, explicar cláusulas y listar
                 puntos concretos a revisar antes de firmar.
@@ -1540,11 +1536,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
             </div>
 
             <label className="block space-y-1 text-xs">
-              <span className="font-medium text-slate-700">Tipo de documento</span>
+              <span className="font-medium text-[#344054]">Tipo de documento</span>
               <select
                 value={docTypeHint}
                 onChange={(e) => setDocTypeHint(e.target.value as KitDocumentTypeDto)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1B32]"
+                className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
               >
                 <option value="contrato_arras">Contrato de arras / reserva</option>
                 <option value="nota_simple">Nota Simple Registral</option>
@@ -1556,12 +1552,12 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
             </label>
 
             <div className="space-y-1.5 text-xs">
-              <span className="font-medium text-slate-700 block">
+              <span className="font-medium text-[#344054] block">
                 Subir archivo (PDF, JPG, PNG, WEBP o TXT · máx. 4 MB)
               </span>
-              <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 cursor-pointer hover:bg-slate-100 transition-colors">
-                <Upload className="h-4 w-4 text-slate-500" />
-                <span className="text-slate-700 font-medium">
+              <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#D0D5DD] bg-[#F7F8FA] px-4 py-4 cursor-pointer hover:bg-[#F2F4F7] transition-colors">
+                <Upload className="h-4 w-4 text-[#667085]" />
+                <span className="text-[#344054] font-medium">
                   {docFileName ? docFileName : 'Seleccionar documento desde tu dispositivo'}
                 </span>
                 <input
@@ -1579,7 +1575,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                     setDocMimeType(null);
                     setDocFileBase64(null);
                   }}
-                  className="text-[11px] text-slate-500 hover:text-red-600 underline"
+                  className="text-[11px] text-[#667085] hover:text-[#B42318] underline"
                 >
                   Quitar archivo adjunto
                 </button>
@@ -1587,7 +1583,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
             </div>
 
             <label className="block space-y-1 text-xs">
-              <span className="font-medium text-slate-700">
+              <span className="font-medium text-[#344054]">
                 O pega el texto / cláusulas del documento
               </span>
               <textarea
@@ -1595,16 +1591,16 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                 value={docPastedText}
                 onChange={(e) => setDocPastedText(e.target.value)}
                 placeholder="Pega aquí las cláusulas de arras, condiciones de la FEIN o texto de la Nota Simple (puedes anonimizar nombres o DNI si lo prefieres)..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#0B1B32]"
+                className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
               />
             </label>
 
-            <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 cursor-pointer">
+            <label className="ft-card-subtle flex items-start gap-2.5 p-3 text-xs text-[#344054] cursor-pointer">
               <input
                 type="checkbox"
                 checked={docConsent}
                 onChange={(e) => setDocConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300"
+                className="mt-0.5 h-4 w-4 rounded border-[#D0D5DD] accent-[#0C7A59]"
               />
               <span>
                 Confirmo que envío este documento voluntariamente para su análisis puntual mediante
@@ -1616,9 +1612,9 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
             {docError && (
               <div
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900 flex items-start gap-2"
+                className="rounded-xl border border-[#F5C2C0] bg-[#FEF3F2] p-3 text-xs text-[#B42318] flex items-start gap-2"
               >
-                <AlertCircle className="h-4 w-4 text-red-700 shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 text-[#B42318] shrink-0 mt-0.5" />
                 <span>{docError}</span>
               </div>
             )}
@@ -1627,7 +1623,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
               type="button"
               disabled={docLoading}
               onClick={() => void handleAnalyzeDocument()}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0B1B32] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#162D4C] disabled:opacity-50"
+              className="w-full ft-btn-primary px-4 py-2.5 text-xs disabled:opacity-50"
             >
               {docLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1638,21 +1634,21 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
             </button>
 
             {docQuota && (
-              <p className="text-[11px] text-slate-500 text-center tabular-nums">
+              <p className="text-[11px] text-[#667085] text-center tabular-nums">
                 Uso diario del analizador: {docQuota.usedToday} / {docQuota.dailyLimit} documentos
                 hoy ({docQuota.remainingToday} restantes).
               </p>
             )}
           </section>
 
-          <section className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
+          <section className="lg:col-span-7 ft-card p-6 space-y-5">
             {!docResult ? (
               <div className="h-full flex flex-col items-center justify-center text-center py-12 space-y-3">
-                <Scale className="h-9 w-9 text-slate-300" />
-                <h3 className="font-display text-base font-bold text-[#0B1B32]">
+                <Scale className="h-9 w-9 text-[#D0D5DD]" />
+                <h3 className="font-display text-base font-bold text-[#0C192C]">
                   Resultado estructurado de tu documento
                 </h3>
-                <p className="text-xs text-slate-500 max-w-md leading-relaxed">
+                <p className="text-xs text-[#667085] max-w-md leading-relaxed">
                   El analizador extrae únicamente datos presentes en tu archivo, explica cláusulas
                   en lenguaje claro, señala posibles ausencias y prepara tu lista de preguntas para
                   el banco, abogado o notario.
@@ -1660,37 +1656,37 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
               </div>
             ) : (
               <div className="space-y-5">
-                <div className="border-b border-slate-100 pb-3 flex items-center justify-between gap-2">
+                <div className="border-b border-[#EAECF0] pb-3 flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-semibold text-[#0E7C5B]">
+                    <div className="text-xs font-semibold text-[#0C7A59]">
                       {docResult.documentTypeLabel}
                     </div>
-                    <h3 className="font-display text-lg font-bold text-[#0B1B32]">
+                    <h3 className="font-display text-lg font-bold text-[#0C192C]">
                       Resumen y hallazgos del documento
                     </h3>
                   </div>
                 </div>
 
-                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#344054] leading-relaxed">
                   {docResult.documentSummary}
                 </p>
 
                 {docResult.extractedFacts.length > 0 && (
                   <div className="space-y-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <h4 className="text-xs font-semibold uppercase tracking-wide text-[#667085]">
                       Hechos extraídos del documento
                     </h4>
-                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                    <div className="divide-y divide-[#EAECF0] rounded-xl border border-[#E4E7EC]">
                       {docResult.extractedFacts.map((fact, idx) => (
                         <div key={`${fact.label}-${idx}`} className="p-3 text-xs space-y-0.5">
                           <div className="flex justify-between gap-3">
-                            <span className="font-semibold text-[#0B1B32]">{fact.label}</span>
-                            <span className="font-mono text-[#0E7C5B] font-semibold">
+                            <span className="font-semibold text-[#0C192C]">{fact.label}</span>
+                            <span className="font-mono text-[#0C7A59] font-semibold">
                               {fact.value}
                             </span>
                           </div>
                           {fact.evidence && (
-                            <p className="text-[11px] text-slate-500 italic">
+                            <p className="text-[11px] text-[#667085] italic">
                               Evidencia: «{fact.evidence}»
                             </p>
                           )}
@@ -1702,17 +1698,17 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
 
                 {docResult.keyClauses.length > 0 && (
                   <div className="space-y-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <h4 className="text-xs font-semibold uppercase tracking-wide text-[#667085]">
                       Cláusulas relevantes en lenguaje claro
                     </h4>
                     <div className="space-y-2">
                       {docResult.keyClauses.map((clause, idx) => (
                         <div
                           key={`${clause.title}-${idx}`}
-                          className="rounded-xl border border-slate-200 p-3 text-xs space-y-1"
+                          className="rounded-xl border border-[#E4E7EC] p-3 text-xs space-y-1"
                         >
-                          <div className="font-semibold text-[#0B1B32]">{clause.title}</div>
-                          <p className="text-slate-600 leading-relaxed">
+                          <div className="font-semibold text-[#0C192C]">{clause.title}</div>
+                          <p className="text-[#475467] leading-relaxed">
                             {clause.plainExplanation}
                           </p>
                         </div>
@@ -1723,10 +1719,10 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
 
                 {docResult.reviewChecklist.length > 0 && (
                   <div className="space-y-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <h4 className="text-xs font-semibold uppercase tracking-wide text-[#667085]">
                       Puntos concretos a revisar con notario, abogado o banco
                     </h4>
-                    <ul className="list-disc pl-5 space-y-1 text-xs text-slate-700">
+                    <ul className="list-disc pl-5 space-y-1 text-xs text-[#344054]">
                       {docResult.reviewChecklist.map((item, idx) => (
                         <li key={idx}>{item}</li>
                       ))}
@@ -1735,11 +1731,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                 )}
 
                 {docResult.missingOrUnclear.length > 0 && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-1.5">
-                    <div className="text-xs font-semibold text-amber-950">
+                  <div className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-3.5 space-y-1.5">
+                    <div className="text-xs font-semibold text-[#7A2E0E]">
                       Elementos ausentes o poco claros en el texto aportado
                     </div>
-                    <ul className="list-disc pl-4 space-y-1 text-xs text-amber-900">
+                    <ul className="list-disc pl-4 space-y-1 text-xs text-[#7A2E0E]">
                       {docResult.missingOrUnclear.map((m, idx) => (
                         <li key={idx}>{m}</li>
                       ))}
@@ -1747,8 +1743,8 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                   </div>
                 )}
 
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-[11px] text-slate-600 leading-relaxed flex items-start gap-2">
-                  <ShieldCheck className="h-4 w-4 text-[#0B1B32] shrink-0 mt-0.5" />
+                <div className="ft-card-subtle p-3.5 text-[11px] text-[#475467] leading-relaxed flex items-start gap-2">
+                  <ShieldCheck className="h-4 w-4 text-[#0C192C] shrink-0 mt-0.5" />
                   <span>{docResult.legalBoundaryNotice}</span>
                 </div>
               </div>
@@ -1760,16 +1756,16 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
       {/* TAB 6: FINAL PURCHASE REPORT PDF & DOWNLOADS */}
       {activeTab === 'report' && (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-5">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+          <section className="ft-card p-6 sm:p-8 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#EAECF0] pb-5">
               <div className="space-y-1">
-                <div className="text-xs font-semibold text-[#0E7C5B]">
+                <div className="text-xs font-semibold text-[#0C7A59]">
                   Regenerable al instante desde tus datos reales
                 </div>
-                <h2 className="font-display text-xl font-bold text-[#0B1B32]">
+                <h2 className="font-display text-xl font-bold text-[#0C192C]">
                   Informe Final de Compra de Vivienda (PDF Editorial · 10 secciones)
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
+                <p className="text-xs sm:text-sm text-[#475467] max-w-2xl">
                   Consolida en un documento limpio y profesional tu vivienda analizada, impuestos,
                   financiación, comparativa bancaria, test de estrés, amortización anticipada,
                   viabilidad, riesgos, viviendas guardadas y el progreso de tus 9 etapas.
@@ -1778,7 +1774,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
               <button
                 type="button"
                 onClick={() => exportHomebuyerFinalReportPdf(workspace)}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0E7C5B] px-5 py-3 text-xs sm:text-sm font-semibold text-white hover:bg-[#0B664B] shrink-0"
+                className="ft-btn-accent px-5 py-3 text-xs sm:text-sm shrink-0"
               >
                 <FileDown className="h-4 w-4" />
                 Descargar Informe Final PDF
@@ -1800,7 +1796,7 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
               ].map((sec) => (
                 <div
                   key={sec}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-medium text-[#0B1B32]"
+                  className="ft-card-subtle px-3 py-2.5 font-medium text-[#0C192C]"
                 >
                   {sec}
                 </div>
@@ -1809,27 +1805,20 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
           </section>
 
           {/* Classic server-protected exports (Excel CSV, TXT checklists, classic summary PDF) */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+          <section className="ft-card p-6 space-y-4">
             <div>
-              <h3 className="font-display text-base font-bold text-[#0B1B32]">
+              <h3 className="font-display text-base font-bold text-[#0C192C]">
                 Plantillas editables y descargas adicionales del Kit
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#667085]">
                 Descarga tus hojas de trabajo en formato compatible con Excel o texto plano.
               </p>
             </div>
 
             {downloadNotice && (
-              <div
-                role={downloadNotice.type === 'error' ? 'alert' : 'status'}
-                className={`rounded-xl border px-4 py-3 text-xs ${
-                  downloadNotice.type === 'error'
-                    ? 'border-red-200 bg-red-50 text-red-900'
-                    : 'border-emerald-200 bg-emerald-50 text-emerald-950'
-                }`}
-              >
+              <StatusBanner tone={downloadNotice.type === 'error' ? 'error' : 'success'}>
                 {downloadNotice.text}
-              </div>
+              </StatusBanner>
             )}
 
             <div className="flex flex-wrap gap-3">
@@ -1837,12 +1826,12 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                 type="button"
                 disabled={downloadingFormat !== null}
                 onClick={() => void handleServerDownload('csv')}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-50"
+                className="ft-btn-secondary px-4 py-2.5 text-xs disabled:opacity-50"
               >
                 {downloadingFormat === 'csv' ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#0E7C5B]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#0C7A59]" />
                 ) : (
-                  <FileSpreadsheet className="h-4 w-4 text-[#0E7C5B]" />
+                  <FileSpreadsheet className="h-4 w-4 text-[#0C7A59]" />
                 )}
                 Plantillas Excel (CSV)
               </button>
@@ -1850,12 +1839,12 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                 type="button"
                 disabled={downloadingFormat !== null}
                 onClick={() => void handleServerDownload('txt')}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-50"
+                className="ft-btn-secondary px-4 py-2.5 text-xs disabled:opacity-50"
               >
                 {downloadingFormat === 'txt' ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-slate-600" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#475467]" />
                 ) : (
-                  <FileText className="h-4 w-4 text-slate-600" />
+                  <FileText className="h-4 w-4 text-[#475467]" />
                 )}
                 Checklists en texto (.txt)
               </button>
@@ -1863,12 +1852,12 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
                 type="button"
                 disabled={downloadingFormat !== null}
                 onClick={() => void handleServerDownload('pdf')}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-50"
+                className="ft-btn-secondary px-4 py-2.5 text-xs disabled:opacity-50"
               >
                 {downloadingFormat === 'pdf' ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-slate-600" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#475467]" />
                 ) : (
-                  <Home className="h-4 w-4 text-slate-600" />
+                  <Home className="h-4 w-4 text-[#475467]" />
                 )}
                 Cuaderno clásico de checklists (PDF)
               </button>

@@ -179,6 +179,46 @@ function requireVerifiedAuthContext(user: User | null | undefined): User {
   return user;
 }
 
+async function resolveFreshVerifiedSession(
+  user: User | null | undefined,
+  getIdTokenFn: (user: User, forceRefresh?: boolean) => Promise<string>
+): Promise<{ user: User; token: string }> {
+  if (!user) {
+    throw new BillingApiError(
+      'AUTH_REQUIRED',
+      'Inicia sesión con tu cuenta de FinanTool para continuar.',
+      401
+    );
+  }
+
+  // If the in-memory User object still says unverified, reload from Firebase Auth
+  // before blocking so users who just verified in another tab or /auth/action proceed smoothly.
+  if (!user.emailVerified && typeof user.reload === 'function') {
+    try {
+      await user.reload();
+    } catch {
+      // Keep current state if reload fails transiently; server will remain authoritative.
+    }
+  }
+
+  const verifiedUser = requireVerifiedAuthContext(user);
+
+  let token: string;
+  try {
+    // Always force-refresh the ID token before billing operations so the JWT carries
+    // the latest email_verified claim verified by Firebase Auth.
+    token = await getIdTokenFn(verifiedUser, true);
+  } catch {
+    throw new BillingApiError(
+      'AUTH_TOKEN_ERROR',
+      'No se pudo renovar tu token de sesión. Inténtalo de nuevo.',
+      401
+    );
+  }
+
+  return { user: verifiedUser, token };
+}
+
 async function parseErrorResponse(res: Response): Promise<BillingApiError> {
   let code = `HTTP_${res.status}`;
   let message =
@@ -272,12 +312,11 @@ export async function startStripeCheckout(
   product: StripeProductChoice,
   deps: BillingApiDeps = {}
 ): Promise<string> {
-  const verifiedUser = requireVerifiedAuthContext(user);
   const fetchFn = deps.fetchFn ?? fetch;
   const redirectFn = deps.redirectFn ?? defaultRedirect;
   const getIdTokenFn = deps.getIdTokenFn ?? defaultGetIdToken;
 
-  const token = await getIdTokenFn(verifiedUser, false);
+  const { token } = await resolveFreshVerifiedSession(user, getIdTokenFn);
 
   let res: Response;
   try {
@@ -320,7 +359,11 @@ export async function openStripePortal(
   hasBillingCustomer: boolean,
   deps: BillingApiDeps = {}
 ): Promise<string> {
-  const verifiedUser = requireVerifiedAuthContext(user);
+  const fetchFn = deps.fetchFn ?? fetch;
+  const redirectFn = deps.redirectFn ?? defaultRedirect;
+  const getIdTokenFn = deps.getIdTokenFn ?? defaultGetIdToken;
+
+  const { token } = await resolveFreshVerifiedSession(user, getIdTokenFn);
   if (!hasBillingCustomer && !deps.allowServerRecovery) {
     throw new BillingApiError(
       'STRIPE_CUSTOMER_NOT_FOUND',
@@ -328,12 +371,6 @@ export async function openStripePortal(
       400
     );
   }
-
-  const fetchFn = deps.fetchFn ?? fetch;
-  const redirectFn = deps.redirectFn ?? defaultRedirect;
-  const getIdTokenFn = deps.getIdTokenFn ?? defaultGetIdToken;
-
-  const token = await getIdTokenFn(verifiedUser, false);
 
   let res: Response;
   try {
@@ -375,7 +412,9 @@ export async function fetchCheckoutSessionStatus(
   sessionId: string,
   deps: BillingApiDeps = {}
 ): Promise<CheckoutSessionStatusResponse> {
-  const verifiedUser = requireVerifiedAuthContext(user);
+  const fetchFn = deps.fetchFn ?? fetch;
+  const getIdTokenFn = deps.getIdTokenFn ?? defaultGetIdToken;
+
   const cleanSessionId = sessionId.trim();
   if (!/^cs_(test|live)_[a-zA-Z0-9_]+$/.test(cleanSessionId)) {
     throw new BillingApiError(
@@ -385,9 +424,7 @@ export async function fetchCheckoutSessionStatus(
     );
   }
 
-  const fetchFn = deps.fetchFn ?? fetch;
-  const getIdTokenFn = deps.getIdTokenFn ?? defaultGetIdToken;
-  const token = await getIdTokenFn(verifiedUser, true);
+  const { token } = await resolveFreshVerifiedSession(user, getIdTokenFn);
 
   let res: Response;
   try {

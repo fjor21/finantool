@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
+  Clock,
   Cloud,
   CreditCard,
   KeyRound,
+  Loader2,
   LogOut,
   Mail,
   RefreshCw,
@@ -24,7 +27,19 @@ import {
 } from '../lib/firebase';
 import { ensureUserProfileDocument } from '../lib/firestoreSync';
 import { useAuth } from '../contexts/AuthContext';
-import { BillingApiError, openStripePortal } from '../lib/billingApi';
+import {
+  BillingApiError,
+  openStripePortal,
+  startStripeCheckout,
+  type StripeProductChoice,
+} from '../lib/billingApi';
+import {
+  clearPendingCheckoutIntent,
+  getResendCooldownRemainingSeconds,
+  peekPendingCheckoutIntent,
+  type VerificationUiStatus,
+} from '../lib/emailVerification';
+import { BrandMark } from './ui/FinanToolUI';
 
 type AuthMode = 'login' | 'register' | 'reset';
 
@@ -57,16 +72,44 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
+  const [checkoutResuming, setCheckoutResuming] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [verificationUiStatus, setVerificationUiStatus] =
+    useState<VerificationUiStatus>('idle');
+  const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
+  const [pendingProduct, setPendingProduct] =
+    useState<StripeProductChoice | null>(null);
 
   useEffect(() => {
     if (open) {
       setMode(initialMode);
       setErrorMsg(null);
       setSuccessMsg(null);
+      const pending = peekPendingCheckoutIntent();
+      setPendingProduct(pending?.product ?? null);
+      if (user) {
+        setVerificationUiStatus(emailVerified ? 'verified' : 'pending');
+      } else {
+        setVerificationUiStatus('idle');
+      }
     }
-  }, [open, initialMode]);
+  }, [open, initialMode, user?.uid, emailVerified]);
+
+  useEffect(() => {
+    if (!open || !user) return;
+    if (emailVerified) {
+      setVerificationUiStatus('verified');
+      return;
+    }
+    const key = user.uid || user.email;
+    const syncCooldown = () => {
+      setResendCooldownSeconds(getResendCooldownRemainingSeconds(key));
+    };
+    syncCooldown();
+    const interval = window.setInterval(syncCooldown, 1000);
+    return () => window.clearInterval(interval);
+  }, [open, user, emailVerified, verificationUiStatus]);
 
   useEffect(() => {
     if (!open) return;
@@ -87,6 +130,37 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSuccessMsg(null);
   };
 
+  const resumePendingCheckout = async (
+    targetUser = user,
+    product = pendingProduct
+  ) => {
+    if (!targetUser || !product || checkoutResuming) return;
+    const alreadyOwned =
+      (product === 'premium' && entitlements.activePlan === 'premium') ||
+      (product === 'kit' && entitlements.hasPurchasedKit);
+    if (alreadyOwned) {
+      clearPendingCheckoutIntent();
+      setPendingProduct(null);
+      onClose();
+      return;
+    }
+
+    setErrorMsg(null);
+    setCheckoutResuming(true);
+    try {
+      clearPendingCheckoutIntent();
+      setPendingProduct(null);
+      await startStripeCheckout(targetUser, product);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof BillingApiError
+          ? err.message
+          : 'No se pudo continuar hacia Stripe Checkout. Inténtalo desde Planes y Precios.'
+      );
+      setCheckoutResuming(false);
+    }
+  };
+
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -101,15 +175,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const signedUser = await loginWithEmail(email, password);
       await ensureUserProfileDocument(signedUser);
+      const reloaded = (await refreshAuthUser()) ?? signedUser;
       setPassword('');
-      if (signedUser.emailVerified) {
+      if (reloaded.emailVerified) {
+        setVerificationUiStatus('verified');
+        const pending = peekPendingCheckoutIntent();
+        if (pending) {
+          await resumePendingCheckout(reloaded, pending.product);
+          return;
+        }
         onClose();
       } else {
+        setVerificationUiStatus('pending');
         setSuccessMsg(
-          'Sesión iniciada. Verifica tu correo electrónico para activar la sincronización en la nube.'
+          'Sesión iniciada. Tu correo está pendiente de verificación para activar pagos y sincronización en la nube.'
         );
       }
     } catch (err) {
+      setVerificationUiStatus('error');
       setErrorMsg(translateFirebaseAuthError(err));
     } finally {
       setSubmitting(false);
@@ -139,10 +222,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const createdUser = await registerWithEmail(email, password, displayName);
       await ensureUserProfileDocument(createdUser, displayName);
       setPassword('');
+      setVerificationUiStatus('email_sent');
+      setResendCooldownSeconds(
+        getResendCooldownRemainingSeconds(createdUser.uid || createdUser.email)
+      );
       setSuccessMsg(
-        'Cuenta creada. Hemos enviado un enlace de verificación a tu correo para activar la sincronización en la nube.'
+        `Correo de verificación enviado a ${createdUser.email}. Ábrelo para confirmar tu cuenta y continuar sin cerrar sesión.`
       );
     } catch (err) {
+      setVerificationUiStatus('error');
       setErrorMsg(translateFirebaseAuthError(err));
     } finally {
       setSubmitting(false);
@@ -179,6 +267,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const googleUser = await loginWithGoogle();
       await ensureUserProfileDocument(googleUser);
+      const reloaded = (await refreshAuthUser()) ?? googleUser;
+      if (reloaded.emailVerified) {
+        const pending = peekPendingCheckoutIntent();
+        if (pending) {
+          await resumePendingCheckout(reloaded, pending.product);
+          return;
+        }
+      }
       onClose();
     } catch (err) {
       setErrorMsg(translateFirebaseAuthError(err));
@@ -188,15 +284,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   const handleResendVerification = async () => {
+    if (submitting || resendCooldownSeconds > 0) return;
     setErrorMsg(null);
     setSuccessMsg(null);
     setSubmitting(true);
     try {
-      await resendVerificationEmail();
+      const res = await resendVerificationEmail();
+      setResendCooldownSeconds(res.cooldownSeconds);
+      setVerificationUiStatus('email_sent');
       setSuccessMsg(
-        'Correo de verificación reenviado. Revisa tu bandeja de entrada o correo no deseado.'
+        'Correo de verificación enviado de nuevo. Revisa tu bandeja de entrada o la carpeta de correo no deseado.'
       );
     } catch (err) {
+      setVerificationUiStatus('error');
       setErrorMsg(translateFirebaseAuthError(err));
     } finally {
       setSubmitting(false);
@@ -210,15 +310,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const reloaded = await refreshAuthUser();
       if (reloaded?.emailVerified) {
+        setVerificationUiStatus('verified');
+        const pending = peekPendingCheckoutIntent();
+        if (pending) {
+          setSuccessMsg(
+            'Correo verificado correctamente. Redirigiendo automáticamente para continuar con tu compra...'
+          );
+          await resumePendingCheckout(reloaded, pending.product);
+          return;
+        }
         setSuccessMsg(
-          'Correo verificado correctamente. Tus escenarios y checklists ya se sincronizan con la nube.'
+          'Correo verificado correctamente. Tu sesión y tus permisos ya están actualizados.'
         );
       } else {
+        setVerificationUiStatus('pending');
         setErrorMsg(
-          'Tu correo todavía figura como pendiente de verificación. Abre el enlace recibido y vuelve a comprobar.'
+          'Tu correo todavía figura como pendiente de verificación. Abre el enlace recibido y vuelve a comprobar sin cerrar sesión.'
         );
       }
     } catch (err) {
+      setVerificationUiStatus('error');
       setErrorMsg(translateFirebaseAuthError(err));
     } finally {
       setSubmitting(false);
@@ -230,6 +341,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSuccessMsg(null);
     setSubmitting(true);
     try {
+      clearPendingCheckoutIntent();
       await logoutAccount();
       onClose();
     } catch (err) {
@@ -242,14 +354,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleOpenBillingPortal = async () => {
     const canTryPortal =
       billingAccount.hasBillingCustomer || entitlements.activePlan === 'premium';
-    if (!user || !emailVerified || !canTryPortal || portalLoading) {
+    if (!user || !canTryPortal || portalLoading) {
       return;
     }
     setErrorMsg(null);
     setSuccessMsg(null);
     setPortalLoading(true);
     try {
-      await openStripePortal(user, billingAccount.hasBillingCustomer, {
+      let portalUser = user;
+      if (!emailVerified) {
+        const reloaded = await refreshAuthUser();
+        if (reloaded) {
+          portalUser = reloaded;
+        }
+      }
+      if (!portalUser.emailVerified) {
+        setVerificationUiStatus('pending');
+        setErrorMsg(
+          'Verifica primero tu correo electrónico antes de abrir el portal de facturación.'
+        );
+        setPortalLoading(false);
+        return;
+      }
+      await openStripePortal(portalUser, billingAccount.hasBillingCustomer, {
         allowServerRecovery: true,
       });
     } catch (err) {
@@ -272,9 +399,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  const verificationBadgeMeta = emailVerified
+    ? {
+        label: 'Verificado',
+        className: 'border border-[#BCE3D6] bg-[#ECF7F3] text-[#0C7A59]',
+      }
+    : verificationUiStatus === 'email_sent'
+      ? {
+          label: 'Correo enviado',
+          className: 'border border-sky-200 bg-sky-50 text-sky-900',
+        }
+      : verificationUiStatus === 'error'
+        ? {
+            label: 'Error de verificación',
+            className: 'border border-[#F4C7C3] bg-[#FEF3F2] text-[#B42318]',
+          }
+        : {
+            label: 'Pendiente de verificación',
+            className: 'border border-[#F5D6A7] bg-[#FFFAEB] text-[#B54708]',
+          };
+
+  const pendingProductLabel =
+    pendingProduct === 'premium'
+      ? 'FinanTool Premium (7,99 €/mes)'
+      : pendingProduct === 'kit'
+        ? 'Homebuyer Kit (29 € pago único)'
+        : null;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C192C]/45 backdrop-blur-[2px] p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
@@ -282,16 +436,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl">
+      <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-xl border border-[#E4E7EC] bg-white shadow-[var(--ft-shadow-modal)]">
         {/* Cabecera */}
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6 sm:py-5">
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-[#0E7C5B]">
-              Cuenta FinanTool
-            </p>
+        <div className="flex items-start justify-between gap-4 border-b border-[#E4E7EC] px-5 py-4 sm:px-6 sm:py-5">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <BrandMark size="sm" />
+              <p className="ft-kicker">Cuenta FinanTool</p>
+            </div>
             <h2
               id="auth-modal-title"
-              className="font-display text-xl font-bold text-[#0B1B32]"
+              className="font-display text-xl font-bold text-[#0C192C]"
             >
               {user
                 ? 'Tu cuenta y sincronización'
@@ -306,7 +461,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Cerrar ventana de cuenta"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[#0B1B32] transition-colors"
+            className="rounded-lg p-1.5 text-[#98A2B3] hover:bg-[#F2F4F7] hover:text-[#0C192C] transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
@@ -314,13 +469,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         <div className="p-5 sm:p-6 space-y-5">
           {contextMessage && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700 leading-relaxed">
+            <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F8FA] p-3.5 text-xs text-[#475467] leading-relaxed">
               {contextMessage}
             </div>
           )}
 
           {!isFirebaseConfigured && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
+            <div className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-3.5 text-xs text-[#7A2E0E]">
               La configuración de Firebase no está disponible en este entorno. Las calculadoras siguen funcionando localmente.
             </div>
           )}
@@ -328,9 +483,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {errorMsg && (
             <div
               role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 p-3.5 flex items-start gap-2.5 text-xs text-red-900"
+              className="rounded-xl border border-[#F4C7C3] bg-[#FEF3F2] p-3.5 flex items-start gap-2.5 text-xs text-[#7A271A]"
             >
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-700" />
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-[#B42318]" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -338,9 +493,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {successMsg && (
             <div
               role="status"
-              className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 flex items-start gap-2.5 text-xs text-emerald-950"
+              className="rounded-xl border border-[#BCE3D6] bg-[#ECF7F3] p-3.5 flex items-start gap-2.5 text-xs text-[#0B3B2C]"
             >
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#0E7C5B]" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#0C7A59]" />
               <span>{successMsg}</span>
             </div>
           )}
@@ -348,80 +503,108 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {user ? (
             <div className="space-y-5">
               {/* Perfil actual */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F8FA] p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#0B1B32] truncate">
+                    <div className="text-sm font-bold text-[#0C192C] truncate">
                       {cloudProfile?.displayName ||
                         user.displayName ||
                         'Usuario FinanTool'}
                     </div>
-                    <div className="text-xs text-slate-600 truncate">
+                    <div className="text-xs text-[#667085] truncate">
                       {user.email}
                     </div>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold shrink-0 ${
-                      emailVerified
-                        ? 'bg-emerald-100 text-[#0E7C5B]'
-                        : 'bg-amber-100 text-amber-900'
-                    }`}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold shrink-0 ${verificationBadgeMeta.className}`}
                   >
                     {emailVerified ? (
-                      <>
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        Verificada
-                      </>
+                      <ShieldCheck className="h-3.5 w-3.5" />
                     ) : (
-                      'Pendiente verificar'
+                      <Clock className="h-3.5 w-3.5" />
                     )}
+                    {verificationBadgeMeta.label}
                   </span>
                 </div>
 
                 {!emailVerified ? (
-                  <div className="border-t border-slate-200 pt-3 space-y-2.5">
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      Para proteger tus datos, la sincronización en la nube se activa al verificar tu correo electrónico. Mientras tanto, todo sigue guardándose localmente en este navegador.
+                  <div className="border-t border-[#E4E7EC] pt-3 space-y-2.5">
+                    <p className="text-xs text-[#475467] leading-relaxed">
+                      {verificationUiStatus === 'email_sent'
+                        ? `Hemos enviado un enlace de verificación a ${user.email}. Al pulsarlo volverás automáticamente a FinanTool; también puedes comprobarlo aquí sin cerrar sesión.`
+                        : 'Para activar los pagos en Stripe y la sincronización en la nube, confirma tu correo electrónico mediante el enlace enviado a tu bandeja de entrada. No necesitas cerrar sesión.'}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        disabled={submitting}
+                        disabled={submitting || checkoutResuming}
                         onClick={handleCheckVerification}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B664B] disabled:opacity-50"
+                        className="ft-btn-accent px-3 py-1.5 text-xs disabled:opacity-50"
                       >
-                        <RefreshCw className="h-3.5 w-3.5" />
+                        {submitting ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3.5 w-3.5" />
+                        )}
                         Ya verifiqué mi correo
                       </button>
                       <button
                         type="button"
-                        disabled={submitting}
+                        disabled={
+                          submitting ||
+                          checkoutResuming ||
+                          resendCooldownSeconds > 0
+                        }
                         onClick={handleResendVerification}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#0B1B32] hover:bg-slate-50 disabled:opacity-50"
+                        className="ft-btn-secondary px-3 py-1.5 text-xs disabled:opacity-50"
                       >
                         <Mail className="h-3.5 w-3.5" />
-                        Reenviar enlace
+                        {resendCooldownSeconds > 0
+                          ? `Reenviar (${resendCooldownSeconds}s)`
+                          : 'Reenviar enlace'}
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="border-t border-slate-200 pt-3 flex items-start gap-2 text-xs text-slate-600">
-                    <Cloud className="h-4 w-4 text-[#0E7C5B] shrink-0 mt-0.5" />
-                    <span>
-                      Tu correo está verificado. La sincronización en la nube se habilita automáticamente con Premium (escenarios) y Kit de Compra (checklists).
-                    </span>
+                  <div className="border-t border-[#E4E7EC] pt-3 space-y-3">
+                    <div className="flex items-start gap-2 text-xs text-[#475467]">
+                      <Cloud className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
+                      <span>
+                        Tu correo está verificado. Ya puedes contratar planes con Stripe, abrir el portal de facturación y sincronizar tus datos en la nube.
+                      </span>
+                    </div>
+                    {pendingProductLabel && (
+                      <button
+                        type="button"
+                        disabled={checkoutResuming}
+                        onClick={() => void resumePendingCheckout()}
+                        className="ft-btn-accent w-full px-3.5 py-2 text-xs disabled:opacity-60"
+                      >
+                        {checkoutResuming ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Abriendo Stripe Checkout...
+                          </>
+                        ) : (
+                          <>
+                            Continuar con {pendingProductLabel}
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
 
               {/* Estado de acceso comercial */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600 space-y-2.5">
+              <div className="rounded-xl border border-[#E4E7EC] bg-white p-4 text-xs text-[#475467] space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-[#0B1B32]">
+                  <span className="font-semibold text-[#0C192C]">
                     Estado comercial verificado
                   </span>
                   {entitlementsStatus === 'loading' && (
-                    <span className="text-[11px] text-slate-400">Comprobando...</span>
+                    <span className="text-[11px] text-[#98A2B3]">Comprobando...</span>
                   )}
                 </div>
 
@@ -431,8 +614,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <span
                       className={`font-semibold ${
                         entitlements.activePlan === 'premium'
-                          ? 'text-[#0E7C5B]'
-                          : 'text-slate-500'
+                          ? 'text-[#0C7A59]'
+                          : 'text-[#667085]'
                       }`}
                     >
                       {entitlements.activePlan === 'premium' ? 'Activa' : 'Plan Gratis'}
@@ -443,8 +626,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <span
                       className={`font-semibold ${
                         entitlements.hasPurchasedKit
-                          ? 'text-[#0E7C5B]'
-                          : 'text-slate-500'
+                          ? 'text-[#0C7A59]'
+                          : 'text-[#667085]'
                       }`}
                     >
                       {entitlements.hasPurchasedKit ? 'Adquirido' : 'No adquirido'}
@@ -453,7 +636,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
 
                 {billingAccount.cancelAtPeriodEnd && entitlements.activePlan === 'premium' && (
-                  <p className="text-[11px] text-amber-800">
+                  <p className="text-[11px] text-[#B54708]">
                     Tu suscripción tiene cancelación programada al finalizar el periodo actual.
                   </p>
                 )}
@@ -465,9 +648,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     type="button"
                     disabled={portalLoading || submitting}
                     onClick={handleOpenBillingPortal}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-100 disabled:opacity-50 transition-colors"
+                    className="ft-btn-secondary w-full px-3.5 py-2 text-xs disabled:opacity-50"
                   >
-                    <CreditCard className="h-3.5 w-3.5 text-[#0E7C5B]" />
+                    <CreditCard className="h-3.5 w-3.5 text-[#0C7A59]" />
                     {portalLoading
                       ? 'Abriendo portal de Stripe...'
                       : 'Gestionar suscripción y facturación'}
@@ -479,8 +662,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   type="button"
                   onClick={handleLogout}
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors disabled:opacity-50"
+                  disabled={submitting || checkoutResuming}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-semibold text-[#B42318] hover:bg-[#FEF3F2] transition-colors disabled:opacity-50"
                 >
                   <LogOut className="h-4 w-4" />
                   Cerrar sesión
@@ -488,7 +671,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-lg bg-[#0B1B32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] transition-colors"
+                  className="ft-btn-primary px-4 py-2 text-xs"
                 >
                   Continuar
                 </button>
@@ -498,14 +681,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <>
               {/* Selector de pestaña Iniciar sesión / Crear cuenta */}
               {mode !== 'reset' && (
-                <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                <div className="grid grid-cols-2 rounded-lg bg-[#F2F4F7] p-1 text-xs font-semibold">
                   <button
                     type="button"
                     onClick={() => switchMode('login')}
-                    className={`rounded-lg py-2 transition-colors ${
+                    className={`rounded-md py-2 transition-colors ${
                       mode === 'login'
-                        ? 'bg-white text-[#0B1B32] shadow-2xs'
-                        : 'text-slate-600 hover:text-[#0B1B32]'
+                        ? 'bg-white text-[#0C192C] ring-1 ring-[#E4E7EC]'
+                        : 'text-[#667085] hover:text-[#0C192C]'
                     }`}
                   >
                     Iniciar sesión
@@ -513,10 +696,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <button
                     type="button"
                     onClick={() => switchMode('register')}
-                    className={`rounded-lg py-2 transition-colors ${
+                    className={`rounded-md py-2 transition-colors ${
                       mode === 'register'
-                        ? 'bg-white text-[#0B1B32] shadow-2xs'
-                        : 'text-slate-600 hover:text-[#0B1B32]'
+                        ? 'bg-white text-[#0C192C] ring-1 ring-[#E4E7EC]'
+                        : 'text-[#667085] hover:text-[#0C192C]'
                     }`}
                   >
                     Crear cuenta
@@ -529,7 +712,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="auth-login-email"
-                      className="block text-xs font-medium text-[#0B1B32]"
+                      className="block text-xs font-medium text-[#0C192C]"
                     >
                       Correo electrónico
                     </label>
@@ -540,21 +723,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="tu@correo.es"
-                      className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/30"
+                      className="w-full rounded-lg border border-[#D0D5DD] px-3.5 py-2.5 text-sm text-[#0C192C] focus:border-[#0C192C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/15 transition-colors"
                     />
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <label
                         htmlFor="auth-login-password"
-                        className="block text-xs font-medium text-[#0B1B32]"
+                        className="block text-xs font-medium text-[#0C192C]"
                       >
                         Contraseña
                       </label>
                       <button
                         type="button"
                         onClick={() => switchMode('reset')}
-                        className="text-xs font-medium text-[#0E7C5B] hover:underline"
+                        className="text-xs font-medium text-[#0C7A59] hover:underline"
                       >
                         ¿Olvidaste tu contraseña?
                       </button>
@@ -566,13 +749,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/30"
+                      className="w-full rounded-lg border border-[#D0D5DD] px-3.5 py-2.5 text-sm text-[#0C192C] focus:border-[#0C192C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/15 transition-colors"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={submitting || !isFirebaseConfigured}
-                    className="w-full rounded-lg bg-[#0B1B32] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#162D4C] transition-colors disabled:opacity-50"
+                    className="ft-btn-primary w-full px-4 py-2.5 text-sm disabled:opacity-50"
                   >
                     {submitting ? 'Accediendo...' : 'Entrar en mi cuenta'}
                   </button>
@@ -584,7 +767,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="auth-register-name"
-                      className="block text-xs font-medium text-[#0B1B32]"
+                      className="block text-xs font-medium text-[#0C192C]"
                     >
                       Nombre
                     </label>
@@ -596,13 +779,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="Ej. Laura García"
-                      className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/30"
+                      className="w-full rounded-lg border border-[#D0D5DD] px-3.5 py-2.5 text-sm text-[#0C192C] focus:border-[#0C192C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/15 transition-colors"
                     />
                   </div>
                   <div className="space-y-1.5">
                     <label
                       htmlFor="auth-register-email"
-                      className="block text-xs font-medium text-[#0B1B32]"
+                      className="block text-xs font-medium text-[#0C192C]"
                     >
                       Correo electrónico
                     </label>
@@ -613,13 +796,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="tu@correo.es"
-                      className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/30"
+                      className="w-full rounded-lg border border-[#D0D5DD] px-3.5 py-2.5 text-sm text-[#0C192C] focus:border-[#0C192C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/15 transition-colors"
                     />
                   </div>
                   <div className="space-y-1.5">
                     <label
                       htmlFor="auth-register-password"
-                      className="block text-xs font-medium text-[#0B1B32]"
+                      className="block text-xs font-medium text-[#0C192C]"
                     >
                       Contraseña (mínimo 6 caracteres)
                     </label>
@@ -630,18 +813,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/30"
+                      className="w-full rounded-lg border border-[#D0D5DD] px-3.5 py-2.5 text-sm text-[#0C192C] focus:border-[#0C192C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/15 transition-colors"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={submitting || !isFirebaseConfigured}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0B664B] transition-colors disabled:opacity-50"
+                    className="ft-btn-accent w-full px-4 py-2.5 text-sm disabled:opacity-50"
                   >
                     <UserCheck className="h-4 w-4" />
                     {submitting ? 'Creando cuenta...' : 'Crear cuenta y guardar en la nube'}
                   </button>
-                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                  <p className="text-[11px] text-[#667085] leading-relaxed">
                     Te enviaremos un correo de verificación. Todas las calculadoras gratuitas siguen disponibles sin necesidad de registro.
                   </p>
                 </form>
@@ -649,13 +832,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               {mode === 'reset' && (
                 <form onSubmit={handleResetSubmit} className="space-y-4">
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-[#475467] leading-relaxed">
                     Introduce tu correo electrónico y te enviaremos un enlace seguro para elegir una nueva contraseña.
                   </p>
                   <div className="space-y-1.5">
                     <label
                       htmlFor="auth-reset-email"
-                      className="block text-xs font-medium text-[#0B1B32]"
+                      className="block text-xs font-medium text-[#0C192C]"
                     >
                       Correo electrónico
                     </label>
@@ -666,21 +849,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="tu@correo.es"
-                      className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/30"
+                      className="w-full rounded-lg border border-[#D0D5DD] px-3.5 py-2.5 text-sm text-[#0C192C] focus:border-[#0C192C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/15 transition-colors"
                     />
                   </div>
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
                       onClick={() => switchMode('login')}
-                      className="rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="ft-btn-secondary px-4 py-2.5 text-xs"
                     >
                       Volver
                     </button>
                     <button
                       type="submit"
                       disabled={submitting || !isFirebaseConfigured}
-                      className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-[#0B1B32] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#162D4C] disabled:opacity-50"
+                      className="ft-btn-primary flex-1 px-4 py-2.5 text-xs disabled:opacity-50"
                     >
                       <KeyRound className="h-3.5 w-3.5" />
                       {submitting ? 'Enviando...' : 'Enviar enlace de recuperación'}
@@ -692,18 +875,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {mode !== 'reset' && (
                 <>
                   <div className="relative flex items-center py-1">
-                    <div className="flex-grow border-t border-slate-200" />
-                    <span className="mx-3 text-[11px] font-medium text-slate-400">
+                    <div className="flex-grow border-t border-[#E4E7EC]" />
+                    <span className="mx-3 text-[11px] font-medium text-[#98A2B3]">
                       o bien
                     </span>
-                    <div className="flex-grow border-t border-slate-200" />
+                    <div className="flex-grow border-t border-[#E4E7EC]" />
                   </div>
 
                   <button
                     type="button"
                     disabled={submitting || !isFirebaseConfigured}
                     onClick={handleGoogleSignIn}
-                    className="w-full inline-flex items-center justify-center gap-2.5 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors disabled:opacity-50"
+                    className="ft-btn-secondary w-full px-4 py-2.5 text-xs disabled:opacity-50"
                   >
                     <svg
                       className="h-4 w-4"

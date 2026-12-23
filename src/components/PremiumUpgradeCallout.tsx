@@ -10,44 +10,50 @@ interface PremiumUpgradeCalloutProps {
 
 export const PremiumUpgradeCallout: React.FC<PremiumUpgradeCalloutProps> = ({
   onNavigate,
-  contextLabel = '¿Comparando varias viviendas o escenarios de tipo fijo y mixto?',
+  contextLabel = '¿Comparando varias viviendas o preparando tu oferta hipotecaria?',
 }) => {
   const { entitlements } = useAuth();
   const isPremium =
     entitlements.source === 'stripe_verified' &&
     entitlements.activePlan === 'premium';
+  const hasKit =
+    entitlements.source === 'stripe_verified' &&
+    entitlements.hasPurchasedKit === true;
 
   return (
-    <aside className="rounded-2xl border border-slate-200 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <aside className="ft-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="space-y-1 max-w-2xl">
-        <p className="text-xs font-medium text-[#0E7C5B]">
+        <p className="ft-kicker">
           {isPremium
             ? 'FinanTool Premium · Activo en tu cuenta'
-            : 'FinanTool Premium · 7,99 €/mes'}
+            : 'Herramientas avanzadas · Premium (7,99 €/mes) y Homebuyer Kit (29 €)'}
         </p>
-        <h3 className="font-display text-sm sm:text-base font-semibold text-[#0B1B32]">
+        <h3 className="font-display text-sm sm:text-base font-semibold text-[#0C192C]">
           {contextLabel}
         </h3>
-        <p className="text-xs text-slate-600 leading-relaxed">
-          Guarda y compara hasta 5 pisos en paralelo, conserva tu historial sincronizado en la nube
-          y exporta tus escenarios en CSV compatible con Excel sin interrumpir tus cálculos gratuitos.
+        <p className="text-xs text-[#475467] leading-relaxed">
+          Con <strong className="text-[#0C192C]">Premium</strong> comparas hasta 5 pisos en
+          paralelo, proyectas tu patrimonio a 20 años y usas el Asistente IA. Con el{' '}
+          <strong className="text-[#0C192C]">Homebuyer Kit</strong> (pago único) analizas ofertas
+          bancarias, pruebas estrés de tipos, revisas arras/FEIN y descargas un Informe PDF de 10
+          secciones.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2.5 shrink-0">
         <button
           type="button"
-          onClick={() => onNavigate('comparador')}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0B1B32] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#162D4C] transition-colors whitespace-nowrap min-h-[40px]"
+          onClick={() => onNavigate(hasKit ? 'kit' : 'precios')}
+          className="ft-btn-primary px-4 py-2.5 text-xs whitespace-nowrap min-h-[38px]"
         >
-          {isPremium ? 'Abrir comparador' : 'Ver comparador Premium'}
+          {hasKit ? 'Abrir Homebuyer Kit' : 'Comparar planes'}
           <ArrowRight className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
-          onClick={() => onNavigate('precios')}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-[#F8FAFC] px-4 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-100 transition-colors whitespace-nowrap min-h-[40px]"
+          onClick={() => onNavigate(isPremium ? 'finanzas' : 'kit')}
+          className="ft-btn-secondary px-4 py-2.5 text-xs whitespace-nowrap min-h-[38px]"
         >
-          Ver planes
+          {isPremium ? 'Ir a Finanzas Premium' : 'Ver Homebuyer Kit'}
         </button>
       </div>
     </aside>

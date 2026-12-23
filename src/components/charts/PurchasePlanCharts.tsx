@@ -79,14 +79,14 @@ export const PurchasePlanSavingsChart: React.FC<
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-4 text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-[#475467]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#0E7C5B]" />
+            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#0C7A59]" />
             Ritmo actual
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-3.5 bg-[#0B1B32]" />
+            <span className="inline-block h-0.5 w-3.5 bg-[#0C192C]" />
             Sin rentabilidad
           </span>
           {canViewAdvanced && (
@@ -96,24 +96,24 @@ export const PurchasePlanSavingsChart: React.FC<
                 Acelerado (+20 %)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-3.5 border-t-2 border-dotted border-slate-400" />
+                <span className="inline-block h-0.5 w-3.5 border-t-2 border-dotted border-[#98A2B3]" />
                 Conservador (-15 %)
               </span>
             </>
           )}
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-amber-700" />
+            <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#B54708]" />
             Objetivo ({formatEUR(targetAmount)})
           </span>
         </div>
 
-        <div className="font-mono tabular-nums text-[#0B1B32]">
+        <div className="font-mono tabular-nums text-[#0C192C]">
           Mes {activePoint.month} ({activePoint.label}):{' '}
-          <span className="font-semibold text-[#0E7C5B]">
+          <span className="font-semibold text-[#0C7A59]">
             {formatEUR(activePoint.baselineBalance)}
           </span>
           {canViewAdvanced && (
-            <span className="text-slate-500">
+            <span className="text-[#667085]">
               {' '}
               · +20 %: {formatEUR(activePoint.acceleratedBalance)}
             </span>
@@ -141,8 +141,8 @@ export const PurchasePlanSavingsChart: React.FC<
       >
         <defs>
           <linearGradient id="planSavingsArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0E7C5B" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#0E7C5B" stopOpacity="0.01" />
+            <stop offset="0%" stopColor="#0C7A59" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#0C7A59" stopOpacity="0.01" />
           </linearGradient>
         </defs>
 
@@ -156,14 +156,14 @@ export const PurchasePlanSavingsChart: React.FC<
                 x2={width - padRight}
                 y1={y}
                 y2={y}
-                stroke="#E2E8F0"
+                stroke="#EAECF0"
                 strokeDasharray={tick === 0 ? undefined : '3 3'}
               />
               <text
                 x={padLeft - 8}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-slate-400 text-[10px] font-mono"
+                className="fill-[#98A2B3] text-[10px] font-mono"
               >
                 {formatEUR(val)}
               </text>
@@ -178,7 +178,7 @@ export const PurchasePlanSavingsChart: React.FC<
             x2={xForMonth(m)}
             y1={padTop}
             y2={padTop + plotH}
-            stroke="#F1F5F9"
+            stroke="#F2F4F7"
             strokeWidth={1}
           />
         ))}
@@ -189,7 +189,7 @@ export const PurchasePlanSavingsChart: React.FC<
             x2={width - padRight}
             y1={targetY}
             y2={targetY}
-            stroke="#B45309"
+            stroke="#B54708"
             strokeWidth={1.5}
             strokeDasharray="5 4"
           />
@@ -202,7 +202,7 @@ export const PurchasePlanSavingsChart: React.FC<
             <path
               d={conservativePath}
               fill="none"
-              stroke="#94A3B8"
+              stroke="#98A2B3"
               strokeWidth={1.6}
               strokeDasharray="3 3"
             />
@@ -219,14 +219,14 @@ export const PurchasePlanSavingsChart: React.FC<
         <path
           d={contributedPath}
           fill="none"
-          stroke="#0B1B32"
+          stroke="#0C192C"
           strokeWidth={1.5}
           strokeDasharray="4 3"
         />
         <path
           d={baselinePath}
           fill="none"
-          stroke="#0E7C5B"
+          stroke="#0C7A59"
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -242,7 +242,7 @@ export const PurchasePlanSavingsChart: React.FC<
               cx={xForMonth(m)}
               cy={yForVal(pt.baselineBalance)}
               r={3.5}
-              fill="#0E7C5B"
+              fill="#0C7A59"
               stroke="#FFFFFF"
               strokeWidth={1.5}
             />
@@ -255,14 +255,14 @@ export const PurchasePlanSavingsChart: React.FC<
           x2={xForMonth(activePoint.month)}
           y1={padTop}
           y2={padTop + plotH}
-          stroke="#CBD5E1"
+          stroke="#D0D5DD"
           strokeWidth={1}
         />
         <circle
           cx={xForMonth(activePoint.month)}
           cy={yForVal(activePoint.baselineBalance)}
           r={4.5}
-          fill="#0E7C5B"
+          fill="#0C7A59"
           stroke="#FFFFFF"
           strokeWidth={2}
         />
@@ -273,7 +273,7 @@ export const PurchasePlanSavingsChart: React.FC<
             x={xForMonth(m)}
             y={height - 10}
             textAnchor="middle"
-            className="fill-slate-500 text-[10px] font-mono"
+            className="fill-[#667085] text-[10px] font-mono"
           >
             {m === 0 ? 'Hoy' : `${m} m`}
           </text>

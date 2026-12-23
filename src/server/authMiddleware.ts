@@ -189,6 +189,8 @@ export function requireEmailVerified(
   res: Response,
   next: NextFunction
 ): void {
+  res.setHeader('Cache-Control', 'no-store');
+
   if (!req.auth?.uid) {
     res.status(401).json({
       error: 'Autenticación requerida.',
@@ -197,7 +199,7 @@ export function requireEmailVerified(
     return;
   }
 
-  if (!req.auth.emailVerified) {
+  if (req.auth.emailVerified !== true) {
     res.status(403).json({
       error:
         'Debes verificar tu correo electrónico antes de iniciar un pago o gestionar tu suscripción.',

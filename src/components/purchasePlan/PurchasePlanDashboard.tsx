@@ -125,21 +125,21 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
     calc.effortLevel === 'healthy'
       ? {
           label: 'Esfuerzo saludable (<= 30 %)',
-          colorClass: 'text-[#0E7C5B]',
-          boxClass: 'border-emerald-200 bg-emerald-50/70',
+          colorClass: 'text-[#0C7A59]',
+          boxClass: 'border-[#BCE3D6] bg-[#ECF7F3]',
           Icon: CheckCircle2,
         }
       : calc.effortLevel === 'caution'
         ? {
             label: 'Esfuerzo moderado (30 % - 35 %)',
-            colorClass: 'text-amber-700',
-            boxClass: 'border-amber-200 bg-amber-50/70',
+            colorClass: 'text-[#B54708]',
+            boxClass: 'border-[#F5D6A7] bg-[#FFFAEB]',
             Icon: AlertTriangle,
           }
         : {
             label: 'Esfuerzo exigente (> 35 %)',
-            colorClass: 'text-red-700',
-            boxClass: 'border-red-200 bg-red-50/70',
+            colorClass: 'text-[#B42318]',
+            boxClass: 'border-[#F5C2C0] bg-[#FEF3F2]',
             Icon: AlertCircle,
           };
 
@@ -196,21 +196,21 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
   return (
     <div className="space-y-6">
       {/* Cabecera del plan y barra de acciones */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 space-y-5">
+      <section className="ft-card p-6 sm:p-7 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-semibold text-[#0E7C5B]">
+              <span className="ft-kicker">
                 Mi plan de compra · {isPremium ? 'FinanTool Premium' : 'Plan Gratuito'}
               </span>
-              <span className="text-slate-300" aria-hidden="true">
+              <span className="text-[#D0D5DD]" aria-hidden="true">
                 |
               </span>
-              <span className="text-slate-500">{syncStatusText}</span>
+              <span className="text-[#667085]">{syncStatusText}</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32]">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0C192C]">
                 {activePlan.name}
               </h1>
               {plans.length > 1 && (
@@ -218,7 +218,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   aria-label="Seleccionar escenario de plan de compra"
                   value={activePlan.id}
                   onChange={(e) => onSelectPlan(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0B1B32]"
+                  className="rounded-lg border border-[#D0D5DD] bg-[#F7F8FA] px-3 py-1.5 text-xs font-semibold text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                 >
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -229,26 +229,26 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
               )}
             </div>
 
-            <p className="text-xs sm:text-sm text-slate-600">
+            <p className="text-xs sm:text-sm text-[#475467]">
               {activePlan.community} ·{' '}
               {activePlan.propertyType === 'second-hand'
                 ? 'Vivienda de segunda mano'
                 : 'Obra nueva'}{' '}
               · {activePlan.buyersCount === 1 ? '1 comprador' : '2 compradores'} ·
               Fecha objetivo:{' '}
-              <span className="font-mono font-medium text-[#0B1B32]">
+              <span className="font-mono font-medium text-[#0C192C]">
                 {activePlan.targetPurchaseDate}
               </span>
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onOpenWizard}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 whitespace-nowrap"
+              className="ft-btn-secondary px-3.5 py-2 text-xs whitespace-nowrap"
             >
-              <Edit3 className="h-3.5 w-3.5 text-[#0E7C5B]" />
+              <Edit3 className="h-3.5 w-3.5 text-[#0C7A59]" />
               Editar datos
             </button>
 
@@ -260,9 +260,9 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   'Datos importados desde tus calculadoras de Hipoteca, Gastos y Ahorro.'
                 );
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 whitespace-nowrap"
+              className="ft-btn-secondary px-3.5 py-2 text-xs whitespace-nowrap"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-[#0E7C5B]" />
+              <RefreshCw className="h-3.5 w-3.5 text-[#0C7A59]" />
               Sincronizar calculadoras
             </button>
 
@@ -275,15 +275,15 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                 }
                 setShowComparePanel((prev) => !prev);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
                 showComparePanel
-                  ? 'border-[#0B1B32] bg-[#0B1B32] text-white'
-                  : 'border-slate-200 bg-white text-[#0B1B32] hover:bg-slate-50'
+                  ? 'border-[#0C192C] bg-[#0C192C] text-white'
+                  : 'border-[#E4E7EC] bg-white text-[#0C192C] hover:bg-[#F7F8FA]'
               }`}
             >
               <BarChart3 className="h-3.5 w-3.5" />
               Comparar objetivos
-              {!canMultiPlan && <Lock className="h-3 w-3 text-slate-400" />}
+              {!canMultiPlan && <Lock className="h-3 w-3 text-[#98A2B3]" />}
             </button>
 
             <button
@@ -298,30 +298,30 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                 setNewScenarioPrice(activePlan.targetPropertyPrice);
                 setShowNewScenarioForm((prev) => !prev);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 whitespace-nowrap"
+              className="ft-btn-secondary px-3.5 py-2 text-xs whitespace-nowrap"
             >
-              <Plus className="h-3.5 w-3.5 text-[#0E7C5B]" />
+              <Plus className="h-3.5 w-3.5 text-[#0C7A59]" />
               Nuevo escenario
-              {!canMultiPlan && <Lock className="h-3 w-3 text-slate-400" />}
+              {!canMultiPlan && <Lock className="h-3 w-3 text-[#98A2B3]" />}
             </button>
 
             <button
               type="button"
               disabled={pdfLoading}
               onClick={onDownloadPdf}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1B32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] disabled:opacity-60 whitespace-nowrap"
+              className="ft-btn-primary px-4 py-2 text-xs disabled:opacity-60 whitespace-nowrap"
             >
-              <FileDown className="h-3.5 w-3.5 text-emerald-300" />
+              <FileDown className="h-3.5 w-3.5 text-[#6FE3B9]" />
               {pdfLoading ? 'Generando PDF...' : 'Informe PDF'}
-              {!canPdf && <Lock className="h-3 w-3 text-slate-300" />}
+              {!canPdf && <Lock className="h-3 w-3 text-[#D0D5DD]" />}
             </button>
           </div>
         </div>
 
         {/* Avisos de cuenta, reglas o feedback */}
         {!isAuthenticated && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <span className="text-slate-600">
+          <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F8FA] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="text-[#475467]">
               Estás editando en modo invitado. Crea una cuenta gratuita para guardar y
               recuperar «Mi plan de compra» desde cualquier dispositivo.
             </span>
@@ -333,7 +333,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   'Crea tu cuenta gratuita en FinanTool para guardar tu plan de compra en la nube.'
                 )
               }
-              className="font-semibold text-[#0E7C5B] hover:underline whitespace-nowrap"
+              className="font-semibold text-[#0C7A59] hover:underline whitespace-nowrap"
             >
               Guardar en mi cuenta
             </button>
@@ -341,13 +341,13 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
         )}
 
         {(syncError || pdfError || actionFeedback) && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F8FA] px-4 py-2.5 text-xs text-[#344054] flex flex-wrap items-center justify-between gap-2">
             <span>{pdfError || syncError || actionFeedback}</span>
             {actionFeedback && !canMultiPlan && (
               <button
                 type="button"
                 onClick={() => onNavigate('precios')}
-                className="font-semibold text-[#0E7C5B] hover:underline whitespace-nowrap"
+                className="font-semibold text-[#0C7A59] hover:underline whitespace-nowrap"
               >
                 Ver FinanTool Premium (7,99 €/mes)
               </button>
@@ -359,10 +359,10 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
         {showNewScenarioForm && canMultiPlan && (
           <form
             onSubmit={handleCreateScenarioSubmit}
-            className="rounded-xl border border-slate-200 bg-slate-50 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"
+            className="rounded-xl border border-[#E4E7EC] bg-[#F7F8FA] p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"
           >
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[#0B1B32]">
+              <label className="text-xs font-medium text-[#0C192C]">
                 Nombre del escenario
               </label>
               <input
@@ -371,7 +371,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                 value={newScenarioName}
                 onChange={(e) => setNewScenarioName(e.target.value)}
                 placeholder="Ej. Piso 3 dorm. zona norte"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1B32]"
+                className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
               />
             </div>
             <NumericInputField
@@ -386,14 +386,14 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="submit"
-                className="rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0B664B] whitespace-nowrap"
+                className="ft-btn-accent px-4 py-2.5 text-xs whitespace-nowrap"
               >
                 Crear y abrir
               </button>
               <button
                 type="button"
                 onClick={() => setShowNewScenarioForm(false)}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap"
+                className="ft-btn-secondary px-3 py-2.5 text-xs whitespace-nowrap"
               >
                 Cancelar
               </button>
@@ -404,13 +404,13 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
 
       {/* Panel comparador de objetivos (cuando está activo) */}
       {showComparePanel && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-5">
+        <section className="ft-card p-6 sm:p-8 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-bold text-[#0B1B32]">
+              <h2 className="font-display text-lg font-bold text-[#0C192C]">
                 Comparador de objetivos inmobiliarios
               </h2>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[#475467]">
                 Contrasta distintos precios, comunidades o porcentajes de financiación
                 en tus planes guardados.
               </p>
@@ -418,7 +418,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
             <button
               type="button"
               onClick={() => setShowComparePanel(false)}
-              className="text-xs font-semibold text-slate-500 hover:text-[#0B1B32]"
+              className="text-xs font-semibold text-[#667085] hover:text-[#0C192C]"
             >
               Cerrar comparador
             </button>
@@ -429,7 +429,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-500">
+                    <tr className="border-b border-[#E4E7EC] text-[#667085]">
                       <th className="py-2.5 pr-4 font-semibold">Escenario</th>
                       <th className="py-2.5 px-3 font-semibold text-right">Precio</th>
                       <th className="py-2.5 px-3 font-semibold text-right">
@@ -447,43 +447,43 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#EAECF0]">
                     {comparisonRows.map((row) => {
                       const isCurrent = row.planId === activePlan.id;
                       return (
                         <tr
                           key={row.planId}
-                          className={isCurrent ? 'bg-emerald-50/40' : ''}
+                          className={isCurrent ? 'bg-[#ECF7F3]/50' : ''}
                         >
                           <td className="py-3 pr-4">
-                            <div className="font-semibold text-[#0B1B32]">
+                            <div className="font-semibold text-[#0C192C]">
                               {row.name}
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-[11px] text-[#667085]">
                               {row.community} ·{' '}
                               {row.propertyType === 'second-hand'
                                 ? '2.ª mano'
                                 : 'Obra nueva'}
                             </div>
                           </td>
-                          <td className="py-3 px-3 text-right font-mono tabular-nums">
+                          <td className="py-3 px-3 text-right font-mono tabular-nums text-[#344054]">
                             {formatEUR(row.targetPropertyPrice)}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono font-semibold text-[#0B1B32] tabular-nums">
+                          <td className="py-3 px-3 text-right font-mono font-semibold text-[#0C192C] tabular-nums">
                             {formatEUR(row.totalCashNeeded)}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono tabular-nums">
+                          <td className="py-3 px-3 text-right font-mono tabular-nums text-[#344054]">
                             {row.capitalShortfall > 0
                               ? formatEUR(row.capitalShortfall)
                               : 'Cubierto'}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono tabular-nums">
+                          <td className="py-3 px-3 text-right font-mono tabular-nums text-[#344054]">
                             {row.estimatedCompletionLabel}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono font-semibold text-[#0E7C5B] tabular-nums">
+                          <td className="py-3 px-3 text-right font-mono font-semibold text-[#0C7A59] tabular-nums">
                             {formatEUR(row.estimatedMonthlyMortgagePayment, 0)}
                             {row.incomeEffortPercent !== null && (
-                              <span className="block text-[11px] text-slate-500 font-normal">
+                              <span className="block text-[11px] text-[#667085] font-normal">
                                 {formatPercentES(row.incomeEffortPercent, 1)} ing.
                               </span>
                             )}
@@ -494,7 +494,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onSelectPlan(row.planId)}
-                                  className="font-semibold text-[#0E7C5B] hover:underline"
+                                  className="font-semibold text-[#0C7A59] hover:underline"
                                 >
                                   Abrir
                                 </button>
@@ -513,7 +513,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                                     });
                                   }
                                 }}
-                                className="text-slate-500 hover:text-[#0B1B32]"
+                                className="text-[#667085] hover:text-[#0C192C]"
                               >
                                 <Copy className="h-3.5 w-3.5" />
                               </button>
@@ -522,7 +522,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                                   type="button"
                                   title="Eliminar escenario"
                                   onClick={() => onDeleteScenario(row.planId)}
-                                  className="text-slate-400 hover:text-red-600"
+                                  className="text-[#98A2B3] hover:text-[#B42318]"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -537,12 +537,12 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
               </div>
             </div>
           ) : (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="ft-card-subtle p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <div className="text-sm font-semibold text-[#0B1B32]">
+                <div className="text-sm font-semibold text-[#0C192C]">
                   Compara múltiples viviendas y presupuestos en FinanTool Premium
                 </div>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[#475467]">
                   El plan gratuito incluye 1 plan de compra completo. Con Premium (7,99 €/mes)
                   puedes crear múltiples escenarios y comparar fechas de compra y cuotas lado a lado.
                 </p>
@@ -550,7 +550,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('precios')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0B664B] whitespace-nowrap shrink-0"
+                className="ft-btn-accent px-4 py-2.5 text-xs whitespace-nowrap shrink-0"
               >
                 Activar Premium
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -562,52 +562,52 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
 
       {/* 1. Resumen principal (4 KPIs clave) */}
       <section aria-label="Resumen principal de Mi plan de compra" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-1.5">
-          <div className="text-xs text-slate-500">Precio objetivo vivienda</div>
-          <div className="font-mono text-2xl font-bold text-[#0B1B32] tabular-nums">
+        <div className="ft-card p-5 space-y-1.5">
+          <div className="text-xs text-[#667085]">Precio objetivo vivienda</div>
+          <div className="font-mono text-2xl font-bold text-[#0C192C] tabular-nums">
             {formatEUR(activePlan.targetPropertyPrice)}
           </div>
-          <div className="text-xs text-slate-500 font-mono tabular-nums">
+          <div className="text-xs text-[#667085] font-mono tabular-nums">
             Financiación {formatPercentES(calc.effectiveFinancingPercent, 0)} (
             {formatEUR(calc.loanAmount)})
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-1.5">
-          <div className="text-xs text-slate-500">Dinero total necesario</div>
-          <div className="font-mono text-2xl font-bold text-[#0B1B32] tabular-nums">
+        <div className="ft-card p-5 space-y-1.5">
+          <div className="text-xs text-[#667085]">Dinero total necesario</div>
+          <div className="font-mono text-2xl font-bold text-[#0C192C] tabular-nums">
             {formatEUR(calc.totalCashNeeded)}
           </div>
-          <div className="text-xs text-slate-500 font-mono tabular-nums">
+          <div className="text-xs text-[#667085] font-mono tabular-nums">
             Entrada {formatEUR(calc.estimatedDownPayment)} + gastos{' '}
             {formatEUR(calc.closingCosts.totalClosingCosts)}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-1.5">
-          <div className="text-xs text-slate-500">
+        <div className="ft-card p-5 space-y-1.5">
+          <div className="text-xs text-[#667085]">
             {calc.capitalShortfall > 0 ? 'Capital que falta reunir' : 'Objetivo de liquidez'}
           </div>
           <div
             className={`font-mono text-2xl font-bold tabular-nums ${
-              calc.capitalShortfall > 0 ? 'text-[#0B1B32]' : 'text-[#0E7C5B]'
+              calc.capitalShortfall > 0 ? 'text-[#0C192C]' : 'text-[#0C7A59]'
             }`}
           >
             {calc.capitalShortfall > 0
               ? formatEUR(calc.capitalShortfall)
               : 'Liquidez cubierta'}
           </div>
-          <div className="text-xs text-slate-500 font-mono tabular-nums">
+          <div className="text-xs text-[#667085] font-mono tabular-nums">
             Ahorros actuales: {formatEUR(calc.availableCapital)}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-[#0B1B32] text-white p-5 space-y-1.5">
-          <div className="text-xs text-slate-300">Fecha estimada de compra</div>
-          <div className="font-mono text-xl font-bold text-emerald-300 tabular-nums">
+        <div className="ft-card-dark p-5 space-y-1.5">
+          <div className="text-xs text-[#98A2B3]">Fecha estimada de compra</div>
+          <div className="font-mono text-xl font-bold text-[#6FE3B9] tabular-nums">
             {calc.estimatedCompletionLabel}
           </div>
-          <div className="text-xs text-slate-300">
+          <div className="text-xs text-[#D0D5DD]">
             {calc.isGoalReachedNow
               ? `Superávit disponible: ${formatEUR(calc.excessCapital)}`
               : calc.monthsToGoal !== null
@@ -619,18 +619,18 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
 
       {/* 2. Progreso de ahorro + Desglose de entrada, impuestos y gastos */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 space-y-5">
+        <section className="lg:col-span-7 ft-card p-6 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <h2 className="font-display text-lg font-bold text-[#0B1B32]">
+              <h2 className="font-display text-lg font-bold text-[#0C192C]">
                 Progreso hacia la entrada y gastos
               </h2>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[#475467]">
                 Comparativa entre tu capital líquido disponible y el efectivo total
                 necesario en notaría.
               </p>
             </div>
-            <div className="font-mono text-2xl font-bold text-[#0E7C5B] tabular-nums">
+            <div className="font-mono text-2xl font-bold text-[#0C7A59] tabular-nums">
               {formatPercentES(calc.progressPercent, 1)}
             </div>
           </div>
@@ -638,18 +638,18 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
           {/* Barra de progreso */}
           <div className="space-y-2">
             <div
-              className="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden border border-slate-200"
+              className="h-3 w-full rounded-full bg-[#F2F4F7] overflow-hidden border border-[#E4E7EC]"
               role="progressbar"
               aria-valuenow={Math.round(calc.progressPercent)}
               aria-valuemin={0}
               aria-valuemax={100}
             >
               <div
-                className="h-full bg-[#0E7C5B] transition-all duration-300"
+                className="h-full bg-[#0C7A59] transition-all duration-300"
                 style={{ width: `${Math.min(100, Math.max(0, calc.progressPercent))}%` }}
               />
             </div>
-            <div className="flex justify-between text-xs font-mono text-slate-500 tabular-nums">
+            <div className="flex justify-between text-xs font-mono text-[#667085] tabular-nums">
               <span>Reunido: {formatEUR(calc.availableCapital)}</span>
               <span>Objetivo total: {formatEUR(calc.totalCashNeeded)}</span>
             </div>
@@ -657,27 +657,27 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
 
           {/* Comparación con fecha objetivo del usuario */}
           {!calc.isGoalReachedNow && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 text-xs text-slate-700 space-y-1">
-              <div className="font-semibold text-[#0B1B32]">
+            <div className="ft-card-subtle p-4 text-xs text-[#344054] space-y-1">
+              <div className="font-semibold text-[#0C192C]">
                 Ritmo para tu fecha objetivo ({activePlan.targetPurchaseDate})
               </div>
               <p>
                 Para reunir {formatEUR(calc.totalCashNeeded)} en{' '}
-                <span className="font-mono font-semibold">
+                <span className="font-mono font-semibold text-[#0C192C]">
                   {calc.monthsUntilTargetDate} meses
                 </span>
                 , necesitas ahorrar{' '}
-                <span className="font-mono font-semibold text-[#0B1B32]">
+                <span className="font-mono font-semibold text-[#0C192C]">
                   {formatEUR(calc.requiredMonthlySavingsForTargetDate)}/mes
                 </span>
                 .{' '}
                 {calc.monthlyDeltaForTargetDate > 10 ? (
-                  <span className="text-amber-700 font-medium">
+                  <span className="text-[#B54708] font-medium">
                     Te faltan {formatEUR(calc.monthlyDeltaForTargetDate)}/mes adicionales
                     respecto a tu plan actual.
                   </span>
                 ) : (
-                  <span className="text-[#0E7C5B] font-medium">
+                  <span className="text-[#0C7A59] font-medium">
                     Tu ahorro mensual previsto ({formatEUR(calc.plannedMonthlySavings)}/mes)
                     cubre la fecha objetivo.
                   </span>
@@ -687,7 +687,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
           )}
 
           {/* Desglose estricto entrada + impuestos + gastos */}
-          <div className="border-t border-slate-100 pt-2">
+          <div className="border-t border-[#EAECF0] pt-2">
             <BreakdownRow
               label={`Entrada estimada (${formatPercentES(100 - calc.effectiveFinancingPercent, 0)})`}
               sublabel={
@@ -735,18 +735,18 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
           </div>
 
           {/* Aviso fiscal obligatorio + editor rápido */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+          <div className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-4 space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5 text-xs text-amber-950 max-w-xl">
-                <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2.5 text-xs text-[#7A2E0E] max-w-xl">
+                <AlertTriangle className="h-4 w-4 text-[#B54708] shrink-0 mt-0.5" />
                 <span>{calc.closingCosts.verificationNotice}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowTaxEditor((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1B32] hover:bg-amber-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#F5D6A7] bg-white px-3 py-1.5 text-xs font-semibold text-[#0C192C] hover:bg-[#FFFAEB] whitespace-nowrap transition-colors"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-amber-700" />
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#B54708]" />
                 Ajustar impuestos o gastos
                 <ChevronDown
                   className={`h-3.5 w-3.5 transition-transform ${
@@ -757,7 +757,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
             </div>
 
             {showTaxEditor && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-amber-200/80 pt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-[#F5D6A7]/70 pt-4">
                 <NumericInputField
                   label="Ahorros actuales"
                   value={activePlan.currentSavings}
@@ -850,12 +850,12 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
         </section>
 
         {/* 4. Capacidad de compra e hipoteca (Sistema francés) */}
-        <section className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 space-y-5">
+        <section className="lg:col-span-5 ft-card p-6 sm:p-7 space-y-5">
           <div className="space-y-1">
-            <h2 className="font-display text-lg font-bold text-[#0B1B32]">
+            <h2 className="font-display text-lg font-bold text-[#0C192C]">
               Capacidad de compra e hipoteca
             </h2>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-[#475467]">
               Cuota estimada según el sistema de amortización francés frente a tus
               ingresos netos mensuales.
             </p>
@@ -864,7 +864,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
           {/* Bloque principal cuota y esfuerzo */}
           <div className={`rounded-xl border p-4 space-y-3 ${effortStatusMeta.boxClass}`}>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-700">
+              <span className="text-xs font-medium text-[#344054]">
                 Cuota hipotecaria orientativa
               </span>
               <span
@@ -875,18 +875,18 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
               </span>
             </div>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="font-mono text-2xl font-bold text-[#0B1B32] tabular-nums">
+              <span className="font-mono text-2xl font-bold text-[#0C192C] tabular-nums">
                 {formatEUR(calc.estimatedMonthlyMortgagePayment, 2)} / mes
               </span>
-              <span className="font-mono text-sm font-semibold text-[#0B1B32] tabular-nums">
+              <span className="font-mono text-sm font-semibold text-[#0C192C] tabular-nums">
                 {calc.incomeEffortPercent !== null
                   ? `${formatPercentES(calc.incomeEffortPercent, 1)} ingresos`
                   : '—'}
               </span>
             </div>
-            <div className="text-xs text-slate-600 flex justify-between gap-2 border-t border-slate-200/60 pt-2">
+            <div className="text-xs text-[#475467] flex justify-between gap-2 border-t border-[#E4E7EC]/70 pt-2">
               <span>Ingresos netos hogar</span>
-              <span className="font-mono font-semibold text-[#0B1B32] tabular-nums">
+              <span className="font-mono font-semibold text-[#0C192C] tabular-nums">
                 {formatEUR(activePlan.monthlyNetHouseholdIncome)} / mes
               </span>
             </div>
@@ -926,7 +926,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
             />
           </div>
 
-          <div className="border-t border-slate-100 pt-2">
+          <div className="border-t border-[#EAECF0] pt-2">
             <BreakdownRow
               label="Importe del préstamo"
               value={formatEUR(calc.loanAmount)}
@@ -947,16 +947,16 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
           </div>
 
           {/* Comparación avanzada de escenarios hipotecarios (Premium) */}
-          <div className="border-t border-slate-100 pt-4 space-y-3">
+          <div className="border-t border-[#EAECF0] pt-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#667085]">
                 Escenarios de plazo y entrada
               </h3>
               {!canAdvanced && (
                 <button
                   type="button"
                   onClick={() => onNavigate('precios')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7C5B] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0C7A59] hover:underline"
                 >
                   <Lock className="h-3 w-3" />
                   Desbloquear en Premium
@@ -969,22 +969,22 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                 {calc.mortgageVariants.map((variant) => (
                   <div
                     key={variant.id}
-                    className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                    className="rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
                   >
                     <div>
-                      <div className="font-semibold text-[#0B1B32]">
+                      <div className="font-semibold text-[#0C192C]">
                         {variant.label}
                       </div>
-                      <div className="text-[11px] text-slate-500 font-mono tabular-nums">
+                      <div className="text-[11px] text-[#667085] font-mono tabular-nums">
                         Capital necesario: {formatEUR(variant.totalCashNeeded)} · Intereses:{' '}
                         {formatEUR(variant.totalInterestPaid)}
                       </div>
                     </div>
                     <div className="text-right font-mono tabular-nums shrink-0">
-                      <div className="font-bold text-[#0B1B32]">
+                      <div className="font-bold text-[#0C192C]">
                         {formatEUR(variant.monthlyPayment, 0)}/mes
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-[#667085]">
                         {variant.incomeEffortPercent !== null
                           ? formatPercentES(variant.incomeEffortPercent, 1)
                           : '—'}
@@ -994,9 +994,9 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+              <div className="ft-card-subtle p-4 text-xs text-[#475467]">
                 Compara simultáneamente hipotecas a 20, 25 y 30 años o mayor entrada
-                inicial con <span className="font-semibold text-[#0B1B32]">FinanTool Premium</span>.
+                inicial con <span className="font-semibold text-[#0C192C]">FinanTool Premium</span>.
               </div>
             )}
           </div>
@@ -1004,13 +1004,13 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
       </div>
 
       {/* 3. Proyección de ahorro a 12, 24 y 36 meses + Historial real (Premium) */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6">
+      <section className="ft-card p-6 sm:p-8 space-y-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="font-display text-lg font-bold text-[#0B1B32]">
+            <h2 className="font-display text-lg font-bold text-[#0C192C]">
               Proyección de ahorro a 12, 24 y 36 meses
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600">
+            <p className="text-xs sm:text-sm text-[#475467]">
               Evolución estimada desde tu saldo actual ({formatEUR(calc.availableCapital)}) con
               tu aportación mensual prevista.
             </p>
@@ -1052,13 +1052,13 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
             return (
               <div
                 key={milestone.label}
-                className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4 space-y-1"
+                className="ft-card-subtle p-4 space-y-1"
               >
-                <div className="text-xs text-slate-500">{milestone.label}</div>
-                <div className="font-mono text-xl font-bold text-[#0B1B32] tabular-nums">
+                <div className="text-xs text-[#667085]">{milestone.label}</div>
+                <div className="font-mono text-xl font-bold text-[#0C192C] tabular-nums">
                   {formatEUR(milestone.value)}
                 </div>
-                <div className="text-xs font-mono text-[#0E7C5B] tabular-nums">
+                <div className="text-xs font-mono text-[#0C7A59] tabular-nums">
                   {formatPercentES(pct, 1)} del objetivo total
                 </div>
               </div>
@@ -1074,13 +1074,13 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
         />
 
         {/* Historial real de evolución del ahorro (Premium) */}
-        <div className="border-t border-slate-100 pt-6 space-y-4">
+        <div className="border-t border-[#EAECF0] pt-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-[#0B1B32]">
+              <h3 className="text-sm font-semibold text-[#0C192C]">
                 Historial real de evolución del ahorro
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#667085]">
                 Registra tu saldo real mes a mes para verificar si cumples el ritmo
                 necesario hacia la firma.
               </p>
@@ -1089,7 +1089,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('precios')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0E7C5B] hover:bg-slate-50"
+                className="ft-btn-secondary px-3 py-1.5 text-xs text-[#0C7A59]"
               >
                 <Lock className="h-3.5 w-3.5" />
                 Incluido en Premium (7,99 €/mes)
@@ -1101,15 +1101,15 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
             <div className="space-y-4">
               <form
                 onSubmit={handleAddSnapshotSubmit}
-                className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end rounded-xl border border-slate-200 bg-slate-50 p-4"
+                className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end ft-card-subtle p-4"
               >
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-[#0B1B32]">Mes</label>
+                  <label className="text-xs font-medium text-[#0C192C]">Mes</label>
                   <input
                     type="month"
                     value={snapMonth}
                     onChange={(e) => setSnapMonth(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 font-mono text-xs text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </div>
                 <NumericInputField
@@ -1122,7 +1122,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   unit="EUR"
                 />
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-[#0B1B32]">
+                  <label className="text-xs font-medium text-[#0C192C]">
                     Nota opcional
                   </label>
                   <input
@@ -1131,41 +1131,41 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                     value={snapNote}
                     onChange={(e) => setSnapNote(e.target.value)}
                     placeholder="Ej. Paga extra o ajuste"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1B32]"
+                    className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-xs text-[#0C192C] focus:border-[#0C7A59] focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0B664B] whitespace-nowrap"
+                  className="ft-btn-accent px-4 py-2.5 text-xs whitespace-nowrap"
                 >
                   Registrar saldo
                 </button>
               </form>
 
               {activeSnapshots.length > 0 ? (
-                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                <div className="divide-y divide-[#EAECF0] rounded-xl border border-[#E4E7EC]">
                   {activeSnapshots.map((snap) => (
                     <div
                       key={snap.id}
                       className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"
                     >
                       <div className="flex items-center gap-3">
-                        <span className="font-mono font-semibold text-[#0B1B32]">
+                        <span className="font-mono font-semibold text-[#0C192C]">
                           {snap.monthLabel}
                         </span>
                         {snap.note && (
-                          <span className="text-slate-600">{snap.note}</span>
+                          <span className="text-[#475467]">{snap.note}</span>
                         )}
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-mono font-semibold text-[#0E7C5B] tabular-nums">
+                        <span className="font-mono font-semibold text-[#0C7A59] tabular-nums">
                           {formatEUR(snap.amountEur)}
                         </span>
                         <button
                           type="button"
                           onClick={() => void onRemoveSnapshot(snap.id)}
                           aria-label={`Eliminar registro de ${snap.monthLabel}`}
-                          className="text-slate-400 hover:text-red-600"
+                          className="text-[#98A2B3] hover:text-[#B42318]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1174,13 +1174,13 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#667085]">
                   Aún no has guardado registros mensuales de ahorro en este plan.
                 </p>
               )}
             </div>
           ) : (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+            <div className="ft-card-subtle px-4 py-3 text-xs text-[#475467]">
               Con FinanTool Premium también desbloqueas las curvas de escenario
               conservador (-15 %) y acelerado (+20 %), el historial mensual de ahorros y
               la exportación de tu informe personalizado en PDF.
@@ -1190,17 +1190,17 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
       </section>
 
       {/* 5. Próximos pasos personalizados (Free 3 básicas / Premium completo) */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-5">
+      <section className="ft-card p-6 sm:p-8 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
-            <h2 className="font-display text-lg font-bold text-[#0B1B32]">
+            <h2 className="font-display text-lg font-bold text-[#0C192C]">
               Próximos pasos recomendados
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600">
+            <p className="text-xs sm:text-sm text-[#475467]">
               Marca cada hito a medida que avanzas hacia la compra de tu vivienda.
             </p>
           </div>
-          <div className="font-mono text-xs font-semibold text-[#0B1B32] tabular-nums">
+          <div className="font-mono text-xs font-semibold text-[#0C192C] tabular-nums">
             {canFullTasks
               ? `${completedTotalCount} / ${calc.tasks.length} completadas`
               : `${completedFreeCount} / ${MAX_FREE_COMPLETED_TASKS} tareas básicas (Plan Gratis)`}
@@ -1215,10 +1215,10 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                 key={task.id}
                 className={`rounded-xl border p-4 transition-colors ${
                   locked
-                    ? 'border-slate-200 bg-slate-50/70'
+                    ? 'border-[#E4E7EC] bg-[#F7F8FA]'
                     : task.completed
-                      ? 'border-emerald-200 bg-emerald-50/40'
-                      : 'border-slate-200 bg-white'
+                      ? 'border-[#BCE3D6] bg-[#ECF7F3]/60'
+                      : 'border-[#E4E7EC] bg-white'
                 }`}
               >
                 <div className="flex items-start justify-between gap-4">
@@ -1237,27 +1237,27 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                           setActionFeedback(res.reason);
                         }
                       }}
-                      className="mt-1 h-4 w-4 rounded border-slate-300 text-[#0E7C5B] focus:ring-[#0E7C5B]"
+                      className="mt-1 h-4 w-4 rounded border-[#D0D5DD] accent-[#0C7A59] focus:ring-[#0C7A59]"
                     />
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={`text-sm font-semibold ${
                             task.completed
-                              ? 'line-through text-slate-500'
-                              : 'text-[#0B1B32]'
+                              ? 'line-through text-[#667085]'
+                              : 'text-[#0C192C]'
                           }`}
                         >
                           {task.title}
                         </span>
                         {locked && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#667085]">
                             <Lock className="h-3 w-3" />
                             Premium
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p className="text-xs text-[#475467] leading-relaxed">
                         {task.description}
                       </p>
                     </div>
@@ -1267,7 +1267,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate(task.routeHint!)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7C5B] hover:underline whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#0C7A59] hover:underline whitespace-nowrap shrink-0"
                     >
                       Abrir
                       <ArrowRight className="h-3 w-3" />
@@ -1280,13 +1280,13 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
         </div>
 
         {!canFullTasks && (
-          <div className="rounded-xl border border-slate-200 bg-[#0B1B32] text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="ft-card-dark p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#6FE3B9]">
                 <ShieldCheck className="h-4 w-4" />
                 FinanTool Premium · 7,99 €/mes
               </div>
-              <p className="text-sm font-semibold">
+              <p className="text-sm font-semibold text-white">
                 Desbloquea el seguimiento completo de tareas, múltiples planes comparados,
                 historial de ahorro e informe PDF personalizado.
               </p>
@@ -1294,7 +1294,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('precios')}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0E7C5B] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#0B664B] whitespace-nowrap shrink-0"
+              className="ft-btn-accent px-5 py-2.5 text-xs whitespace-nowrap shrink-0"
             >
               Pasar a Premium
               <ArrowRight className="h-3.5 w-3.5" />

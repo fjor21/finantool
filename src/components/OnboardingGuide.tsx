@@ -66,20 +66,20 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
       aria-label="Guía inicial de configuración"
       className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6"
     >
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-100 pb-5">
+      <div className="ft-card p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-[#EAECF0] pb-5">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs text-[#0E7C5B] font-medium">
+            <div className="flex items-center gap-2 ft-kicker">
               <span>Asistente inicial</span>
               <span aria-hidden="true">·</span>
               <span>Paso {step} de 3</span>
             </div>
-            <h2 className="font-display text-lg sm:text-xl font-bold text-[#0B1B32]">
+            <h2 className="font-display text-lg sm:text-xl font-bold tracking-[-0.015em] text-[#0C192C]">
               {step === 1 && 'Tu capacidad mensual y liquidez actual'}
               {step === 2 && 'La vivienda que buscas y tu comunidad autónoma'}
               {step === 3 && 'Tu ritmo de ahorro mensual'}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
+            <p className="text-xs sm:text-sm text-[#475467] max-w-2xl">
               {step === 1 &&
                 'Introduce tus datos iniciales para sincronizar automáticamente la calculadora de hipoteca, gastos y ahorro.'}
               {step === 2 &&
@@ -92,7 +92,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
           <button
             type="button"
             onClick={onDismiss}
-            className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-slate-500 hover:text-[#0B1B32] px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-[#667085] hover:text-[#0C192C] px-2.5 py-1.5 rounded-lg hover:bg-[#F2F4F7] transition-colors whitespace-nowrap shrink-0"
           >
             <X className="h-3.5 w-3.5" />
             Ocultar guía
@@ -112,10 +112,10 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               onClick={() => setStep(item.num)}
               className={`rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors truncate ${
                 step === item.num
-                  ? 'bg-[#0B1B32] text-white'
+                  ? 'bg-[#0C192C] text-white'
                   : step > item.num
-                    ? 'bg-emerald-50 text-[#0E7C5B] border border-emerald-200'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                    ? 'bg-[#ECF7F3] text-[#0C7A59] border border-[#BCE3D6]'
+                    : 'bg-[#F2F4F7] text-[#475467] hover:bg-[#E4E7EC]/70'
               }`}
             >
               {item.label}
@@ -171,10 +171,10 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               unit="EUR"
             />
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label
                 htmlFor="onboarding-community"
-                className="block text-sm font-medium text-[#0B1B32]"
+                className="block text-[13px] font-medium text-[#0C192C]"
               >
                 Comunidad autónoma
               </label>
@@ -186,7 +186,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
                     community: e.target.value as AutonomousCommunity,
                   })
                 }
-                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none"
+                className="w-full min-h-[42px] rounded-lg border border-[#D0D5DD] bg-white px-3.5 py-2 text-sm text-[#0C192C] focus:border-[#0C192C] focus:ring-2 focus:ring-[#0C7A59]/15 focus:outline-none transition-colors"
               >
                 {AUTONOMOUS_COMMUNITIES.map((c) => (
                   <option key={c} value={c}>
@@ -194,7 +194,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-slate-500">
+              <p className="text-[11px] text-[#667085] leading-relaxed">
                 Ajusta el porcentaje fiscal en la calculadora de gastos si varía en tu región.
               </p>
             </div>
@@ -233,29 +233,29 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               unit="%"
               isAssumption
             />
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1">
-              <div className="text-xs text-slate-500">
+            <div className="ft-card-subtle p-4 space-y-1">
+              <div className="text-xs text-[#667085]">
                 Efectivo inicial estimado (entrada + gastos)
               </div>
-              <div className="font-mono text-lg font-semibold text-[#0B1B32] tabular-nums">
+              <div className="font-mono text-lg font-semibold text-[#0C192C] tabular-nums">
                 {formatEUR(
                   mortgageResult.requiredDownPayment + costsResult.totalPurchaseCosts
                 )}
               </div>
-              <div className="text-xs text-slate-600">
+              <div className="text-xs text-[#475467]">
                 Cuota estimada: {formatEUR(mortgageResult.monthlyPayment, 0)}/mes
               </div>
             </div>
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EAECF0] pt-4">
           <div>
             {step > 1 && (
               <button
                 type="button"
                 onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="ft-btn-secondary px-3.5 py-2 text-xs min-h-[38px]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Anterior
@@ -268,7 +268,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               <button
                 type="button"
                 onClick={() => setStep((s) => (s === 1 ? 2 : 3))}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1B32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] transition-colors"
+                className="ft-btn-primary px-4 py-2 text-xs min-h-[38px]"
               >
                 Siguiente paso
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -277,7 +277,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               <button
                 type="button"
                 onClick={handleFinish}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B664B] transition-colors"
+                className="ft-btn-accent px-4 py-2 text-xs min-h-[38px]"
               >
                 <Check className="h-3.5 w-3.5" />
                 Ver mi resumen unificado

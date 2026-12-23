@@ -35,11 +35,12 @@ export function createAccountRouter(deps: AccountRouterDeps = {}): Router {
       }
 
       // Strictly use verifiedUid from the Firebase ID token; ignore any query/header uid.
+      res.setHeader('Cache-Control', 'no-store');
       try {
         const result = await readEntitlements(verifiedUid);
         res.status(200).json({
           ...result,
-          emailVerified: req.auth?.emailVerified ?? false,
+          emailVerified: req.auth?.emailVerified === true,
         });
       } catch (error) {
         const classified = classifyFirestoreServerError(error);

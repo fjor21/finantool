@@ -21,6 +21,11 @@ import {
   type CheckoutSessionStatusResponse,
   type StripeProductChoice,
 } from '../lib/billingApi';
+import {
+  clearPendingCheckoutIntent,
+  peekPendingCheckoutIntent,
+  savePendingCheckoutIntent,
+} from '../lib/emailVerification';
 
 export interface CheckoutReturnState {
   checkout?: 'success' | 'cancel';
@@ -62,7 +67,9 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
 
   const [busyAction, setBusyAction] = useState<BusyAction>(null);
   const [pendingProduct, setPendingProduct] =
-    useState<StripeProductChoice | null>(null);
+    useState<StripeProductChoice | null>(
+      () => peekPendingCheckoutIntent()?.product ?? null
+    );
   const [actionError, setActionError] = useState<string | null>(null);
   const [noBillingCustomerNotice, setNoBillingCustomerNotice] = useState(false);
   const [sessionCheck, setSessionCheck] =
@@ -79,6 +86,14 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
     entitlements.source === 'stripe_verified' &&
     entitlements.hasPurchasedKit === true;
 
+  // Hydrate pending checkout intent if returning after email verification
+  useEffect(() => {
+    const stored = peekPendingCheckoutIntent();
+    if (stored && !pendingProduct) {
+      setPendingProduct(stored.product);
+    }
+  }, [emailVerified, user?.uid, pendingProduct]);
+
   // Clear pending product automatically if the signed-in account already owns it
   useEffect(() => {
     if (!user || !pendingProduct || entitlementsStatus !== 'loaded') return;
@@ -86,6 +101,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
       (pendingProduct === 'premium' && isPremiumActive) ||
       (pendingProduct === 'kit' && hasKitPurchased)
     ) {
+      clearPendingCheckoutIntent();
       setPendingProduct(null);
     }
   }, [user, pendingProduct, entitlementsStatus, isPremiumActive, hasKitPurchased]);
@@ -234,6 +250,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
         : 'Kit de compra de vivienda (29 € pago único)';
 
     if (!user) {
+      savePendingCheckoutIntent(product);
       setPendingProduct(product);
       if (onRequireAuth || onOpenAuth) {
         triggerAuthModal(
@@ -260,9 +277,10 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
 
       if (!checkoutUser.emailVerified) {
         setBusyAction(null);
+        savePendingCheckoutIntent(product);
         setPendingProduct(product);
         setActionError(
-          `Debes verificar tu correo electrónico (${checkoutUser.email || 'tu cuenta'}) antes de iniciar el pago. Revisa tu bandeja de entrada, confirma el enlace y vuelve a intentarlo.`
+          `Debes verificar tu correo electrónico (${checkoutUser.email || 'tu cuenta'}) antes de iniciar el pago. Revisa tu bandeja de entrada, confirma el enlace y podrás continuar automáticamente.`
         );
         return;
       }
@@ -270,6 +288,8 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
 
     setBusyAction(product);
     try {
+      clearPendingCheckoutIntent();
+      setPendingProduct(null);
       await startStripeCheckout(checkoutUser, product);
     } catch (err) {
       const msg =
@@ -286,7 +306,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
     setActionError(null);
     setNoBillingCustomerNotice(false);
 
-    if (!user || !emailVerified) {
+    if (!user) {
       if (onRequireAuth || onOpenAuth) {
         triggerAuthModal(
           undefined,
@@ -296,9 +316,36 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
       return;
     }
 
+    let portalUser = user;
+    if (!emailVerified) {
+      setBusyAction('portal');
+      try {
+        const reloaded = await refreshAuthUser();
+        if (reloaded) {
+          portalUser = reloaded;
+        }
+      } catch {
+        // Keep current state if reload fails
+      }
+      if (!portalUser.emailVerified) {
+        setBusyAction(null);
+        if (onRequireAuth || onOpenAuth) {
+          triggerAuthModal(
+            undefined,
+            'Verifica tu correo electrónico para acceder al portal de facturación.'
+          );
+        } else {
+          setActionError(
+            'Debes verificar tu correo electrónico antes de abrir el portal de facturación.'
+          );
+        }
+        return;
+      }
+    }
+
     setBusyAction('portal');
     try {
-      await openStripePortal(user, billingAccount.hasBillingCustomer, {
+      await openStripePortal(portalUser, billingAccount.hasBillingCustomer, {
         allowServerRecovery: true,
       });
     } catch (err) {
@@ -326,15 +373,15 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
       return (
         <div
           role="status"
-          className="rounded-2xl border border-amber-200 bg-amber-50 p-5 flex items-start justify-between gap-4 text-xs sm:text-sm text-amber-950"
+          className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-5 flex items-start justify-between gap-4 text-xs sm:text-sm text-[#7A2E0E]"
         >
           <div className="flex items-start gap-3">
-            <AlertCircle className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
+            <AlertCircle className="h-5 w-5 text-[#B54708] shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <div className="font-semibold text-[#0B1B32]">
+              <div className="font-semibold text-[#0C192C]">
                 Pago cancelado en Stripe
               </div>
-              <p className="text-amber-900 leading-relaxed">
+              <p className="leading-relaxed">
                 Has cancelado la sesión de pago antes de completarla. No se ha realizado
                 ningún cargo y tus permisos actuales no han cambiado.
               </p>
@@ -345,7 +392,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
               type="button"
               onClick={onClearCheckoutReturn}
               aria-label="Cerrar aviso"
-              className="rounded-lg p-1 text-amber-800 hover:bg-amber-100 shrink-0"
+              className="rounded-lg p-1 text-[#B54708] hover:bg-[#FEF0C7] shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -358,12 +405,12 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
       return (
         <div
           role="status"
-          className="rounded-2xl border border-slate-200 bg-white p-5 flex items-start justify-between gap-4 text-xs sm:text-sm text-slate-700"
+          className="ft-card p-5 flex items-start justify-between gap-4 text-xs sm:text-sm text-[#475467]"
         >
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="h-5 w-5 text-[#0E7C5B] shrink-0 mt-0.5" />
+            <CheckCircle2 className="h-5 w-5 text-[#0C7A59] shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <div className="font-semibold text-[#0B1B32]">
+              <div className="font-semibold text-[#0C192C]">
                 Portal de facturación actualizado
               </div>
               <p>{portalNotice}</p>
@@ -374,7 +421,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
               type="button"
               onClick={onClearCheckoutReturn}
               aria-label="Cerrar aviso"
-              className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 shrink-0"
+              className="rounded-lg p-1 text-[#667085] hover:bg-[#F2F4F7] shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -388,12 +435,12 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
         return (
           <div
             role="status"
-            className="rounded-2xl border border-amber-200 bg-amber-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-amber-950"
+            className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#7A2E0E]"
           >
             <div className="flex items-start gap-3">
-              <Clock className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
+              <Clock className="h-5 w-5 text-[#B54708] shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <div className="font-semibold text-[#0B1B32]">
+                <div className="font-semibold text-[#0C192C]">
                   Pago pendiente de verificación de sesión
                 </div>
                 <p>
@@ -405,7 +452,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenAuth('login')}
-                className="rounded-lg bg-[#0B1B32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] shrink-0"
+                className="ft-btn-primary px-4 py-2 text-xs shrink-0"
               >
                 Iniciar sesión
               </button>
@@ -427,20 +474,20 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
         const targetRoute: AppRoute =
           sessionCheck?.product === 'kit' || (!sessionCheck?.product && hasKitPurchased && !isPremiumActive)
             ? 'kit'
-            : 'comparador';
+            : 'finanzas';
 
         return (
           <div
             role="status"
-            className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-emerald-950"
+            className="rounded-xl border border-[#BCE3D6] bg-[#ECF7F3] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#0B3B2C]"
           >
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="h-5 w-5 text-[#0E7C5B] shrink-0 mt-0.5" />
+              <CheckCircle2 className="h-5 w-5 text-[#0C7A59] shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <div className="font-semibold text-[#0B1B32]">
+                <div className="font-semibold text-[#0C192C]">
                   Pago completado y confirmado
                 </div>
-                <p className="text-emerald-900 leading-relaxed">
+                <p className="leading-relaxed">
                   Tu acceso comercial ya está activo en tu cuenta de FinanTool.
                 </p>
               </div>
@@ -450,9 +497,11 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate(targetRoute)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B664B]"
+                  className="ft-btn-accent px-4 py-2 text-xs"
                 >
-                  {targetRoute === 'kit' ? 'Abrir Kit de Compra' : 'Abrir Comparador'}
+                  {targetRoute === 'kit'
+                    ? 'Abrir Homebuyer Kit'
+                    : 'Abrir Suite Finanzas Premium'}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -461,7 +510,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                   type="button"
                   onClick={onClearCheckoutReturn}
                   aria-label="Cerrar aviso"
-                  className="rounded-lg p-1.5 text-emerald-800 hover:bg-emerald-100"
+                  className="rounded-lg p-1.5 text-[#0C7A59] hover:bg-[#D5EFE6]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -474,15 +523,15 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
       return (
         <div
           role="status"
-          className="rounded-2xl border border-amber-200 bg-amber-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-amber-950"
+          className="rounded-xl border border-[#F5D6A7] bg-[#FFFAEB] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#7A2E0E]"
         >
           <div className="flex items-start gap-3">
-            <Clock className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
+            <Clock className="h-5 w-5 text-[#B54708] shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <div className="font-semibold text-[#0B1B32]">
+              <div className="font-semibold text-[#0C192C]">
                 Pago pendiente de confirmación
               </div>
-              <p className="text-amber-900 leading-relaxed">
+              <p className="leading-relaxed">
                 {sessionCheckError ||
                   'Estamos esperando la confirmación oficial del webhook de Stripe para activar tus permisos en el servidor. No concedemos acceso solo por la redirección.'}
               </p>
@@ -493,7 +542,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
               type="button"
               disabled={busyAction === 'verify_session'}
               onClick={handleManualVerifyCheckout}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1B32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] disabled:opacity-50"
+              className="ft-btn-primary px-4 py-2 text-xs disabled:opacity-50"
             >
               {busyAction === 'verify_session' ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -507,7 +556,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                 type="button"
                 onClick={onClearCheckoutReturn}
                 aria-label="Cerrar aviso"
-                className="rounded-lg p-1.5 text-amber-800 hover:bg-amber-100"
+                className="rounded-lg p-1.5 text-[#B54708] hover:bg-[#FEF0C7]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -523,18 +572,18 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
   return (
     <section
       id="precios"
-      className={compact ? 'py-14 border-t border-slate-200' : 'py-2'}
+      className={compact ? 'py-14 border-t border-[#E4E7EC]' : 'py-2'}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6">
         {!hideHeading && (
           <div className="max-w-2xl space-y-2.5">
-            <p className="text-xs font-medium text-[#0E7C5B]">
+            <p className="ft-kicker">
               Planes transparentes · Pago seguro con Stripe
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32] text-balance">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[#0C192C] text-balance">
               Empieza gratis y amplía cuando compares varias viviendas
             </h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-sm text-[#475467] leading-relaxed">
               Todas las calculadoras, el resumen financiero unificado y el informe PDF básico son
               gratuitos y funcionan sin registro. Premium y el Kit de Compra se contratan de forma
               independiente con verificación de cuenta.
@@ -547,13 +596,13 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
         {noBillingCustomerNotice && (
           <div
             role="status"
-            className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-slate-700"
+            className="ft-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#475467]"
           >
             <div className="space-y-1">
-              <div className="font-semibold text-[#0B1B32]">
+              <div className="font-semibold text-[#0C192C]">
                 Todavía no tienes una suscripción activa en facturación
               </div>
-              <p className="text-slate-600 leading-relaxed">
+              <p className="leading-relaxed">
                 El portal de Stripe se habilita automáticamente tras completar tu primera compra o suscripción en esta cuenta. Si quieres activar FinanTool Premium, puedes suscribirte ahora mismo.
               </p>
             </div>
@@ -563,7 +612,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                   type="button"
                   disabled={busyAction !== null}
                   onClick={() => void handleCheckout('premium')}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B664B] disabled:opacity-60 whitespace-nowrap"
+                  className="ft-btn-accent px-4 py-2 text-xs disabled:opacity-60 whitespace-nowrap"
                 >
                   Contratar Premium (7,99 €/mes)
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -573,7 +622,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                 type="button"
                 onClick={() => setNoBillingCustomerNotice(false)}
                 aria-label="Cerrar aviso"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[#0B1B32]"
+                className="rounded-lg p-1.5 text-[#98A2B3] hover:bg-[#F2F4F7] hover:text-[#0C192C]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -584,10 +633,10 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
         {actionError && (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex items-start justify-between gap-3 text-xs sm:text-sm text-red-900"
+            className="rounded-xl border border-[#F4C7C3] bg-[#FEF3F2] px-4 py-3 flex items-start justify-between gap-3 text-xs sm:text-sm text-[#7A271A]"
           >
             <div className="flex items-start gap-2.5">
-              <AlertCircle className="h-4 w-4 text-red-700 shrink-0 mt-0.5" />
+              <AlertCircle className="h-4 w-4 text-[#B42318] shrink-0 mt-0.5" />
               <span>{actionError}</span>
             </div>
             <button
@@ -603,14 +652,14 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
         {pendingProduct &&
           user &&
           !((pendingProduct === 'premium' && isPremiumActive) || (pendingProduct === 'kit' && hasKitPurchased)) && (
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-0.5 text-xs sm:text-sm text-[#0B1B32]">
+            <div className="ft-card px-4 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5 text-xs sm:text-sm text-[#0C192C]">
                 <p className="font-semibold">
                   {pendingProduct === 'premium'
                     ? 'Producto seleccionado: FinanTool Premium (7,99 €/mes)'
                     : 'Producto seleccionado: Kit de Compra (29 € pago único)'}
                 </p>
-                <p className="text-slate-600">
+                <p className="text-[#475467]">
                   {emailVerified
                     ? 'Tu cuenta está lista y verificada. Continúa directamente al pago en Stripe.'
                     : 'Verifica primero tu correo electrónico y pulsa "Ya verifiqué mi correo" para continuar al pago.'}
@@ -622,7 +671,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                     type="button"
                     disabled={busyAction !== null}
                     onClick={() => void handleCheckout(pendingProduct)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B664B] disabled:opacity-60"
+                    className="ft-btn-accent px-4 py-2 text-xs disabled:opacity-60"
                   >
                     {busyAction === pendingProduct ? (
                       <>
@@ -642,7 +691,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                       type="button"
                       disabled={busyAction !== null}
                       onClick={handleRefreshVerificationStatus}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1B32] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] disabled:opacity-60"
+                      className="ft-btn-primary px-3.5 py-2 text-xs disabled:opacity-60"
                     >
                       {busyAction === 'refresh_auth' ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -661,7 +710,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             'Abre tu cuenta para reenviar o comprobar el enlace de verificación.'
                           )
                         }
-                        className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50"
+                        className="ft-btn-secondary px-3 py-2 text-xs"
                       >
                         Abrir cuenta
                       </button>
@@ -670,9 +719,12 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={() => setPendingProduct(null)}
+                  onClick={() => {
+                    clearPendingCheckoutIntent();
+                    setPendingProduct(null);
+                  }}
                   aria-label="Descartar selección"
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                  className="rounded-lg p-1.5 text-[#667085] hover:bg-[#F2F4F7]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -694,17 +746,17 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
             return (
               <article
                 key={plan.id}
-                className={`flex flex-col justify-between rounded-xl p-6 sm:p-7 ${
+                className={`flex flex-col justify-between p-6 sm:p-7 ${
                   isPremium
-                    ? 'bg-[#0B1B32] text-white border border-[#0B1B32]'
-                    : 'border border-slate-200 bg-white text-[#0B1B32]'
-                } ${isPendingSelected ? 'ring-2 ring-[#0E7C5B]' : ''}`}
+                    ? 'ft-card-dark'
+                    : 'ft-card text-[#0C192C]'
+                } ${isPendingSelected ? 'ring-2 ring-[#0C7A59]' : ''}`}
               >
                 <div className="space-y-5">
                   <div>
                     <p
                       className={`text-xs font-medium ${
-                        isPremium ? 'text-emerald-300' : 'text-slate-500'
+                        isPremium ? 'text-emerald-300' : 'text-[#667085]'
                       }`}
                     >
                       {plan.audience}
@@ -712,13 +764,13 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                     <h3 className="mt-1 font-display text-xl font-bold">
                       {plan.name}
                     </h3>
-                    <div className="mt-4 flex items-baseline gap-1">
-                      <span className="font-mono text-3xl font-semibold tabular-nums">
+                    <div className="mt-4 flex items-baseline gap-1.5">
+                      <span className="font-mono text-3xl font-semibold tabular-nums tracking-tight">
                         {plan.priceLabel}
                       </span>
                       <span
                         className={`text-xs ${
-                          isPremium ? 'text-slate-300' : 'text-slate-500'
+                          isPremium ? 'text-slate-300' : 'text-[#667085]'
                         }`}
                       >
                         {plan.cadenceLabel}
@@ -730,14 +782,14 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                     className={`space-y-3 border-t pt-5 text-sm ${
                       isPremium
                         ? 'border-white/10 text-slate-200'
-                        : 'border-slate-100 text-slate-700'
+                        : 'border-[#EAECF0] text-[#344054]'
                     }`}
                   >
                     {plan.features.map((feat) => (
                       <li key={feat} className="flex items-start gap-2.5">
                         <Check
                           className={`h-4 w-4 shrink-0 mt-0.5 ${
-                            isPremium ? 'text-emerald-400' : 'text-[#0E7C5B]'
+                            isPremium ? 'text-emerald-400' : 'text-[#0C7A59]'
                           }`}
                         />
                         <span>{feat}</span>
@@ -751,7 +803,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate && onNavigate('hipoteca')}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap"
+                      className="ft-btn-secondary w-full px-4 py-2.5 text-sm whitespace-nowrap"
                     >
                       Usar plan Gratis ahora
                     </button>
@@ -764,10 +816,10 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                           {onNavigate && (
                             <button
                               type="button"
-                              onClick={() => onNavigate('comparador')}
-                              className="w-full rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0B664B] transition-colors whitespace-nowrap"
+                              onClick={() => onNavigate('finanzas')}
+                              className="ft-btn-accent w-full px-4 py-2.5 text-sm whitespace-nowrap"
                             >
-                              Abrir comparador de viviendas
+                              Abrir Suite Finanzas Premium
                             </button>
                           )}
                           {emailVerified && (billingAccount.hasBillingCustomer || isPremiumActive) && (
@@ -797,7 +849,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             type="button"
                             disabled={busyAction !== null}
                             onClick={() => handleCheckout('premium')}
-                            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0B664B] disabled:opacity-60 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                            className="ft-btn-accent w-full px-4 py-2.5 text-sm disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
                           >
                             {isPlanBusy ? (
                               <>
@@ -812,7 +864,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => onNavigate('comparador')}
-                              className="w-full rounded-lg border border-white/20 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap"
+                              className="w-full rounded-lg border border-white/15 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap"
                             >
                               Explorar comparador
                             </button>
@@ -822,7 +874,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                               type="button"
                               disabled={busyAction !== null}
                               onClick={handleOpenPortal}
-                              className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-white/20 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50 transition-colors whitespace-nowrap"
+                              className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50 transition-colors whitespace-nowrap"
                             >
                               <CreditCard className="h-3.5 w-3.5" />
                               Gestionar facturación anterior
@@ -848,12 +900,12 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => onNavigate('kit')}
-                              className="w-full rounded-lg bg-[#0B1B32] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#162D4C] transition-colors whitespace-nowrap"
+                              className="ft-btn-primary w-full px-4 py-2.5 text-sm whitespace-nowrap"
                             >
                               Abrir Kit de Compra
                             </button>
                           )}
-                          <p className="text-center text-xs text-[#0E7C5B] font-medium">
+                          <p className="text-center text-xs text-[#0C7A59] font-medium">
                             Kit adquirido en tu cuenta · Acceso permanente
                           </p>
                         </>
@@ -863,7 +915,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             type="button"
                             disabled={busyAction !== null}
                             onClick={() => handleCheckout('kit')}
-                            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0B1B32] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#162D4C] disabled:opacity-60 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                            className="ft-btn-primary w-full px-4 py-2.5 text-sm disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
                           >
                             {isPlanBusy ? (
                               <>
@@ -878,12 +930,12 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => onNavigate('kit')}
-                              className="w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap"
+                              className="ft-btn-secondary w-full px-4 py-2 text-xs whitespace-nowrap"
                             >
                               Explorar Kit de compra
                             </button>
                           )}
-                          <p className="text-center text-xs text-slate-500">
+                          <p className="text-center text-xs text-[#667085]">
                             29 € pago único independiente · No concede suscripción Premium
                           </p>
                         </>

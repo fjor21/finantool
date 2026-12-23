@@ -24,11 +24,11 @@ export const CalculatorWorkspaceBar: React.FC<CalculatorWorkspaceBarProps> = ({
   onDownloadPdf,
 }) => {
   return (
-    <div className="border-b border-slate-200 bg-white">
+    <div className="border-b border-[#E4E7EC] bg-white">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4">
         <nav
           aria-label="Flujo entre calculadoras"
-          className="flex items-center gap-1.5 overflow-x-auto py-0.5"
+          className="ft-no-scrollbar flex items-center gap-1.5 overflow-x-auto py-0.5"
         >
           {WORKSPACE_STEPS.map((item) => {
             const isActive = activeRoute === item.route;
@@ -40,11 +40,11 @@ export const CalculatorWorkspaceBar: React.FC<CalculatorWorkspaceBarProps> = ({
                 aria-current={isActive ? 'page' : undefined}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
                   isActive
-                    ? 'bg-[#0B1B32] text-white font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-[#0B1B32]'
+                    ? 'bg-[#0C192C] text-white font-semibold'
+                    : 'text-[#475467] hover:bg-[#F2F4F7] hover:text-[#0C192C]'
                 }`}
               >
-                <span className={isActive ? 'text-emerald-300 font-mono' : 'text-slate-400 font-mono'}>
+                <span className={isActive ? 'text-[#6FE3B9] font-mono' : 'text-[#98A2B3] font-mono'}>
                   {item.step}
                 </span>
                 <span>{item.label}</span>
@@ -56,9 +56,9 @@ export const CalculatorWorkspaceBar: React.FC<CalculatorWorkspaceBarProps> = ({
         <button
           type="button"
           onClick={onDownloadPdf}
-          className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
+          className="ft-btn-secondary hidden sm:inline-flex px-3.5 py-2 text-xs whitespace-nowrap shrink-0 min-h-[40px]"
         >
-          <FileDown className="h-3.5 w-3.5 text-[#0E7C5B]" />
+          <FileDown className="h-3.5 w-3.5 text-[#0C7A59]" />
           Descargar informe PDF
         </button>
       </div>

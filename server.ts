@@ -39,6 +39,11 @@ import {
   createGooglePlayRouter,
   type GooglePlayRouterDeps,
 } from './src/server/googlePlayRoutes.ts';
+import {
+  buildSitemapXml,
+  injectRouteSeoIntoHtml,
+  resolveRouteFromPathname,
+} from './src/utils/seo.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -149,7 +154,7 @@ export async function createApp(
       .status(200)
       .type('text/plain; charset=utf-8')
       .send(
-        `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${origin}/sitemap.xml\n`
+        `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\nSitemap: ${origin}/sitemap.xml\n`
       );
   });
 
@@ -159,16 +164,7 @@ export async function createApp(
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
-    const xml = [
-      '<?xml version="1.0" encoding="UTF-8"?>',
-      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-      '  <url>',
-      `    <loc>${origin}/</loc>`,
-      '    <changefreq>weekly</changefreq>',
-      '    <priority>1.0</priority>',
-      '  </url>',
-      '</urlset>',
-    ].join('\n');
+    const xml = buildSitemapXml(origin);
     res.status(200).type('application/xml; charset=utf-8').send(xml);
   });
 
@@ -191,6 +187,8 @@ export async function createApp(
       );
     }
 
+    const baseIndexHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
+
     app.use(
       express.static(distDir, {
         index: false,
@@ -198,23 +196,36 @@ export async function createApp(
       })
     );
 
-    // SPA fallback for hash-based and client routes (never intercepts /api/*)
-    app.get('*', (_req: Request, res: Response, next: NextFunction) => {
-      res.sendFile(indexHtmlPath, (err) => {
-        if (err) next(err);
-      });
+    // SPA fallback for clean SEO paths and legacy hash routes (never intercepts /api/*)
+    app.get('*', (req: Request, res: Response) => {
+      if (req.path === '/auth/action') {
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        res.status(200).type('text/html; charset=utf-8').send(baseIndexHtml);
+        return;
+      }
+
+      const origin = resolvePublicOrigin(req);
+      const matchedRoute = resolveRouteFromPathname(req.path) ?? 'inicio';
+      const localizedHtml = injectRouteSeoIntoHtml(
+        baseIndexHtml,
+        matchedRoute,
+        origin
+      );
+      res.status(200).type('text/html; charset=utf-8').send(localizedHtml);
     });
   }
 
-  // Global error handler
+  // Global error handler (log req.path only so query secrets like oobCode are never logged)
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     const message =
       err instanceof Error ? err.message : 'Error interno del servidor';
-    console.error(`[FinanTool Server Error] ${req.method} ${req.originalUrl}:`, message);
+    console.error(`[FinanTool Server Error] ${req.method} ${req.path}:`, message);
     if (res.headersSent) {
       return;
     }
-    if (req.originalUrl.startsWith('/api/')) {
+    if (req.path.startsWith('/api/')) {
       res.status(500).json({ error: 'Error interno del servidor.' });
       return;
     }

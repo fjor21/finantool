@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { type User } from 'firebase/auth';
 import {
   BadgeCheck,
+  BookOpen,
   Compass,
   FileBarChart2,
   FolderCheck,
@@ -17,8 +18,10 @@ import {
   X,
 } from 'lucide-react';
 import { AppRoute } from '../utils/finance';
+import { getPathForRoute } from '../utils/seo';
 import { UserEntitlements } from '../utils/entitlements';
 import { CloudUserProfile } from '../lib/firestoreSync';
+import { BrandMark } from './ui/FinanToolUI';
 
 export interface SidebarNavItem {
   route: AppRoute;
@@ -30,30 +33,33 @@ export interface SidebarNavItem {
 
 export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
   { route: 'inicio', label: 'Inicio', icon: LayoutDashboard, group: 'primary' },
-  { route: 'finanzas', label: 'Finanzas Premium', icon: Wallet, group: 'primary' },
   { route: 'hipoteca', label: 'Hipoteca', icon: Home, group: 'primary' },
-  { route: 'gastos', label: 'Gastos', icon: ReceiptText, group: 'primary' },
+  { route: 'gastos', label: 'Gastos de compra', icon: ReceiptText, group: 'primary' },
   { route: 'ahorro', label: 'Ahorro', icon: PiggyBank, group: 'primary' },
-  { route: 'resumen', label: 'Informes', icon: FileBarChart2, group: 'primary' },
+  { route: 'resumen', label: 'Centro de control', icon: FileBarChart2, group: 'primary' },
+  { route: 'guias', label: 'Guías y artículos', icon: BookOpen, group: 'primary' },
   { route: 'precios', label: 'Planes y precios', icon: BadgeCheck, group: 'primary' },
+  { route: 'finanzas', label: 'Finanzas Premium', icon: Wallet, group: 'tools' },
   { route: 'plan', label: 'Mi plan', icon: Compass, group: 'tools' },
   { route: 'comparador', label: 'Comparador', icon: Scale, group: 'tools' },
   { route: 'kit', label: 'Homebuyer Kit', icon: FolderCheck, group: 'tools' },
 ];
 
 export const ROUTE_TITLES: Record<AppRoute, { title: string; section: string }> = {
-  inicio: { title: 'Panel financiero', section: 'Inicio' },
+  inicio: { title: 'FinanTool España', section: 'Inicio' },
   finanzas: { title: 'Suite Finanzas Premium', section: 'Finanzas Premium' },
   hipoteca: { title: 'Calculadora hipotecaria', section: 'Hipoteca' },
   gastos: { title: 'Gastos de compraventa', section: 'Gastos' },
   ahorro: { title: 'Simulador de ahorro', section: 'Ahorro' },
-  resumen: { title: 'Informes y resumen', section: 'Informes' },
+  resumen: { title: 'Centro de control financiero', section: 'Centro de control' },
+  guias: { title: 'Guías hipotecarias y de compra', section: 'Guías y artículos' },
   precios: { title: 'Planes y facturación', section: 'Planes y precios' },
   plan: { title: 'Mi plan de compra', section: 'Herramientas' },
   comparador: { title: 'Comparador de viviendas', section: 'Herramientas' },
   kit: { title: 'Homebuyer Kit', section: 'Herramientas' },
   privacidad: { title: 'Política de privacidad', section: 'Legal' },
   terminos: { title: 'Términos de uso', section: 'Legal' },
+  'aviso-legal': { title: 'Aviso legal', section: 'Legal' },
 };
 
 interface AppSidebarProps {
@@ -131,30 +137,34 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
     return (
       <a
         key={item.route}
-        href={`#${item.route}`}
+        href={getPathForRoute(item.route)}
         onClick={(e) => {
           e.preventDefault();
           onNavigate(item.route);
         }}
         title={isCompact ? item.label : undefined}
         aria-current={active ? 'page' : undefined}
-        className={`group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/40 ${
+        className={`relative group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] transition-colors min-h-[38px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/30 ${
           isCompact ? 'justify-center px-2' : ''
         } ${
           active
-            ? 'bg-[#0B1B32] text-white font-semibold'
-            : 'text-slate-600 hover:bg-slate-100 hover:text-[#0B1B32] font-medium'
+            ? 'bg-[#0C192C]/[0.06] text-[#0C192C] font-semibold'
+            : 'text-[#475467] hover:bg-[#F2F4F7] hover:text-[#0C192C] font-medium'
         }`}
       >
+        {active && !isCompact && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r-full bg-[#0C7A59]"
+          />
+        )}
         <Icon
           className={`h-4 w-4 shrink-0 transition-colors ${
             active
-              ? item.route === 'precios'
-                ? 'text-emerald-300'
-                : 'text-white'
+              ? 'text-[#0C7A59]'
               : item.route === 'precios'
-                ? 'text-[#0E7C5B]'
-                : 'text-slate-500 group-hover:text-[#0B1B32]'
+                ? 'text-[#0C7A59]/85 group-hover:text-[#0C7A59]'
+                : 'text-[#667085] group-hover:text-[#0C192C]'
           }`}
         />
         {!isCompact && (
@@ -165,26 +175,26 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   };
 
   const renderAccountBlock = (isCompact: boolean) => (
-    <div className="border-t border-slate-200 p-3">
+    <div className="border-t border-[#E4E7EC] p-3">
       {user ? (
         <button
           type="button"
           onClick={() => onOpenAuth('login')}
           title={isCompact ? `${displayName || 'Mi cuenta'} · ${planLabel}` : undefined}
-          className={`w-full flex items-center gap-2.5 rounded-lg p-2 text-left hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/40 ${
+          className={`w-full flex items-center gap-2.5 rounded-lg p-2 text-left hover:bg-[#F2F4F7] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/30 ${
             isCompact ? 'justify-center' : ''
           }`}
         >
-          <span className="h-8 w-8 rounded-lg bg-[#0B1B32] text-white text-xs font-semibold flex items-center justify-center shrink-0 font-display">
+          <span className="h-8 w-8 rounded-lg bg-[#0C192C] text-white text-xs font-semibold flex items-center justify-center shrink-0 font-display tracking-tight">
             {initials}
           </span>
           {!isCompact && (
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-[#0B1B32] truncate">
+              <div className="text-xs font-semibold text-[#0C192C] truncate">
                 {displayName || 'Mi cuenta'}
               </div>
-              <div className="text-[11px] text-slate-500 truncate flex items-center gap-1.5">
-                <span className={isPremium ? 'text-[#0E7C5B] font-medium' : ''}>
+              <div className="text-[11px] text-[#667085] truncate flex items-center gap-1.5">
+                <span className={isPremium ? 'text-[#0C7A59] font-medium' : ''}>
                   {planLabel}
                 </span>
               </div>
@@ -197,18 +207,18 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             type="button"
             onClick={() => onOpenAuth('login')}
             title={isCompact ? 'Iniciar sesión' : undefined}
-            className={`w-full inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap ${
+            className={`ft-btn-secondary w-full px-3 py-2 text-xs whitespace-nowrap ${
               isCompact ? 'px-2' : ''
             }`}
           >
-            <UserIcon className="h-3.5 w-3.5 text-[#0E7C5B] shrink-0" />
+            <UserIcon className="h-3.5 w-3.5 text-[#0C7A59] shrink-0" />
             {!isCompact && <span>Iniciar sesión</span>}
           </button>
           {!isCompact && (
             <button
               type="button"
               onClick={() => onOpenAuth('register')}
-              className="w-full rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0B1B32] hover:bg-slate-50 transition-colors whitespace-nowrap"
+              className="w-full rounded-lg px-3 py-1.5 text-xs font-medium text-[#475467] hover:text-[#0C192C] hover:bg-[#F2F4F7] transition-colors whitespace-nowrap"
             >
               Crear cuenta gratis
             </button>
@@ -223,32 +233,25 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       {/* Desktop collapsible sidebar */}
       <aside
         aria-label="Navegación lateral"
-        className={`hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen shrink-0 border-r border-slate-200 bg-white transition-[width] duration-200 ease-out ${
-          collapsed ? 'w-[72px]' : 'w-60'
+        className={`hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen shrink-0 border-r border-[#E4E7EC] bg-white transition-[width] duration-200 ease-out ${
+          collapsed ? 'w-[70px]' : 'w-[244px]'
         }`}
       >
         {/* Brand header */}
         <div
-          className={`h-14 border-b border-slate-200 flex items-center shrink-0 ${
+          className={`h-14 border-b border-[#E4E7EC] flex items-center shrink-0 ${
             collapsed ? 'justify-center px-2' : 'justify-between px-4'
           }`}
         >
           <a
-            href="#inicio"
+            href={getPathForRoute('inicio')}
             onClick={(e) => {
               e.preventDefault();
               onNavigate('inicio');
             }}
-            className="flex items-center gap-2.5 min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7C5B]/40 rounded-md"
+            className="flex items-center min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/30 rounded-md"
           >
-            <span className="h-7 w-7 rounded-md bg-[#0B1B32] text-white font-display text-xs font-bold flex items-center justify-center shrink-0 tracking-tight">
-              FT
-            </span>
-            {!collapsed && (
-              <span className="font-display text-base font-bold tracking-tight text-[#0B1B32] whitespace-nowrap">
-                FinanTool
-              </span>
-            )}
+            <BrandMark size="md" showWordmark={!collapsed} />
           </a>
           {!collapsed && (
             <button
@@ -256,7 +259,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               onClick={onToggleCollapse}
               aria-label="Contraer menú lateral"
               aria-expanded={!collapsed}
-              className="rounded-md p-1.5 text-slate-400 hover:text-[#0B1B32] hover:bg-slate-100 transition-colors"
+              className="rounded-md p-1.5 text-[#98A2B3] hover:text-[#0C192C] hover:bg-[#F2F4F7] transition-colors"
             >
               <PanelLeftClose className="h-4 w-4" />
             </button>
@@ -264,33 +267,33 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         </div>
 
         {/* Navigation sections */}
-        <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-          <div className="space-y-1">
+        <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          <div className="space-y-0.5">
             {!collapsed && (
-              <div className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                Espacio financiero
+              <div className="px-2.5 pb-1.5 text-[11px] font-medium text-[#98A2B3]">
+                Calculadoras y planes
               </div>
             )}
             {primaryItems.map((item) => renderNavLink(item, collapsed))}
           </div>
 
-          <div className="space-y-1 border-t border-slate-100 pt-4">
+          <div className="space-y-0.5 border-t border-[#EAECF0] pt-4">
             {!collapsed && (
-              <div className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                Herramientas
+              <div className="px-2.5 pb-1.5 text-[11px] font-medium text-[#98A2B3]">
+                Suites avanzadas
               </div>
             )}
             {toolItems.map((item) => renderNavLink(item, collapsed))}
           </div>
 
           {collapsed && (
-            <div className="flex justify-center pt-2 border-t border-slate-100">
+            <div className="flex justify-center pt-2 border-t border-[#EAECF0]">
               <button
                 type="button"
                 onClick={onToggleCollapse}
                 aria-label="Expandir menú lateral"
                 aria-expanded={!collapsed}
-                className="rounded-md p-2 text-slate-400 hover:text-[#0B1B32] hover:bg-slate-100 transition-colors"
+                className="rounded-md p-2 text-[#98A2B3] hover:text-[#0C192C] hover:bg-[#F2F4F7] transition-colors"
               >
                 <PanelLeftOpen className="h-4 w-4" />
               </button>
@@ -305,70 +308,75 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Menú de navegación">
           <div
-            className="fixed inset-0 bg-[#0B1B32]/40 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-[#0C192C]/40 backdrop-blur-[2px]"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white h-full border-r border-slate-200">
-            <div className="h-14 border-b border-slate-200 px-4 flex items-center justify-between shrink-0">
+          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white h-full border-r border-[#E4E7EC]">
+            <div className="h-14 border-b border-[#E4E7EC] px-4 flex items-center justify-between shrink-0">
               <a
-                href="#inicio"
+                href={getPathForRoute('inicio')}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigate('inicio');
                 }}
-                className="flex items-center gap-2.5"
+                className="flex items-center"
               >
-                <span className="h-7 w-7 rounded-md bg-[#0B1B32] text-white font-display text-xs font-bold flex items-center justify-center">
-                  FT
-                </span>
-                <span className="font-display text-base font-bold tracking-tight text-[#0B1B32]">
-                  FinanTool
-                </span>
+                <BrandMark size="md" showWordmark />
               </a>
               <button
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="Cerrar menú"
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-[#0B1B32]"
+                className="rounded-lg p-2 text-[#667085] hover:bg-[#F2F4F7] hover:text-[#0C192C] min-h-[40px] min-w-[40px] flex items-center justify-center transition-colors"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <nav aria-label="Navegación móvil" className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-              <div className="space-y-1">
-                <div className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                  Espacio financiero
+            <nav aria-label="Navegación móvil" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+              <div className="space-y-0.5">
+                <div className="px-2.5 pb-1.5 text-[11px] font-medium text-[#98A2B3]">
+                  Calculadoras y planes
                 </div>
                 {primaryItems.map((item) => renderNavLink(item, false))}
               </div>
 
-              <div className="space-y-1 border-t border-slate-100 pt-4">
-                <div className="px-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                  Herramientas
+              <div className="space-y-0.5 border-t border-[#EAECF0] pt-4">
+                <div className="px-2.5 pb-1.5 text-[11px] font-medium text-[#98A2B3]">
+                  Suites avanzadas
                 </div>
                 {toolItems.map((item) => renderNavLink(item, false))}
               </div>
 
-              <div className="border-t border-slate-100 pt-4 px-2.5 flex items-center gap-4 text-xs text-slate-500">
+              <div className="border-t border-[#EAECF0] pt-4 px-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#667085]">
                 <a
-                  href="#privacidad"
+                  href={getPathForRoute('aviso-legal')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('aviso-legal');
+                  }}
+                  className="hover:text-[#0C192C] py-1 transition-colors"
+                >
+                  Aviso legal
+                </a>
+                <a
+                  href={getPathForRoute('privacidad')}
                   onClick={(e) => {
                     e.preventDefault();
                     onNavigate('privacidad');
                   }}
-                  className="hover:text-[#0B1B32]"
+                  className="hover:text-[#0C192C] py-1 transition-colors"
                 >
                   Privacidad
                 </a>
                 <a
-                  href="#terminos"
+                  href={getPathForRoute('terminos')}
                   onClick={(e) => {
                     e.preventDefault();
                     onNavigate('terminos');
                   }}
-                  className="hover:text-[#0B1B32]"
+                  className="hover:text-[#0C192C] py-1 transition-colors"
                 >
                   Términos
                 </a>

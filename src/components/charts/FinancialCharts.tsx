@@ -42,24 +42,24 @@ export const AmortizationChart: React.FC<AmortizationChartProps> = ({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] px-3.5 py-2 text-xs text-[#475467]">
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#0B1B32]" />
+            <span className="inline-block h-2 w-2 rounded-xs bg-[#0C192C]" />
             Capital amortizado
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#0E7C5B]/60" />
+            <span className="inline-block h-2 w-2 rounded-xs bg-[#0C7A59]/55" />
             Intereses
           </span>
         </div>
         {activePoint ? (
-          <div className="font-mono tabular-nums text-[#0B1B32]">
+          <div className="font-mono tabular-nums text-[#0C192C] font-medium">
             Año {activePoint.year}: {formatEUR(activePoint.principalPaid)} capital ·{' '}
             {formatEUR(activePoint.interestPaid)} intereses
           </div>
         ) : (
-          <div className="text-slate-500">
+          <div className="text-[#667085]">
             Pasa el cursor o toca una barra para ver el detalle anual
           </div>
         )}
@@ -82,14 +82,15 @@ export const AmortizationChart: React.FC<AmortizationChartProps> = ({
                   x2={width - padRight}
                   y1={y}
                   y2={y}
-                  stroke="#E2E8F0"
-                  strokeDasharray={tick === 0 ? undefined : '3 3'}
+                  stroke="#EAECF0"
+                  strokeWidth={tick === 0 ? 1 : 0.75}
+                  strokeDasharray={tick === 0 ? undefined : '2 3'}
                 />
                 <text
                   x={padLeft - 8}
-                  y={y + 4}
+                  y={y + 3.5}
                   textAnchor="end"
-                  className="fill-slate-400 text-[10px] font-mono"
+                  className="fill-[#98A2B3] text-[10px] font-mono"
                 >
                   {formatEUR(val)}
                 </text>
@@ -124,7 +125,7 @@ export const AmortizationChart: React.FC<AmortizationChartProps> = ({
                   width={barWidth}
                   height={interestH}
                   rx={1.5}
-                  fill={isHovered ? '#0E7C5B' : 'rgba(14, 124, 91, 0.55)'}
+                  fill={isHovered ? '#0C7A59' : 'rgba(12, 122, 89, 0.48)'}
                 />
                 <rect
                   x={x}
@@ -132,7 +133,7 @@ export const AmortizationChart: React.FC<AmortizationChartProps> = ({
                   width={barWidth}
                   height={principalH}
                   rx={1.5}
-                  fill={isHovered ? '#162D4C' : '#0B1B32'}
+                  fill={isHovered ? '#16263E' : '#0C192C'}
                 />
                 {(point.year === 1 ||
                   point.year === schedule.length ||
@@ -141,7 +142,7 @@ export const AmortizationChart: React.FC<AmortizationChartProps> = ({
                     x={x + barWidth / 2}
                     y={height - 8}
                     textAnchor="middle"
-                    className="fill-slate-500 text-[10px] font-mono"
+                    className="fill-[#667085] text-[10px] font-mono"
                   >
                     {point.year}
                   </text>
@@ -238,24 +239,24 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 border border-slate-200 px-4 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-4 text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#F7F8FA] border border-[#E4E7EC] px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-[#475467]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#0E7C5B]" />
+            <span className="inline-block h-2 w-2 rounded-xs bg-[#0C7A59]" />
             Saldo proyectado
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-3.5 bg-[#0B1B32]" />
+            <span className="inline-block h-0.5 w-3.5 bg-[#0C192C]" />
             Aportaciones propias
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-amber-700" />
+            <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#B54708]" />
             Objetivo ({formatEUR(targetAmount)})
           </span>
         </div>
-        <div className="font-mono tabular-nums text-[#0B1B32]">
+        <div className="font-mono tabular-nums text-[#0C192C]">
           Mes {activePoint.month} ({activePoint.label}):{' '}
-          <span className="font-semibold text-[#0E7C5B]">
+          <span className="font-semibold text-[#0C7A59]">
             {formatEUR(activePoint.totalBalance)}
           </span>{' '}
           · Intereses: {formatEUR(activePoint.interestEarned)}
@@ -274,8 +275,8 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
       >
         <defs>
           <linearGradient id="savingsAreaFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0E7C5B" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#0E7C5B" stopOpacity="0.01" />
+            <stop offset="0%" stopColor="#0C7A59" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#0C7A59" stopOpacity="0.01" />
           </linearGradient>
         </defs>
 
@@ -289,14 +290,15 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
                 x2={width - padRight}
                 y1={y}
                 y2={y}
-                stroke="#E2E8F0"
-                strokeDasharray={tick === 0 ? undefined : '3 3'}
+                stroke="#EAECF0"
+                strokeWidth={tick === 0 ? 1 : 0.75}
+                strokeDasharray={tick === 0 ? undefined : '2 3'}
               />
               <text
                 x={padLeft - 8}
-                y={y + 4}
+                y={y + 3.5}
                 textAnchor="end"
-                className="fill-slate-400 text-[10px] font-mono"
+                className="fill-[#98A2B3] text-[10px] font-mono"
               >
                 {formatEUR(val)}
               </text>
@@ -311,9 +313,9 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
             x2={width - padRight}
             y1={targetY}
             y2={targetY}
-            stroke="#B45309"
-            strokeWidth={1.5}
-            strokeDasharray="5 4"
+            stroke="#B54708"
+            strokeWidth={1.25}
+            strokeDasharray="4 4"
           />
         )}
 
@@ -324,9 +326,9 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
             x2={selectedX}
             y1={padTop}
             y2={padTop + plotH}
-            stroke="#94A3B8"
+            stroke="#98A2B3"
             strokeWidth={1}
-            strokeDasharray="3 3"
+            strokeDasharray="2 3"
           />
         )}
 
@@ -334,15 +336,15 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
         <path
           d={contributedPath}
           fill="none"
-          stroke="#0B1B32"
-          strokeWidth={1.75}
+          stroke="#0C192C"
+          strokeWidth={1.5}
           strokeDasharray="4 3"
         />
         <path
           d={totalPath}
           fill="none"
-          stroke="#0E7C5B"
-          strokeWidth={2.5}
+          stroke="#0C7A59"
+          strokeWidth={2.25}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -353,22 +355,22 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
           x2={xForMonth(activePoint.month)}
           y1={padTop}
           y2={padTop + plotH}
-          stroke="#CBD5E1"
+          stroke="#D0D5DD"
           strokeWidth={1}
         />
         <circle
           cx={xForMonth(activePoint.month)}
           cy={yForVal(activePoint.totalBalance)}
-          r={4.5}
-          fill="#0E7C5B"
+          r={4}
+          fill="#0C7A59"
           stroke="#FFFFFF"
           strokeWidth={2}
         />
         <circle
           cx={xForMonth(activePoint.month)}
           cy={yForVal(activePoint.totalContributed)}
-          r={3.5}
-          fill="#0B1B32"
+          r={3}
+          fill="#0C192C"
           stroke="#FFFFFF"
           strokeWidth={1.5}
         />
@@ -388,7 +390,7 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
               x={xForMonth(pt.month)}
               y={height - 10}
               textAnchor="middle"
-              className="fill-slate-500 text-[10px] font-mono"
+              className="fill-[#667085] text-[10px] font-mono"
             >
               M{pt.month}
             </text>
@@ -410,10 +412,10 @@ interface PurchaseCostsBreakdownChartProps {
 }
 
 const SEGMENT_BAR_COLORS: Record<CostBreakdownSegment['tone'], string> = {
-  navy: 'bg-[#0B1B32]',
-  emerald: 'bg-[#0E7C5B]',
-  slate: 'bg-slate-500',
-  muted: 'bg-slate-300',
+  navy: 'bg-[#0C192C]',
+  emerald: 'bg-[#0C7A59]',
+  slate: 'bg-[#667085]',
+  muted: 'bg-[#CBD5E1]',
 };
 
 export const PurchaseCostsBreakdownChart: React.FC<PurchaseCostsBreakdownChartProps> = ({
@@ -430,7 +432,7 @@ export const PurchaseCostsBreakdownChart: React.FC<PurchaseCostsBreakdownChartPr
   return (
     <div className="space-y-4">
       <div
-        className="h-3 w-full overflow-hidden rounded-full bg-slate-100 flex"
+        className="h-2.5 w-full overflow-hidden rounded-full bg-[#EAECF0] flex"
         role="img"
         aria-label="Distribución proporcional de impuestos y gastos de compraventa"
       >
@@ -446,24 +448,24 @@ export const PurchaseCostsBreakdownChart: React.FC<PurchaseCostsBreakdownChartPr
         })}
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {nonZeroSegments.map((seg) => {
           const pct = (seg.amount / safeTotal) * 100;
           return (
-            <div key={seg.label} className="space-y-1">
+            <div key={seg.label} className="space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="inline-flex items-center gap-2 text-slate-700 font-medium">
+                <span className="inline-flex items-center gap-2 text-[#344054] font-medium">
                   <span
-                    className={`inline-block h-2.5 w-2.5 rounded-xs shrink-0 ${SEGMENT_BAR_COLORS[seg.tone]}`}
+                    className={`inline-block h-2 w-2 rounded-xs shrink-0 ${SEGMENT_BAR_COLORS[seg.tone]}`}
                   />
                   {seg.label}
                 </span>
-                <span className="font-mono tabular-nums text-[#0B1B32] whitespace-nowrap">
+                <span className="font-mono tabular-nums text-[#0C192C] whitespace-nowrap">
                   {formatEUR(seg.amount)}{' '}
-                  <span className="text-slate-400">({pct.toFixed(1)} %)</span>
+                  <span className="text-[#98A2B3]">({pct.toFixed(1)} %)</span>
                 </span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div className="h-1.5 w-full rounded-full bg-[#EAECF0] overflow-hidden">
                 <div
                   className={`h-full rounded-full ${SEGMENT_BAR_COLORS[seg.tone]}`}
                   style={{ width: `${Math.min(100, Math.max(2, pct))}%` }}

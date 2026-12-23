@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { FeaturePaywall } from '../components/FeaturePaywall';
+import { PageHeader, StatusBanner } from '../components/ui/FinanToolUI';
 import { AppRoute, formatEUR as formatCurrency } from '../utils/finance';
 import { type StripeProductChoice } from '../lib/billingApi';
 import { usePersonalFinanceStore } from '../hooks/usePersonalFinanceStore';
@@ -321,17 +322,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
   if (!hasPremiumAccess) {
     return (
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
-        <div className="border-b border-slate-200 pb-6 space-y-2 max-w-3xl">
-          <p className="text-xs font-medium text-[#0E7C5B]">
-            FinanTool Premium · 7,99 €/mes · Suite completa de finanzas personales
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32]">
-            Controla tu patrimonio, simula decisiones a 20 años y planifica tus metas
-          </h1>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Panel financiero personal con tus datos reales, presupuestos e importación CSV de gastos, planificador de objetivos con análisis de sensibilidad, simulador de 6 decisiones clave a 1–20 años, planificación FIRE/jubilación y asistente financiero IA conectado a tus cálculos reales.
-          </p>
-        </div>
+        <PageHeader
+          kicker="FinanTool Premium · 7,99 €/mes · Suite completa de finanzas personales"
+          title="Controla tu patrimonio, simula decisiones a 20 años y planifica tus metas"
+          description="Panel financiero personal con tus datos reales, presupuestos e importación CSV de gastos, planificador de objetivos con análisis de sensibilidad, simulador de 6 decisiones clave a 1–20 años, planificación FIRE/jubilación y asistente financiero IA conectado a tus cálculos reales."
+        />
 
         <FeaturePaywall
           feature="finanzas"
@@ -545,25 +540,30 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 pb-6">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-3 text-xs font-medium text-[#0E7C5B]">
-            <span>FinanTool Premium · Suite de Finanzas Personales</span>
+      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#E4E7EC] pb-6">
+        <div className="space-y-1.5 max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium">
+            <span className="ft-kicker">FinanTool Premium · Suite de Finanzas Personales</span>
             {canCloudSync && (
-              <span className="inline-flex items-center gap-1 text-slate-500">
-                <Cloud className="h-3.5 w-3.5 text-[#0E7C5B]" />
-                {syncState === 'syncing'
-                  ? 'Sincronizando...'
-                  : syncState === 'error'
-                    ? 'Guardado local'
-                    : 'Sincronizado en la nube'}
-              </span>
+              <>
+                <span className="text-[#D0D5DD]" aria-hidden="true">
+                  /
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[#475467]">
+                  <Cloud className="h-3.5 w-3.5 text-[#0C7A59]" />
+                  {syncState === 'syncing'
+                    ? 'Sincronizando...'
+                    : syncState === 'error'
+                      ? 'Guardado local'
+                      : 'Sincronizado en la nube'}
+                </span>
+              </>
             )}
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32]">
+          <h1 className="font-display text-2xl sm:text-[30px] font-bold tracking-[-0.025em] text-[#0C192C] leading-tight text-balance">
             Control patrimonial, decisiones y planificación real
           </h1>
-          <p className="text-sm text-slate-600 max-w-2xl">
+          <p className="text-sm text-[#475467] leading-relaxed">
             Todos los cálculos parten exclusivamente de los datos que introduces. Sin cifras ficticias ni conexiones bancarias simuladas.
           </p>
         </div>
@@ -572,7 +572,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('comparador')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50"
+            className="ft-btn-secondary px-3.5 py-2 text-xs min-h-[38px]"
           >
             Comparador de viviendas
             <ArrowRight className="h-3.5 w-3.5" />
@@ -582,18 +582,18 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
             onClick={() =>
               downloadPersonalFinancePdfReport(workspace, expenseAnalysis)
             }
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1B32] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162D4C]"
+            className="ft-btn-primary px-3.5 py-2 text-xs min-h-[38px]"
           >
             <Download className="h-3.5 w-3.5" />
             Exportar informe PDF
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Horizontal Tab Bar */}
       <nav
         aria-label="Módulos de FinanTool Premium"
-        className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-200"
+        className="ft-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-[#E4E7EC]"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -603,10 +603,10 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-t-lg px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap border-b-2 transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-t-lg px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap shrink-0 border-b-2 transition-colors ${
                 active
-                  ? 'border-[#0E7C5B] text-[#0B1B32] bg-white'
-                  : 'border-transparent text-slate-500 hover:text-[#0B1B32] hover:bg-slate-50'
+                  ? 'border-[#0C7A59] text-[#0C192C] bg-white'
+                  : 'border-transparent text-[#667085] hover:text-[#0C192C] hover:bg-[#F7F8FA]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -620,21 +620,21 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
       {activeTab === 'dashboard' && (
         <div className="space-y-6">
           {!summary.hasUserData && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="ft-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <h2 className="text-sm font-bold text-[#0B1B32]">
+                <h2 className="text-sm font-bold text-[#0C192C]">
                   Tu panel empieza limpio — introduce tus datos reales
                 </h2>
-                <p className="text-xs text-slate-600 leading-relaxed max-w-2xl">
+                <p className="text-xs text-[#475467] leading-relaxed max-w-2xl">
                   No mostramos saldos inventados. Completa debajo tus ingresos netos, gastos habituales, liquidez, inversiones o deudas para activar todos tus indicadores, proyecciones y recomendaciones reales.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveTab('expenses')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 shrink-0"
+                className="ft-btn-secondary px-3.5 py-2 text-xs shrink-0"
               >
-                <Upload className="h-3.5 w-3.5 text-[#0E7C5B]" />
+                <Upload className="h-3.5 w-3.5 text-[#0C7A59]" />
                 O importar CSV de gastos
               </button>
             </div>
@@ -642,50 +642,50 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
 
           {/* KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-1">
-              <p className="text-xs text-slate-500">Patrimonio neto</p>
-              <p className="font-mono text-2xl font-bold tabular-nums text-[#0B1B32]">
+            <div className="ft-card p-5 space-y-1">
+              <p className="text-xs font-medium text-[#667085]">Patrimonio neto</p>
+              <p className="font-mono text-2xl font-bold tabular-nums text-[#0C192C]">
                 {formatCurrency(summary.netWorth)}
               </p>
-              <p className="text-[11px] text-slate-500 tabular-nums">
+              <p className="text-[11px] text-[#667085] tabular-nums">
                 Activos {formatCurrency(summary.totalAssets)} · Deuda{' '}
                 {formatCurrency(summary.totalDebt)}
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-1">
-              <p className="text-xs text-slate-500">Capacidad de ahorro mensual</p>
+            <div className="ft-card p-5 space-y-1">
+              <p className="text-xs font-medium text-[#667085]">Capacidad de ahorro mensual</p>
               <p
                 className={`font-mono text-2xl font-bold tabular-nums ${
                   summary.monthlySavingsCapacity >= 0
-                    ? 'text-[#0E7C5B]'
-                    : 'text-red-700'
+                    ? 'text-[#0C7A59]'
+                    : 'text-[#B42318]'
                 }`}
               >
                 {formatCurrency(summary.monthlySavingsCapacity)}
               </p>
-              <p className="text-[11px] text-slate-500 tabular-nums">
+              <p className="text-[11px] text-[#667085] tabular-nums">
                 Anual: {formatCurrency(summary.annualSavingsCapacity)} · Tasa:{' '}
                 {summary.savingsRatePercent.toFixed(1)} %
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-1">
-              <p className="text-xs text-slate-500">Liquidez disponible</p>
-              <p className="font-mono text-2xl font-bold tabular-nums text-[#0B1B32]">
+            <div className="ft-card p-5 space-y-1">
+              <p className="text-xs font-medium text-[#667085]">Liquidez disponible</p>
+              <p className="font-mono text-2xl font-bold tabular-nums text-[#0C192C]">
                 {formatCurrency(summary.liquidCash)}
               </p>
-              <p className="text-[11px] text-slate-500 tabular-nums">
+              <p className="text-[11px] text-[#667085] tabular-nums">
                 Colchón: {summary.emergencyFundMonths.toFixed(1)} meses de gastos
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-1">
-              <p className="text-xs text-slate-500">Ingresos vs Gastos mensuales</p>
-              <p className="font-mono text-2xl font-bold tabular-nums text-[#0B1B32]">
+            <div className="ft-card p-5 space-y-1">
+              <p className="text-xs font-medium text-[#667085]">Ingresos vs Gastos mensuales</p>
+              <p className="font-mono text-2xl font-bold tabular-nums text-[#0C192C]">
                 {formatCurrency(summary.monthlyIncome)}
               </p>
-              <p className="text-[11px] text-slate-500 tabular-nums">
+              <p className="text-[11px] text-[#667085] tabular-nums">
                 Gastos totales: {formatCurrency(summary.totalMonthlyExpenses)}/mes
               </p>
             </div>
@@ -693,29 +693,29 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
 
           {/* Data Editor + Health Indicators */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-6 space-y-5">
-              <div className="flex items-center justify-between gap-3">
+            <div className="lg:col-span-7 ft-card p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-display text-base font-bold text-[#0B1B32]">
+                  <h2 className="font-display text-base font-bold text-[#0C192C]">
                     Situación financiera real declarada
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#667085]">
                     Actualiza tus cifras en cualquier momento; los cambios recalculan todos los módulos.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => recordMonthlySnapshot(selectedMonth)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-100"
+                  className="ft-btn-secondary px-3 py-1.5 text-xs"
                 >
-                  <TrendingUp className="h-3.5 w-3.5 text-[#0E7C5B]" />
+                  <TrendingUp className="h-3.5 w-3.5 text-[#0C7A59]" />
                   Guardar foto del mes
                 </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Ingresos netos mensuales (€)</span>
+                  <span className="font-medium text-[#344054]">Ingresos netos mensuales (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -725,11 +725,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       updateProfile({ monthlyNetIncome: Math.max(0, num(e.target.value)) })
                     }
                     placeholder="Ej. 2800"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full ft-input px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C]"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Otros ingresos anuales netos (€)</span>
+                  <span className="font-medium text-[#344054]">Otros ingresos anuales netos (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -739,11 +739,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       updateProfile({ otherAnnualIncome: Math.max(0, num(e.target.value)) })
                     }
                     placeholder="Pagas extra, bonus, alquileres"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full ft-input px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C]"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Gastos fijos mensuales (€)</span>
+                  <span className="font-medium text-[#344054]">Gastos fijos mensuales (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -753,11 +753,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       updateProfile({ monthlyFixedExpenses: Math.max(0, num(e.target.value)) })
                     }
                     placeholder="Alquiler, suministros, seguros..."
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full ft-input px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C]"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Gastos variables mensuales (€)</span>
+                  <span className="font-medium text-[#344054]">Gastos variables mensuales (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -769,11 +769,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       })
                     }
                     placeholder="Supermercado, ocio, transporte..."
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full ft-input px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C]"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Efectivo y liquidez (€)</span>
+                  <span className="font-medium text-[#344054]">Efectivo y liquidez (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -783,11 +783,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       updateProfile({ liquidCash: Math.max(0, num(e.target.value)) })
                     }
                     placeholder="Cuentas corrientes y depósitos"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full ft-input px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C]"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Inversiones declaradas (€)</span>
+                  <span className="font-medium text-[#344054]">Inversiones declaradas (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -797,11 +797,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       updateProfile({ investments: Math.max(0, num(e.target.value)) })
                     }
                     placeholder="Fondos, ETFs, acciones, planes"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full ft-input px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C]"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Activos inmobiliarios (€)</span>
+                  <span className="font-medium text-[#344054]">Activos inmobiliarios (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -811,11 +811,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       updateProfile({ realEstateAssets: Math.max(0, num(e.target.value)) })
                     }
                     placeholder="Valor estimado vivienda en propiedad"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full ft-input px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C]"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-medium text-slate-700">Otros activos (€)</span>
+                  <span className="font-medium text-[#344054]">Otros activos (€)</span>
                   <input
                     type="number"
                     min={0}
@@ -825,14 +825,14 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       updateProfile({ otherAssets: Math.max(0, num(e.target.value)) })
                     }
                     placeholder="Vehículos, participaciones..."
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                    className="w-full ft-input px-3 py-2 text-sm font-mono tabular-nums text-[#0C192C]"
                   />
                 </label>
               </div>
 
               {/* Debts section */}
-              <div className="border-t border-slate-200 pt-5 space-y-3">
-                <h3 className="text-xs font-bold text-[#0B1B32]">
+              <div className="border-t border-[#E4E7EC] pt-5 space-y-3">
+                <h3 className="text-xs font-bold text-[#0C192C]">
                   Deudas y obligaciones financieras ({workspace.profile.debts.length})
                 </h3>
                 <form
@@ -844,7 +844,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     value={debtName}
                     onChange={(e) => setDebtName(e.target.value)}
                     placeholder="Nombre (ej. Hipoteca)"
-                    className="col-span-2 sm:col-span-2 rounded-lg border border-slate-200 px-3 py-2 text-xs text-[#0B1B32]"
+                    className="col-span-2 sm:col-span-2 ft-input px-3 py-2 text-xs text-[#0C192C]"
                   />
                   <input
                     type="number"
@@ -852,7 +852,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     value={debtBalance}
                     onChange={(e) => setDebtBalance(e.target.value)}
                     placeholder="Saldo €"
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-mono tabular-nums"
+                    className="ft-input px-3 py-2 text-xs font-mono tabular-nums"
                   />
                   <input
                     type="number"
@@ -860,7 +860,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     value={debtPayment}
                     onChange={(e) => setDebtPayment(e.target.value)}
                     placeholder="Cuota €/mes"
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-mono tabular-nums"
+                    className="ft-input px-3 py-2 text-xs font-mono tabular-nums"
                   />
                   <div className="flex gap-1.5">
                     <input
@@ -870,12 +870,12 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       value={debtRate}
                       onChange={(e) => setDebtRate(e.target.value)}
                       placeholder="TIN %"
-                      className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-mono tabular-nums"
+                      className="w-full ft-input px-2.5 py-2 text-xs font-mono tabular-nums"
                     />
                     <button
                       type="submit"
                       aria-label="Añadir deuda"
-                      className="rounded-lg bg-[#0B1B32] px-3 py-2 text-xs font-semibold text-white hover:bg-[#162D4C]"
+                      className="ft-btn-primary px-3 py-2 text-xs"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -883,15 +883,15 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                 </form>
 
                 {workspace.profile.debts.length > 0 && (
-                  <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                  <div className="divide-y divide-[#EAECF0] rounded-lg border border-[#E4E7EC]">
                     {workspace.profile.debts.map((d) => (
                       <div
                         key={d.id}
                         className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
                       >
                         <div>
-                          <span className="font-semibold text-[#0B1B32]">{d.name}</span>
-                          <span className="ml-2 text-slate-500 font-mono tabular-nums">
+                          <span className="font-semibold text-[#0C192C]">{d.name}</span>
+                          <span className="ml-2 text-[#667085] font-mono tabular-nums">
                             {formatCurrency(d.balance)} · {formatCurrency(d.monthlyPayment)}/mes ·{' '}
                             {d.annualInterestRate}% TIN
                           </span>
@@ -899,7 +899,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         <button
                           type="button"
                           onClick={() => removeDebt(d.id)}
-                          className="text-slate-400 hover:text-red-600 p-1"
+                          className="text-[#98A2B3] hover:text-[#B42318] p-1 transition-colors"
                           aria-label={`Eliminar ${d.name}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -913,12 +913,12 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
 
             {/* Grounded Financial Health Indicators */}
             <div className="lg:col-span-5 space-y-4">
-              <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+              <div className="ft-card p-6 space-y-4">
                 <div>
-                  <h2 className="font-display text-base font-bold text-[#0B1B32]">
+                  <h2 className="font-display text-base font-bold text-[#0C192C]">
                     Indicadores de salud financiera
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#667085]">
                     Métricas explicables con umbrales transparentes (sin puntuaciones arbitrarias).
                   </p>
                 </div>
@@ -927,44 +927,44 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                   {summary.indicators.map((ind) => (
                     <div
                       key={ind.id}
-                      className="rounded-lg border border-slate-200 p-3.5 space-y-1.5"
+                      className="rounded-lg border border-[#E4E7EC] p-3.5 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#0B1B32]">
+                        <span className="text-xs font-semibold text-[#0C192C]">
                           {ind.label}
                         </span>
                         <span
                           className={`font-mono text-xs font-bold tabular-nums ${
                             ind.status === 'healthy'
-                              ? 'text-[#0E7C5B]'
+                              ? 'text-[#0C7A59]'
                               : ind.status === 'attention'
-                                ? 'text-amber-700'
+                                ? 'text-[#B54708]'
                                 : ind.status === 'risk'
-                                  ? 'text-red-700'
-                                  : 'text-slate-400'
+                                  ? 'text-[#B42318]'
+                                  : 'text-[#98A2B3]'
                           }`}
                         >
                           {ind.valueLabel}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p className="text-xs text-[#475467] leading-relaxed">
                         {ind.explanation}
                       </p>
-                      <p className="text-[11px] text-slate-400">{ind.thresholdNote}</p>
+                      <p className="text-[11px] text-[#98A2B3]">{ind.thresholdNote}</p>
                     </div>
                   ))}
                 </div>
               </div>
 
               {summary.dataRecommendations.length > 0 && (
-                <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-2.5">
-                  <h3 className="text-xs font-bold text-[#0B1B32]">
+                <div className="ft-card p-5 space-y-2.5">
+                  <h3 className="text-xs font-bold text-[#0C192C]">
                     Acciones prioritarias según tus números
                   </h3>
-                  <ul className="space-y-2 text-xs text-slate-700">
+                  <ul className="space-y-2 text-xs text-[#344054]">
                     {summary.dataRecommendations.map((rec, idx) => (
                       <li key={idx} className="flex items-start gap-2">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#0E7C5B] shrink-0 mt-0.5" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#0C7A59] shrink-0 mt-0.5" />
                         <span>{rec}</span>
                       </li>
                     ))}
@@ -979,26 +979,26 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
       {/* TAB 2: EXPENSE TRACKING, BUDGETS & CSV IMPORT */}
       {activeTab === 'expenses' && (
         <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 ft-card p-5">
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-xs font-semibold text-[#0B1B32]">
+              <label className="text-xs font-semibold text-[#0C192C]">
                 Mes analizado:
                 <input
                   type="month"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="ml-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-mono"
+                  className="ml-2 ft-input px-3 py-1.5 text-xs font-mono"
                 />
               </label>
-              <span className="text-xs text-slate-500 tabular-nums">
-                Ingresos: <strong>{formatCurrency(expenseAnalysis.monthIncome)}</strong> ·
-                Gastos: <strong>{formatCurrency(expenseAnalysis.monthExpenses)}</strong> ·
+              <span className="text-xs text-[#667085] tabular-nums">
+                Ingresos: <strong className="text-[#0C192C]">{formatCurrency(expenseAnalysis.monthIncome)}</strong> ·
+                Gastos: <strong className="text-[#0C192C]">{formatCurrency(expenseAnalysis.monthExpenses)}</strong> ·
                 Proyección cierre mes:{' '}
-                <strong>{formatCurrency(expenseAnalysis.projectedMonthEndSavings)}</strong>
+                <strong className="text-[#0C192C]">{formatCurrency(expenseAnalysis.projectedMonthEndSavings)}</strong>
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1009,15 +1009,15 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50"
+                className="ft-btn-secondary px-3.5 py-2 text-xs"
               >
-                <Upload className="h-3.5 w-3.5 text-[#0E7C5B]" />
+                <Upload className="h-3.5 w-3.5 text-[#0C7A59]" />
                 Importar CSV bancario
               </button>
               <button
                 type="button"
                 onClick={() => downloadPersonalFinanceTransactionsCsv(workspace)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-100"
+                className="ft-btn-secondary px-3.5 py-2 text-xs"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
                 Exportar CSV
@@ -1026,30 +1026,22 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
           </div>
 
           {csvFeedback && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-950 flex items-center justify-between">
-              <span>{csvFeedback}</span>
-              <button
-                type="button"
-                onClick={() => setCsvFeedback(null)}
-                className="underline font-medium"
-              >
-                Cerrar
-              </button>
-            </div>
+            <StatusBanner tone="success" onDismiss={() => setCsvFeedback(null)}>
+              {csvFeedback}
+            </StatusBanner>
           )}
 
           {expenseAnalysis.overspendingAlerts.length > 0 && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-1.5 text-xs text-amber-950">
-              <div className="font-semibold flex items-center gap-1.5">
-                <AlertCircle className="h-4 w-4 text-amber-700" />
-                Alertas de desviación presupuestaria ({expenseAnalysis.month})
-              </div>
+            <StatusBanner
+              tone="warning"
+              title={`Alertas de desviación presupuestaria (${expenseAnalysis.month})`}
+            >
               <ul className="list-disc pl-5 space-y-1">
                 {expenseAnalysis.overspendingAlerts.map((a, idx) => (
                   <li key={idx}>{a}</li>
                 ))}
               </ul>
-            </div>
+            </StatusBanner>
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1057,9 +1049,9 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
             <div className="lg:col-span-7 space-y-4">
               <form
                 onSubmit={handleAddTransaction}
-                className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
+                className="ft-card p-5 space-y-3"
               >
-                <h2 className="text-sm font-bold text-[#0B1B32]">
+                <h2 className="text-sm font-bold text-[#0C192C]">
                   Registrar movimiento manual
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
@@ -1067,12 +1059,12 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     type="date"
                     value={txDate}
                     onChange={(e) => setTxDate(e.target.value)}
-                    className="rounded-lg border border-slate-200 px-3 py-2"
+                    className="ft-input px-3 py-2"
                   />
                   <select
                     value={txType}
                     onChange={(e) => setTxType(e.target.value as 'expense' | 'income')}
-                    className="rounded-lg border border-slate-200 px-3 py-2"
+                    className="ft-input px-3 py-2"
                   >
                     <option value="expense">Gasto</option>
                     <option value="income">Ingreso</option>
@@ -1081,7 +1073,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     <select
                       value={txCategory}
                       onChange={(e) => setTxCategory(e.target.value as ExpenseCategory)}
-                      className="rounded-lg border border-slate-200 px-3 py-2"
+                      className="ft-input px-3 py-2"
                     >
                       {EXPENSE_CATEGORIES.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -1090,7 +1082,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       ))}
                     </select>
                   ) : (
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-600">
+                    <div className="rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-3 py-2 text-[#475467]">
                       Ingresos
                     </div>
                   )}
@@ -1101,7 +1093,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     value={txAmount}
                     onChange={(e) => setTxAmount(e.target.value)}
                     placeholder="Importe €"
-                    className="rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+                    className="ft-input px-3 py-2 font-mono tabular-nums"
                   />
                 </div>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
@@ -1110,9 +1102,9 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     value={txDesc}
                     onChange={(e) => setTxDesc(e.target.value)}
                     placeholder="Concepto (ej. Mercadona, Alquiler, Nómina...)"
-                    className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                    className="flex-1 ft-input px-3 py-2 text-xs"
                   />
-                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-[#475467]">
                     <input
                       type="checkbox"
                       checked={txRecurring}
@@ -1122,20 +1114,20 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                   </label>
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#0E7C5B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B664B]"
+                    className="ft-btn-accent px-4 py-2 text-xs"
                   >
                     Añadir
                   </button>
                 </div>
               </form>
 
-              <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between text-xs">
-                  <span className="font-bold text-[#0B1B32]">
+              <div className="ft-card overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-[#E4E7EC] flex items-center justify-between text-xs">
+                  <span className="font-bold text-[#0C192C]">
                     Movimientos de {selectedMonth} ({monthTransactions.length})
                   </span>
                   {expenseAnalysis.monthOverMonthDeltaPercent !== null && (
-                    <span className="text-slate-500 tabular-nums">
+                    <span className="text-[#667085] tabular-nums">
                       vs {expenseAnalysis.previousMonth}:{' '}
                       {expenseAnalysis.monthOverMonthDeltaEur >= 0 ? '+' : ''}
                       {formatCurrency(expenseAnalysis.monthOverMonthDeltaEur)} (
@@ -1145,21 +1137,21 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                   )}
                 </div>
                 {monthTransactions.length === 0 ? (
-                  <p className="p-6 text-xs text-slate-500 text-center">
+                  <p className="p-6 text-xs text-[#667085] text-center">
                     No hay movimientos registrados en {selectedMonth}. Añade un gasto/ingreso arriba o importa un CSV bancario.
                   </p>
                 ) : (
-                  <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+                  <div className="divide-y divide-[#EAECF0] max-h-96 overflow-y-auto">
                     {monthTransactions.map((tx) => (
                       <div
                         key={tx.id}
                         className="flex items-center justify-between gap-3 px-5 py-3 text-xs"
                       >
                         <div className="min-w-0">
-                          <div className="font-semibold text-[#0B1B32] truncate">
+                          <div className="font-semibold text-[#0C192C] truncate">
                             {tx.description}
                           </div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-[11px] text-[#667085]">
                             {tx.date} · {tx.category}
                             {tx.recurring ? ' · Recurrente' : ''}
                           </div>
@@ -1167,7 +1159,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         <div className="flex items-center gap-3 shrink-0">
                           <span
                             className={`font-mono font-semibold tabular-nums ${
-                              tx.type === 'income' ? 'text-[#0E7C5B]' : 'text-[#0B1B32]'
+                              tx.type === 'income' ? 'text-[#0C7A59]' : 'text-[#0C192C]'
                             }`}
                           >
                             {tx.type === 'income' ? '+' : '-'}
@@ -1176,7 +1168,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                           <button
                             type="button"
                             onClick={() => removeTransaction(tx.id)}
-                            className="text-slate-400 hover:text-red-600"
+                            className="text-[#98A2B3] hover:text-[#B42318] transition-colors"
                             aria-label="Eliminar movimiento"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -1191,17 +1183,17 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
 
             {/* Budgets & Recurring */}
             <div className="lg:col-span-5 space-y-4">
-              <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-                <h2 className="text-sm font-bold text-[#0B1B32]">
+              <div className="ft-card p-5 space-y-3">
+                <h2 className="text-sm font-bold text-[#0C192C]">
                   Presupuestos mensuales por categoría
                 </h2>
                 <div className="space-y-3">
                   {expenseAnalysis.categoryBreakdown.map((cat) => (
                     <div key={cat.category} className="space-y-1">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-[#0B1B32]">{cat.label}</span>
+                        <span className="font-medium text-[#0C192C]">{cat.label}</span>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] tabular-nums text-slate-600">
+                          <span className="font-mono text-[11px] tabular-nums text-[#475467]">
                             {formatCurrency(cat.spent)} /
                           </span>
                           <input
@@ -1213,19 +1205,19 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                               setCategoryBudget(cat.category, Math.max(0, num(e.target.value)))
                             }
                             placeholder="Límite €"
-                            className="w-20 rounded border border-slate-200 px-2 py-0.5 text-right text-xs font-mono tabular-nums"
+                            className="w-20 ft-input px-2 py-0.5 text-right text-xs font-mono tabular-nums"
                           />
                         </div>
                       </div>
                       {cat.budget > 0 && (
-                        <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-1.5 w-full rounded-full bg-[#EAECF0] overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
                               cat.overspent
-                                ? 'bg-red-600'
+                                ? 'bg-[#B42318]'
                                 : cat.percentUsed >= 85
-                                  ? 'bg-amber-500'
-                                  : 'bg-[#0E7C5B]'
+                                  ? 'bg-[#B54708]'
+                                  : 'bg-[#0C7A59]'
                             }`}
                             style={{ width: `${Math.min(100, cat.percentUsed)}%` }}
                           />
@@ -1236,28 +1228,28 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-                <h3 className="text-sm font-bold text-[#0B1B32]">
+              <div className="ft-card p-5 space-y-3">
+                <h3 className="text-sm font-bold text-[#0C192C]">
                   Gastos recurrentes detectados
                 </h3>
                 {expenseAnalysis.recurringExpenses.length === 0 ? (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#667085]">
                     Marca gastos como recurrentes o registra movimientos de al menos 2 meses para detectar suscripciones y costes fijos repetidos.
                   </p>
                 ) : (
-                  <div className="divide-y divide-slate-100 text-xs">
+                  <div className="divide-y divide-[#EAECF0] text-xs">
                     {expenseAnalysis.recurringExpenses.map((r) => (
                       <div
                         key={r.description}
                         className="py-2 flex items-center justify-between gap-2"
                       >
                         <div>
-                          <div className="font-medium text-[#0B1B32]">{r.description}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="font-medium text-[#0C192C]">{r.description}</div>
+                          <div className="text-[11px] text-[#667085]">
                             {r.occurrences} cargos · {formatCurrency(r.averageAmount)}/mes
                           </div>
                         </div>
-                        <span className="font-mono font-semibold tabular-nums text-[#0B1B32]">
+                        <span className="font-mono font-semibold tabular-nums text-[#0C192C]">
                           {formatCurrency(r.annualizedCost)}/año
                         </span>
                       </div>
@@ -1275,13 +1267,13 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
         <div className="space-y-6">
           <form
             onSubmit={handleAddGoal}
-            className="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
+            className="ft-card p-5 space-y-4"
           >
             <div>
-              <h2 className="text-sm font-bold text-[#0B1B32]">
+              <h2 className="text-sm font-bold text-[#0C192C]">
                 Crear objetivo financiero
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#667085]">
                 Calcula el ahorro mensual exacto, fecha estimada y el impacto de ajustar gastos o ingresos.
               </p>
             </div>
@@ -1289,7 +1281,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
               <select
                 value={goalType}
                 onChange={(e) => setGoalType(e.target.value as FinancialGoalType)}
-                className="rounded-lg border border-slate-200 px-3 py-2"
+                className="ft-input px-3 py-2"
               >
                 <option value="home">Comprar vivienda</option>
                 <option value="car">Comprar coche</option>
@@ -1303,7 +1295,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                 value={goalTitle}
                 onChange={(e) => setGoalTitle(e.target.value)}
                 placeholder="Título (ej. Entrada piso)"
-                className="rounded-lg border border-slate-200 px-3 py-2"
+                className="ft-input px-3 py-2"
               />
               <input
                 type="number"
@@ -1311,7 +1303,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                 value={goalTarget}
                 onChange={(e) => setGoalTarget(e.target.value)}
                 placeholder="Objetivo € (ej. 50000)"
-                className="rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+                className="ft-input px-3 py-2 font-mono tabular-nums"
               />
               <input
                 type="number"
@@ -1319,7 +1311,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                 value={goalCurrent}
                 onChange={(e) => setGoalCurrent(e.target.value)}
                 placeholder="Ya asignado €"
-                className="rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+                className="ft-input px-3 py-2 font-mono tabular-nums"
               />
               <input
                 type="number"
@@ -1327,7 +1319,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                 value={goalMonths}
                 onChange={(e) => setGoalMonths(e.target.value)}
                 placeholder="Plazo (meses)"
-                className="rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+                className="ft-input px-3 py-2 font-mono tabular-nums"
               />
               <input
                 type="number"
@@ -1335,11 +1327,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                 value={goalContrib}
                 onChange={(e) => setGoalContrib(e.target.value)}
                 placeholder="Aportación €/mes"
-                className="rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+                className="ft-input px-3 py-2 font-mono tabular-nums"
               />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="text-xs text-slate-600 flex items-center gap-2">
+              <label className="text-xs text-[#475467] flex items-center gap-2">
                 Rentabilidad anual estimada (%):
                 <input
                   type="number"
@@ -1347,12 +1339,12 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                   step={0.5}
                   value={goalReturn}
                   onChange={(e) => setGoalReturn(e.target.value)}
-                  className="w-20 rounded-lg border border-slate-200 px-2.5 py-1 font-mono tabular-nums"
+                  className="w-20 ft-input px-2.5 py-1 font-mono tabular-nums"
                 />
               </label>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B664B]"
+                className="ft-btn-accent px-4 py-2 text-xs"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Añadir objetivo
@@ -1361,7 +1353,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
           </form>
 
           {workspace.goals.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+            <div className="ft-card p-8 text-center text-xs text-[#667085]">
               Aún no has creado objetivos financieros. Crea tu primera meta arriba (entrada de vivienda, fondo de emergencia, coche o hito de 30.000 €) para ver tu plan mes a mes.
             </div>
           ) : (
@@ -1376,14 +1368,14 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                 return (
                   <div
                     key={goal.id}
-                    className="rounded-xl border border-slate-200 bg-white p-6 space-y-4"
+                    className="ft-card p-6 space-y-4"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                       <div>
-                        <h3 className="font-display text-lg font-bold text-[#0B1B32]">
+                        <h3 className="font-display text-lg font-bold text-[#0C192C]">
                           {goal.title}
                         </h3>
-                        <p className="text-xs text-slate-500 font-mono tabular-nums">
+                        <p className="text-xs text-[#667085] font-mono tabular-nums">
                           Acumulado {formatCurrency(goal.currentAllocated)} de{' '}
                           {formatCurrency(goal.targetAmount)} ({plan.progressPercent.toFixed(1)} %) ·
                           Plazo objetivo: {goal.targetMonths} meses
@@ -1392,49 +1384,49 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       <button
                         type="button"
                         onClick={() => removeGoal(goal.id)}
-                        className="text-xs text-slate-400 hover:text-red-600 inline-flex items-center gap-1"
+                        className="text-xs text-[#98A2B3] hover:text-[#B42318] inline-flex items-center gap-1 transition-colors"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Eliminar
                       </button>
                     </div>
 
-                    <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-[#EAECF0] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#0E7C5B]"
+                        className="h-full rounded-full bg-[#0C7A59]"
                         style={{ width: `${Math.min(100, plan.progressPercent)}%` }}
                       />
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                      <div className="rounded-lg border border-slate-200 p-3.5">
-                        <div className="text-slate-500">Ahorro mensual necesario</div>
-                        <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#0B1B32]">
+                      <div className="rounded-lg border border-[#E4E7EC] p-3.5">
+                        <div className="text-[#667085]">Ahorro mensual necesario</div>
+                        <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#0C192C]">
                           {formatCurrency(plan.requiredMonthlySavings)}/mes
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[11px] text-[#667085]">
                           {plan.feasibleWithCurrentCapacity
                             ? 'Cubierto por tu capacidad de ahorro actual'
                             : `Déficit de ${formatCurrency(plan.monthlyGapVsCapacity)}/mes respecto a tu capacidad actual`}
                         </div>
                       </div>
-                      <div className="rounded-lg border border-slate-200 p-3.5">
-                        <div className="text-slate-500">Fecha estimada a tu ritmo</div>
-                        <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#0E7C5B]">
+                      <div className="rounded-lg border border-[#E4E7EC] p-3.5">
+                        <div className="text-[#667085]">Fecha estimada a tu ritmo</div>
+                        <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#0C7A59]">
                           {plan.estimatedCompletionDate ?? 'Sin aportación'}
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[11px] text-[#667085]">
                           {plan.monthsAtCurrentContribution !== null
                             ? `${plan.monthsAtCurrentContribution} meses estimados`
                             : 'Define una aportación o ingresos positivos'}
                         </div>
                       </div>
-                      <div className="rounded-lg border border-slate-200 p-3.5">
-                        <div className="text-slate-500">Palanca: recortar 10 % de gastos</div>
-                        <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#0B1B32]">
+                      <div className="rounded-lg border border-[#E4E7EC] p-3.5">
+                        <div className="text-[#667085]">Palanca: recortar 10 % de gastos</div>
+                        <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#0C192C]">
                           +{formatCurrency(plan.expenseCutLevers[1].monthlyFreedEur)}/mes
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[11px] text-[#667085]">
                           {plan.expenseCutLevers[1].monthsSaved !== null
                             ? `Adelanta la meta ${plan.expenseCutLevers[1].monthsSaved} meses`
                             : 'Acelera tu ritmo mensual'}
@@ -1443,14 +1435,14 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                      <div className="rounded-lg bg-slate-50 p-3.5 space-y-1.5">
-                        <div className="font-semibold text-[#0B1B32]">
+                      <div className="ft-card-subtle p-3.5 space-y-1.5">
+                        <div className="font-semibold text-[#0C192C]">
                           Escenarios temporales
                         </div>
                         {plan.scenarios.map((s) => (
                           <div
                             key={s.label}
-                            className="flex items-center justify-between gap-2 text-slate-700"
+                            className="flex items-center justify-between gap-2 text-[#344054]"
                           >
                             <span>{s.label}</span>
                             <span className="font-mono tabular-nums font-semibold">
@@ -1461,14 +1453,14 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                           </div>
                         ))}
                       </div>
-                      <div className="rounded-lg bg-slate-50 p-3.5 space-y-1.5">
-                        <div className="font-semibold text-[#0B1B32]">
+                      <div className="ft-card-subtle p-3.5 space-y-1.5">
+                        <div className="font-semibold text-[#0C192C]">
                           Sensibilidad a cambios de ingresos
                         </div>
                         {plan.incomeSensitivity.map((inc) => (
                           <div
                             key={inc.deltaPercent}
-                            className="flex items-center justify-between gap-2 text-slate-700"
+                            className="flex items-center justify-between gap-2 text-[#344054]"
                           >
                             <span>
                               Ingresos {inc.deltaPercent > 0 ? `+${inc.deltaPercent}%` : `${inc.deltaPercent}%`}
@@ -1500,14 +1492,14 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                 onClick={() => setDecisionType(d.id)}
                 className={`rounded-xl border p-3 text-left transition-colors ${
                   decisionType === d.id
-                    ? 'border-[#0B1B32] bg-[#0B1B32] text-white'
-                    : 'border-slate-200 bg-white text-[#0B1B32] hover:bg-slate-50'
+                    ? 'border-[#0C192C] bg-[#0C192C] text-white'
+                    : 'border-[#E4E7EC] bg-white text-[#0C192C] hover:bg-[#F9FAFB]'
                 }`}
               >
                 <div className="text-xs font-bold leading-snug">{d.label}</div>
                 <div
                   className={`mt-1 text-[11px] ${
-                    decisionType === d.id ? 'text-slate-300' : 'text-slate-500'
+                    decisionType === d.id ? 'text-[#D0D5DD]' : 'text-[#667085]'
                   }`}
                 >
                   {d.shortDesc}
@@ -1518,10 +1510,10 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Inputs for selected decision */}
-            <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="lg:col-span-5 ft-card p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <Calculator className="h-4 w-4 text-[#0E7C5B]" />
-                <h2 className="text-sm font-bold text-[#0B1B32]">
+                <Calculator className="h-4 w-4 text-[#0C7A59]" />
+                <h2 className="text-sm font-bold text-[#0C192C]">
                   Parámetros de la decisión
                 </h2>
               </div>
@@ -1543,7 +1535,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="space-y-1">
-                      <span className="text-slate-600">{label}</span>
+                      <span className="text-[#475467]">{label}</span>
                       <input
                         type="number"
                         step="any"
@@ -1551,7 +1543,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         onChange={(e) =>
                           setBuyRentIn((p) => ({ ...p, [key]: num(e.target.value) }))
                         }
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono tabular-nums text-xs"
+                        className="w-full ft-input px-2.5 py-1.5 font-mono tabular-nums text-xs"
                       />
                     </label>
                   ))}
@@ -1571,7 +1563,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="space-y-1">
-                      <span className="text-slate-600">{label}</span>
+                      <span className="text-[#475467]">{label}</span>
                       <input
                         type="number"
                         step="any"
@@ -1579,7 +1571,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         onChange={(e) =>
                           setCarIn((p) => ({ ...p, [key]: num(e.target.value) }))
                         }
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono tabular-nums text-xs"
+                        className="w-full ft-input px-2.5 py-1.5 font-mono tabular-nums text-xs"
                       />
                     </label>
                   ))}
@@ -1601,7 +1593,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="space-y-1">
-                      <span className="text-slate-600">{label}</span>
+                      <span className="text-[#475467]">{label}</span>
                       <input
                         type="number"
                         step="any"
@@ -1609,7 +1601,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         onChange={(e) =>
                           setAmortIn((p) => ({ ...p, [key]: num(e.target.value) }))
                         }
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono tabular-nums text-xs"
+                        className="w-full ft-input px-2.5 py-1.5 font-mono tabular-nums text-xs"
                       />
                     </label>
                   ))}
@@ -1629,7 +1621,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="space-y-1">
-                      <span className="text-slate-600">{label}</span>
+                      <span className="text-[#475467]">{label}</span>
                       <input
                         type="number"
                         step="any"
@@ -1637,7 +1629,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         onChange={(e) =>
                           setSaveInvIn((p) => ({ ...p, [key]: num(e.target.value) }))
                         }
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono tabular-nums text-xs"
+                        className="w-full ft-input px-2.5 py-1.5 font-mono tabular-nums text-xs"
                       />
                     </label>
                   ))}
@@ -1661,7 +1653,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="space-y-1">
-                      <span className="text-slate-600">{label}</span>
+                      <span className="text-[#475467]">{label}</span>
                       <input
                         type="number"
                         step="any"
@@ -1669,7 +1661,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         onChange={(e) =>
                           setUpgradeIn((p) => ({ ...p, [key]: num(e.target.value) }))
                         }
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono tabular-nums text-xs"
+                        className="w-full ft-input px-2.5 py-1.5 font-mono tabular-nums text-xs"
                       />
                     </label>
                   ))}
@@ -1687,7 +1679,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="space-y-1">
-                      <span className="text-slate-600">{label}</span>
+                      <span className="text-[#475467]">{label}</span>
                       <input
                         type="number"
                         step="any"
@@ -1695,7 +1687,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         onChange={(e) =>
                           setSpendingIn((p) => ({ ...p, [key]: num(e.target.value) }))
                         }
-                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono tabular-nums text-xs"
+                        className="w-full ft-input px-2.5 py-1.5 font-mono tabular-nums text-xs"
                       />
                     </label>
                   ))}
@@ -1705,37 +1697,37 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
 
             {/* Deterministic Multi-Horizon Result */}
             <div className="lg:col-span-7 space-y-4">
-              <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
-                <p className="text-xs font-medium text-[#0E7C5B]">
+              <div className="ft-card p-6 space-y-3">
+                <p className="text-xs font-medium text-[#0C7A59]">
                   Resultado determinista (horizontes 1, 3, 5, 10 y 20 años)
                 </p>
-                <h3 className="font-display text-lg font-bold text-[#0B1B32]">
+                <h3 className="font-display text-lg font-bold text-[#0C192C]">
                   {decisionResult.headlineWinner}
                 </h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-[#475467] leading-relaxed">
                   {decisionResult.summaryText}
                 </p>
                 <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
-                  <div className="rounded-lg bg-slate-50 p-3">
-                    <div className="text-slate-500">{decisionResult.optionALabel}</div>
-                    <div className="mt-0.5 font-mono font-bold tabular-nums text-[#0B1B32]">
+                  <div className="ft-card-subtle p-3">
+                    <div className="text-[#667085]">{decisionResult.optionALabel}</div>
+                    <div className="mt-0.5 font-mono font-bold tabular-nums text-[#0C192C]">
                       Flujo mensual: {formatCurrency(decisionResult.monthlyCashflowA)}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-3">
-                    <div className="text-slate-500">{decisionResult.optionBLabel}</div>
-                    <div className="mt-0.5 font-mono font-bold tabular-nums text-[#0B1B32]">
+                  <div className="ft-card-subtle p-3">
+                    <div className="text-[#667085]">{decisionResult.optionBLabel}</div>
+                    <div className="mt-0.5 font-mono font-bold tabular-nums text-[#0C192C]">
                       Flujo mensual: {formatCurrency(decisionResult.monthlyCashflowB)}
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+              <div className="ft-card overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                      <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]">
                         <th className="py-3 px-4">Horizonte</th>
                         <th className="py-3 px-4">Opción A (Nominal)</th>
                         <th className="py-3 px-4">Opción B (Nominal)</th>
@@ -1743,27 +1735,27 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         <th className="py-3 px-4">Opción A (Real hoy)</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
+                    <tbody className="divide-y divide-[#EAECF0] font-mono tabular-nums">
                       {decisionResult.horizons.map((h) => (
-                        <tr key={h.year} className="hover:bg-slate-50/50">
-                          <td className="py-3 px-4 font-sans font-semibold text-[#0B1B32]">
+                        <tr key={h.year} className="hover:bg-[#F9FAFB]">
+                          <td className="py-3 px-4 font-sans font-semibold text-[#0C192C]">
                             {h.year} {h.year === 1 ? 'año' : 'años'}
                           </td>
-                          <td className="py-3 px-4 text-[#0B1B32]">
+                          <td className="py-3 px-4 text-[#0C192C]">
                             {formatCurrency(h.optionANetWorth)}
                           </td>
-                          <td className="py-3 px-4 text-slate-700">
+                          <td className="py-3 px-4 text-[#344054]">
                             {formatCurrency(h.optionBNetWorth)}
                           </td>
                           <td
                             className={`py-3 px-4 font-semibold ${
-                              h.differenceAminusB >= 0 ? 'text-[#0E7C5B]' : 'text-amber-700'
+                              h.differenceAminusB >= 0 ? 'text-[#0C7A59]' : 'text-[#B54708]'
                             }`}
                           >
                             {h.differenceAminusB >= 0 ? '+' : ''}
                             {formatCurrency(h.differenceAminusB)}
                           </td>
-                          <td className="py-3 px-4 text-slate-500">
+                          <td className="py-3 px-4 text-[#667085]">
                             {formatCurrency(h.realOptionANetWorth)}
                           </td>
                         </tr>
@@ -1771,8 +1763,8 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     </tbody>
                   </table>
                 </div>
-                <div className="border-t border-slate-200 bg-slate-50 p-4 space-y-1 text-[11px] text-slate-600">
-                  <div className="font-semibold text-[#0B1B32]">Supuestos explícitos:</div>
+                <div className="border-t border-[#E4E7EC] bg-[#F8FAFC] p-4 space-y-1 text-[11px] text-[#475467]">
+                  <div className="font-semibold text-[#0C192C]">Supuestos explícitos:</div>
                   {decisionResult.assumptions.map((a, i) => (
                     <div key={i}>• {a}</div>
                   ))}
@@ -1787,13 +1779,13 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
       {activeTab === 'fire' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-6 space-y-4">
-              <h2 className="font-display text-base font-bold text-[#0B1B32]">
+            <div className="lg:col-span-5 ft-card p-6 space-y-4">
+              <h2 className="font-display text-base font-bold text-[#0C192C]">
                 Parámetros de largo plazo y jubilación
               </h2>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <label className="space-y-1">
-                  <span className="text-slate-600">Edad actual</span>
+                  <span className="text-[#475467]">Edad actual</span>
                   <input
                     type="number"
                     min={18}
@@ -1802,11 +1794,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     onChange={(e) =>
                       updateProfile({ currentAge: Math.max(18, Math.round(num(e.target.value))) })
                     }
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+                    className="w-full ft-input px-3 py-2 font-mono tabular-nums"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-slate-600">Edad jubilación objetivo</span>
+                  <span className="text-[#475467]">Edad jubilación objetivo</span>
                   <input
                     type="number"
                     min={30}
@@ -1817,11 +1809,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         targetRetirementAge: Math.max(30, Math.round(num(e.target.value))),
                       })
                     }
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+                    className="w-full ft-input px-3 py-2 font-mono tabular-nums"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-slate-600">Retorno anual esperado (%)</span>
+                  <span className="text-[#475467]">Retorno anual esperado (%)</span>
                   <input
                     type="number"
                     step={0.2}
@@ -1831,11 +1823,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         expectedInvestmentReturnPercent: num(e.target.value),
                       })
                     }
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+                    className="w-full ft-input px-3 py-2 font-mono tabular-nums"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-slate-600">Inflación anual (%)</span>
+                  <span className="text-[#475467]">Inflación anual (%)</span>
                   <input
                     type="number"
                     step={0.1}
@@ -1843,11 +1835,11 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     onChange={(e) =>
                       updateProfile({ inflationRatePercent: num(e.target.value) })
                     }
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+                    className="w-full ft-input px-3 py-2 font-mono tabular-nums"
                   />
                 </label>
                 <label className="col-span-2 space-y-1">
-                  <span className="text-slate-600">
+                  <span className="text-[#475467]">
                     Tasa de retirada sostenible (SWR %, referencia 3,5%–4%)
                   </span>
                   <input
@@ -1861,43 +1853,43 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         safeWithdrawalRatePercent: num(e.target.value),
                       })
                     }
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono tabular-nums"
+                    className="w-full ft-input px-3 py-2 font-mono tabular-nums"
                   />
                 </label>
               </div>
-              <p className="text-[11px] text-slate-500 leading-relaxed">
+              <p className="text-[11px] text-[#667085] leading-relaxed">
                 Usa tu inversión declarada ({formatCurrency(workspace.profile.investments)}) y tu capacidad de ahorro mensual ({formatCurrency(Math.max(0, summary.monthlySavingsCapacity))}/mes). Rentabilidad real neta de inflación (fórmula de Fisher):{' '}
-                <strong>{fireResult.realAnnualReturnPercent.toFixed(2)} %</strong>.
+                <strong className="text-[#0C192C]">{fireResult.realAnnualReturnPercent.toFixed(2)} %</strong>.
               </p>
             </div>
 
             <div className="lg:col-span-7 space-y-4">
               {/* Emergency fund tiers */}
-              <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
-                <h3 className="text-sm font-bold text-[#0B1B32]">
+              <div className="ft-card p-6 space-y-3">
+                <h3 className="text-sm font-bold text-[#0C192C]">
                   Planificador de fondo de emergencia
                 </h3>
-                <div className="grid grid-cols-3 gap-3 text-xs">
-                  <div className="rounded-lg bg-slate-50 p-3">
-                    <div className="text-slate-500">Mínimo (3 meses)</div>
-                    <div className="mt-1 font-mono font-bold tabular-nums text-[#0B1B32]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="ft-card-subtle p-3">
+                    <div className="text-[#667085]">Mínimo (3 meses)</div>
+                    <div className="mt-1 font-mono font-bold tabular-nums text-[#0C192C]">
                       {formatCurrency(fireResult.emergencyFund3m)}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-3">
-                    <div className="text-slate-500">Recomendado (6 meses)</div>
-                    <div className="mt-1 font-mono font-bold tabular-nums text-[#0E7C5B]">
+                  <div className="ft-card-subtle p-3">
+                    <div className="text-[#667085]">Recomendado (6 meses)</div>
+                    <div className="mt-1 font-mono font-bold tabular-nums text-[#0C7A59]">
                       {formatCurrency(fireResult.emergencyFund6m)}
                     </div>
                   </div>
-                  <div className="rounded-lg bg-slate-50 p-3">
-                    <div className="text-slate-500">Conservador (12 meses)</div>
-                    <div className="mt-1 font-mono font-bold tabular-nums text-[#0B1B32]">
+                  <div className="ft-card-subtle p-3">
+                    <div className="text-[#667085]">Conservador (12 meses)</div>
+                    <div className="mt-1 font-mono font-bold tabular-nums text-[#0C192C]">
                       {formatCurrency(fireResult.emergencyFund12m)}
                     </div>
                   </div>
                 </div>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[#475467]">
                   {fireResult.emergencyFundGap6m === 0 && summary.totalMonthlyExpenses > 0
                     ? 'Tu efectivo actual ya cubre 6 meses de gastos.'
                     : summary.totalMonthlyExpenses > 0
@@ -1907,17 +1899,17 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
               </div>
 
               {/* FIRE & Retirement */}
-              <div className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
-                <h3 className="text-sm font-bold text-[#0B1B32]">
+              <div className="ft-card p-6 space-y-4">
+                <h3 className="text-sm font-bold text-[#0C192C]">
                   Independencia financiera (FIRE) y jubilación
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div className="rounded-lg border border-slate-200 p-4 space-y-1">
-                    <div className="text-slate-500">Número FIRE objetivo (en € de hoy)</div>
-                    <div className="font-mono text-xl font-bold tabular-nums text-[#0B1B32]">
+                  <div className="rounded-lg border border-[#E4E7EC] p-4 space-y-1">
+                    <div className="text-[#667085]">Número FIRE objetivo (en € de hoy)</div>
+                    <div className="font-mono text-xl font-bold tabular-nums text-[#0C192C]">
                       {formatCurrency(fireResult.fireTargetNumber)}
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-[#667085]">
                       Progreso actual: {fireResult.fireProgressPercent.toFixed(1)} % ·{' '}
                       {fireResult.yearsToFire !== null
                         ? `${fireResult.yearsToFire.toFixed(1)} años (edad ~${fireResult.estimatedFireAge?.toFixed(0)})`
@@ -1925,16 +1917,16 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-slate-200 p-4 space-y-1">
-                    <div className="text-slate-500">
+                  <div className="rounded-lg border border-[#E4E7EC] p-4 space-y-1">
+                    <div className="text-[#667085]">
                       Cartera proyectada a los {workspace.profile.targetRetirementAge} años (real)
                     </div>
-                    <div className="font-mono text-xl font-bold tabular-nums text-[#0E7C5B]">
+                    <div className="font-mono text-xl font-bold tabular-nums text-[#0C7A59]">
                       {formatCurrency(fireResult.projectedRetirementReal)}
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-[#667085]">
                       Nominal: {formatCurrency(fireResult.projectedRetirementNominal)} · Renta sostenible:{' '}
-                      <strong>
+                      <strong className="text-[#0C192C]">
                         {formatCurrency(fireResult.estimatedMonthlyRetirementIncomeReal)}/mes
                       </strong>
                     </div>
@@ -1950,17 +1942,17 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
       {activeTab === 'assistant' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-4 space-y-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 text-xs">
+            <div className="ft-card p-5 space-y-3 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-[#0B1B32]">
+                <span className="font-bold text-[#0C192C]">
                   Contexto real conectado
                 </span>
-                <ShieldCheck className="h-4 w-4 text-[#0E7C5B]" />
+                <ShieldCheck className="h-4 w-4 text-[#0C7A59]" />
               </div>
-              <p className="text-slate-600 leading-relaxed">
+              <p className="text-[#475467] leading-relaxed">
                 El asistente recibe únicamente tus totales numéricos calculados (sin nombre, DNI ni IBAN) para responder con tus cifras reales.
               </p>
-              <div className="rounded-lg bg-slate-50 p-3 space-y-1 font-mono text-[11px] tabular-nums text-slate-700">
+              <div className="ft-card-subtle p-3 space-y-1 font-mono text-[11px] tabular-nums text-[#344054]">
                 <div>Ingresos: {formatCurrency(summary.monthlyIncome)}/mes</div>
                 <div>Capacidad ahorro: {formatCurrency(summary.monthlySavingsCapacity)}/mes</div>
                 <div>Patrimonio neto: {formatCurrency(summary.netWorth)}</div>
@@ -1969,27 +1961,27 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
               </div>
 
               {usageLoading ? (
-                <div className="flex items-center gap-2 text-slate-500">
+                <div className="flex items-center gap-2 text-[#667085]">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   Consultando cuota diaria...
                 </div>
               ) : usage ? (
-                <div className="border-t border-slate-200 pt-3 space-y-2">
+                <div className="border-t border-[#E4E7EC] pt-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Consultas hoy ({usage.planTier})</span>
-                    <span className="font-mono font-bold tabular-nums text-[#0B1B32]">
+                    <span className="text-[#667085]">Consultas hoy ({usage.planTier})</span>
+                    <span className="font-mono font-bold tabular-nums text-[#0C192C]">
                       {usage.usedToday} / {usage.dailyLimit}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[11px] text-[#667085]">
                     Quedan {usage.remainingToday} consultas hasta el reinicio UTC.
                   </div>
                 </div>
               ) : null}
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-2.5 text-xs">
-              <div className="font-bold text-[#0B1B32]">Consultas rápidas con tus datos</div>
+            <div className="ft-card p-5 space-y-2.5 text-xs">
+              <div className="font-bold text-[#0C192C]">Consultas rápidas con tus datos</div>
               {[
                 '¿Puedo permitirme comprar una vivienda de 350.000 € con mis datos actuales?',
                 '¿Cuánto patrimonio puedo acumular en 5 y 10 años manteniendo mi ahorro actual?',
@@ -2001,7 +1993,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                   type="button"
                   disabled={!usage?.consentAccepted || chatSending}
                   onClick={() => void handleSendAssistant(prompt)}
-                  className="w-full text-left rounded-lg border border-slate-200 p-2.5 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  className="w-full text-left rounded-lg border border-[#E4E7EC] p-2.5 text-[#344054] hover:bg-[#F9FAFB] disabled:opacity-50 transition-colors"
                 >
                   {prompt}
                 </button>
@@ -2009,13 +2001,13 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
             </div>
           </div>
 
-          <div className="lg:col-span-8 rounded-xl border border-slate-200 bg-white flex flex-col min-h-[480px]">
-            <div className="border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+          <div className="lg:col-span-8 ft-card flex flex-col min-h-[480px]">
+            <div className="border-b border-[#E4E7EC] px-5 py-4 flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-bold text-[#0B1B32]">
+                <h2 className="text-sm font-bold text-[#0C192C]">
                   Asistente financiero FinanTool Premium
                 </h2>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-[#667085]">
                   Explicaciones basadas en tus cálculos reales · Orientación informativa no regulada
                 </p>
               </div>
@@ -2024,7 +2016,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                   type="button"
                   disabled={consentBusy}
                   onClick={() => void handleToggleConsent(false)}
-                  className="text-[11px] text-slate-500 hover:text-[#0B1B32] underline"
+                  className="text-[11px] text-[#667085] hover:text-[#0C192C] underline transition-colors"
                 >
                   Revocar consentimiento IA
                 </button>
@@ -2032,31 +2024,26 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
             </div>
 
             {assistantError && (
-              <div className="mx-5 mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900 flex items-center justify-between gap-2">
-                <span>{assistantError}</span>
-                <button
-                  type="button"
-                  onClick={() => setAssistantError(null)}
-                  className="underline font-medium"
-                >
-                  Cerrar
-                </button>
+              <div className="mx-5 mt-4">
+                <StatusBanner tone="error" onDismiss={() => setAssistantError(null)}>
+                  {assistantError}
+                </StatusBanner>
               </div>
             )}
 
             {usage && !usage.consentAccepted ? (
               <div className="p-6 flex-1 flex flex-col justify-center items-start space-y-4 max-w-lg">
-                <h3 className="text-sm font-bold text-[#0B1B32]">
+                <h3 className="text-sm font-bold text-[#0C192C]">
                   Consentimiento explícito para el asistente IA
                 </h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-[#475467] leading-relaxed">
                   Para utilizar el asistente financiero, tu pregunta y los totales numéricos anónimos de tu panel (ingresos, ahorro, patrimonio, deudas) se procesan en nuestros servidores mediante Gemini para generar orientaciones personalizadas. No enviamos datos identificativos (nombre, correo, DNI ni cuentas bancarias) y puedes revocar este permiso en cualquier momento.
                 </p>
                 <button
                   type="button"
                   disabled={consentBusy}
                   onClick={() => void handleToggleConsent(true)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0B664B] disabled:opacity-50"
+                  className="ft-btn-accent px-4 py-2.5 text-xs disabled:opacity-50"
                 >
                   {consentBusy ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2070,7 +2057,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
               <>
                 <div className="flex-1 p-5 space-y-4 overflow-y-auto max-h-[420px]">
                   {messages.length === 0 ? (
-                    <div className="text-xs text-slate-500 py-8 text-center">
+                    <div className="text-xs text-[#667085] py-8 text-center">
                       Escribe una pregunta financiera abajo o elige una consulta rápida a la izquierda. El asistente razonará sobre tus cifras reales.
                     </div>
                   ) : (
@@ -2079,13 +2066,13 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                         key={idx}
                         className={`rounded-xl p-3.5 text-xs leading-relaxed whitespace-pre-wrap ${
                           m.role === 'user'
-                            ? 'bg-[#0B1B32] text-white ml-8'
-                            : 'bg-slate-50 border border-slate-200 text-slate-800 mr-8'
+                            ? 'bg-[#0C192C] text-white ml-8'
+                            : 'bg-[#F8FAFC] border border-[#E4E7EC] text-[#1D2939] mr-8'
                         }`}
                       >
                         {m.content}
                         {m.disclaimer && (
-                          <p className="mt-2 pt-2 border-t border-slate-200 text-[10px] text-slate-500">
+                          <p className="mt-2 pt-2 border-t border-[#E4E7EC] text-[10px] text-[#667085]">
                             {m.disclaimer}
                           </p>
                         )}
@@ -2099,7 +2086,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     e.preventDefault();
                     void handleSendAssistant();
                   }}
-                  className="border-t border-slate-200 p-4 flex items-center gap-2"
+                  className="border-t border-[#E4E7EC] p-4 flex items-center gap-2"
                 >
                   <input
                     type="text"
@@ -2107,12 +2094,12 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                     onChange={(e) => setChatInput(e.target.value)}
                     placeholder="Pregunta sobre tu ahorro, hipoteca, patrimonio o decisiones..."
                     disabled={chatSending || !usage?.consentAccepted}
-                    className="flex-1 rounded-lg border border-slate-200 px-3.5 py-2.5 text-xs text-[#0B1B32] focus:border-[#0E7C5B] focus:outline-none"
+                    className="flex-1 ft-input px-3.5 py-2.5 text-xs text-[#0C192C]"
                   />
                   <button
                     type="submit"
                     disabled={chatSending || !chatInput.trim() || !usage?.consentAccepted}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1B32] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#162D4C] disabled:opacity-50"
+                    className="ft-btn-primary px-4 py-2.5 text-xs disabled:opacity-50"
                   >
                     {chatSending ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2131,12 +2118,12 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
       {/* TAB 7: REPORTS & HISTORICAL EVOLUTION */}
       {activeTab === 'reports' && (
         <div className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="ft-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <h2 className="font-display text-base font-bold text-[#0B1B32]">
+              <h2 className="font-display text-base font-bold text-[#0C192C]">
                 Exportación profesional e histórico patrimonial
               </h2>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[#475467]">
                 Registra fotos mensuales de tu patrimonio neto para comparar periodos reales y descarga informes en PDF o CSV.
               </p>
             </div>
@@ -2144,9 +2131,9 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
               <button
                 type="button"
                 onClick={() => recordMonthlySnapshot(selectedMonth)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50"
+                className="ft-btn-secondary px-3.5 py-2 text-xs"
               >
-                <RefreshCw className="h-3.5 w-3.5 text-[#0E7C5B]" />
+                <RefreshCw className="h-3.5 w-3.5 text-[#0C7A59]" />
                 Registrar foto ({selectedMonth})
               </button>
               <button
@@ -2154,7 +2141,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                 onClick={() =>
                   downloadPersonalFinancePdfReport(workspace, expenseAnalysis)
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1B32] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162D4C]"
+                className="ft-btn-primary px-3.5 py-2 text-xs"
               >
                 <Download className="h-3.5 w-3.5" />
                 Descargar PDF completo
@@ -2162,7 +2149,7 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
               <button
                 type="button"
                 onClick={() => downloadPersonalFinanceTransactionsCsv(workspace)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-[#0B1B32] hover:bg-slate-100"
+                className="ft-btn-secondary px-3.5 py-2 text-xs"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
                 Exportar movimientos CSV
@@ -2170,19 +2157,19 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 text-sm font-bold text-[#0B1B32]">
+          <div className="ft-card overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E4E7EC] text-sm font-bold text-[#0C192C]">
               Evolución histórica registrada ({workspace.snapshots.length} periodos)
             </div>
             {workspace.snapshots.length === 0 ? (
-              <p className="p-6 text-xs text-slate-500 text-center">
+              <p className="p-6 text-xs text-[#667085] text-center">
                 Aún no has guardado fotos mensuales. Pulsa «Registrar foto» para comenzar tu histórico real de evolución patrimonial.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                    <tr className="border-b border-[#E4E7EC] bg-[#F8FAFC] text-[#475467]">
                       <th className="py-3 px-6">Mes</th>
                       <th className="py-3 px-6">Patrimonio neto</th>
                       <th className="py-3 px-6">Liquidez</th>
@@ -2191,21 +2178,21 @@ export const PremiumFinancePage: React.FC<PremiumFinancePageProps> = ({
                       <th className="py-3 px-6">Tasa de ahorro</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
+                  <tbody className="divide-y divide-[#EAECF0] font-mono tabular-nums">
                     {workspace.snapshots.map((s) => (
                       <tr key={s.month}>
-                        <td className="py-3 px-6 font-sans font-semibold text-[#0B1B32]">
+                        <td className="py-3 px-6 font-sans font-semibold text-[#0C192C]">
                           {s.month}
                         </td>
-                        <td className="py-3 px-6 font-bold text-[#0B1B32]">
+                        <td className="py-3 px-6 font-bold text-[#0C192C]">
                           {formatCurrency(s.netWorth)}
                         </td>
                         <td className="py-3 px-6">{formatCurrency(s.liquidCash)}</td>
                         <td className="py-3 px-6">{formatCurrency(s.investments)}</td>
-                        <td className="py-3 px-6 text-slate-600">
+                        <td className="py-3 px-6 text-[#667085]">
                           {formatCurrency(s.totalDebt)}
                         </td>
-                        <td className="py-3 px-6 text-[#0E7C5B]">
+                        <td className="py-3 px-6 text-[#0C7A59]">
                           {s.savingsRatePercent.toFixed(1)} %
                         </td>
                       </tr>
