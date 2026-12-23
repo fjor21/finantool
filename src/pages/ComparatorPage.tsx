@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { CloudSyncStatus } from '../hooks/useScenariosStore';
+import type { CloudSyncBlockedField } from '../lib/cloudSyncLimits';
 import { useAuth } from '../contexts/AuthContext';
 import { BillingApiError, downloadProtectedComparatorCsv } from '../lib/billingApi';
 import {
@@ -62,6 +63,7 @@ interface ComparatorPageProps {
   canManageHistory?: boolean;
   syncStatus?: CloudSyncStatus;
   syncError?: string | null;
+  blockedFields?: CloudSyncBlockedField[];
   onOpenAuth?: () => void;
 }
 
@@ -90,6 +92,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
   canManageHistory = true,
   syncStatus = 'local',
   syncError = null,
+  blockedFields = [],
   onOpenAuth,
 }) => {
   const { user } = useAuth();
@@ -243,18 +246,25 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
       {/* Cabecera */}
       <PageHeader
-        kicker="FinanTool Premium · Comparador e historial en la nube"
-        title="Comparador de hasta 5 viviendas e historial de escenarios"
-        description="Contrasta precio, entrada disponible, gastos e impuestos, cuota mensual y coste total de cada inmueble en paralelo, guarda tus variantes y expórtalas a Excel en CSV."
+        kicker="Viviendas"
+        title="Compara tus viviendas"
+        description="Contrasta precio, ahorro necesario, cuota mensual y esfuerzo de hasta 5 opciones lado a lado."
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate('kit')}
+              className="text-xs font-medium text-[#52606D] hover:text-[#0D9468] whitespace-nowrap px-2 py-2"
+            >
+              Homebuyer Kit
+            </button>
             <button
               type="button"
               onClick={handleImportCurrent}
               className="ft-btn-secondary px-3.5 py-2.5 text-xs whitespace-nowrap min-h-[40px]"
             >
               <FolderPlus className="h-4 w-4 text-[#0C7A59]" />
-              Importar simulación actual
+              Importar actual
             </button>
             <button
               type="button"
@@ -269,32 +279,54 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
       />
 
       {/* Estado de sincronización en la nube / local */}
-      <div className="ft-card px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#475467]">
-        <div className="flex items-center gap-2">
-          {syncStatus === 'synced' || syncStatus === 'syncing' ? (
-            <Cloud className="h-4 w-4 text-[#0C7A59] shrink-0" />
-          ) : (
-            <CloudOff className="h-4 w-4 text-[#98A2B3] shrink-0" />
+      <div
+        className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+          syncStatus === 'blocked'
+            ? 'border-[#F5D6A7] bg-[#FFFBEB] text-[#78350F]'
+            : 'border-[#E6ECE9] bg-white text-[#475569]'
+        }`}
+      >
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-2">
+            {syncStatus === 'synced' || syncStatus === 'syncing' ? (
+              <Cloud className="h-4 w-4 text-[#0D9468] shrink-0" />
+            ) : (
+              <CloudOff
+                className={`h-4 w-4 shrink-0 ${
+                  syncStatus === 'blocked' ? 'text-[#B45309]' : 'text-[#94A3B8]'
+                }`}
+              />
+            )}
+            <span className={syncStatus === 'blocked' ? 'font-semibold' : ''}>
+              {syncStatus === 'synced' &&
+                'Escenarios sincronizados con tu cuenta en la nube y respaldados localmente.'}
+              {syncStatus === 'syncing' &&
+                'Sincronizando escenarios con tu cuenta...'}
+              {syncStatus === 'unverified' &&
+                'Guardado local activo. Verifica tu correo electrónico para activar la sincronización en la nube.'}
+              {syncStatus === 'blocked' &&
+                (syncError ||
+                  'Sincronización bloqueada para evitar recortes. Tus valores originales se conservan íntegros en local.')}
+              {syncStatus === 'error' &&
+                (syncError ||
+                  'Error de sincronización con la nube. Tus datos permanecen guardados en este navegador.')}
+              {syncStatus === 'local' &&
+                'Guardado solo en este navegador. Inicia sesión para sincronizar tus viviendas entre dispositivos.'}
+            </span>
+          </div>
+          {syncStatus === 'blocked' && blockedFields.length > 0 && (
+            <ul className="pl-6 list-disc space-y-0.5 text-[11px] text-[#78350F]">
+              {blockedFields.map((bf, idx) => (
+                <li key={`${bf.field}-${idx}`}>{bf.reason}</li>
+              ))}
+            </ul>
           )}
-          <span>
-            {syncStatus === 'synced' &&
-              'Escenarios sincronizados con tu cuenta en la nube y respaldados localmente.'}
-            {syncStatus === 'syncing' &&
-              'Sincronizando escenarios con tu cuenta...'}
-            {syncStatus === 'unverified' &&
-              'Guardado local activo. Verifica tu correo electrónico para activar la sincronización en la nube.'}
-            {syncStatus === 'error' &&
-              (syncError ||
-                'Error de sincronización con la nube. Tus datos permanecen guardados en este navegador.')}
-            {syncStatus === 'local' &&
-              'Guardado solo en este navegador. Inicia sesión para sincronizar tus viviendas entre dispositivos.'}
-          </span>
         </div>
         {onOpenAuth && (
           <button
             type="button"
             onClick={onOpenAuth}
-            className="self-start sm:self-auto font-semibold text-[#0C7A59] hover:underline whitespace-nowrap shrink-0"
+            className="self-start sm:self-auto font-semibold text-[#0D9468] hover:underline whitespace-nowrap shrink-0"
           >
             {syncStatus === 'local'
               ? 'Iniciar sesión'

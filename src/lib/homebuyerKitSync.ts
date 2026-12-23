@@ -4,6 +4,11 @@ import {
   createInitialHomebuyerWorkspace,
   type HomebuyerWorkspaceState,
 } from '../utils/homebuyerKitEngine';
+import {
+  ACTIVE_CLOUD_SYNC_LIMITS,
+  CloudSyncBlockedError,
+  validateHomebuyerWorkspaceForCloudSync,
+} from './cloudSyncLimits';
 
 function getHomebuyerDocRef(uid: string) {
   return doc(db, 'users', uid, 'homebuyerWorkspace', 'default');
@@ -63,6 +68,17 @@ export async function saveHomebuyerWorkspaceToCloud(
   workspace: HomebuyerWorkspaceState
 ): Promise<void> {
   if (!isFirebaseConfigured || !uid) return;
+  const validation = validateHomebuyerWorkspaceForCloudSync(
+    workspace,
+    ACTIVE_CLOUD_SYNC_LIMITS
+  );
+  if (!validation.ok) {
+    throw new CloudSyncBlockedError(
+      'homebuyerWorkspace',
+      'default',
+      validation.blockedFields
+    );
+  }
   await setDoc(
     getHomebuyerDocRef(uid),
     {

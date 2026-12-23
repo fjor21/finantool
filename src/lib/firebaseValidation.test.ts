@@ -104,6 +104,7 @@ async function run() {
     syncMeta: {
       migratedPlanIds: [],
       dirtyPlanIds: [],
+      blockedPlanIds: [],
       pendingDeletedPlanIds: [],
       dirtySnapshotsByPlanId: {},
       lastSyncedAt: '',
@@ -139,6 +140,7 @@ async function run() {
     syncMeta: {
       migratedPlanIds: ['primary', 'plan_deleted_elsewhere'],
       dirtyPlanIds: ['primary', 'plan_local_sec'],
+      blockedPlanIds: [],
       pendingDeletedPlanIds: [],
       dirtySnapshotsByPlanId: {},
       lastSyncedAt: '2026-12-01T09:00:00.000Z',

@@ -166,6 +166,7 @@ export function formatEUR(value: number, decimals = 0): string {
   return new Intl.NumberFormat('es-ES', {
     style: 'currency',
     currency: 'EUR',
+    useGrouping: 'always' as unknown as boolean,
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(safe);
@@ -179,6 +180,7 @@ export function formatCompactEUR(value: number): string {
     const m = abs / 1_000_000;
     const decimals = m >= 10 || Number.isInteger(Number(m.toFixed(1))) ? 1 : 2;
     return `${sign}${new Intl.NumberFormat('es-ES', {
+      useGrouping: 'always' as unknown as boolean,
       minimumFractionDigits: 0,
       maximumFractionDigits: decimals,
     }).format(m)} M€`;
@@ -186,6 +188,7 @@ export function formatCompactEUR(value: number): string {
   if (abs >= 10_000) {
     const k = abs / 1_000;
     return `${sign}${new Intl.NumberFormat('es-ES', {
+      useGrouping: 'always' as unknown as boolean,
       minimumFractionDigits: 0,
       maximumFractionDigits: k >= 100 ? 0 : 1,
     }).format(k)} k€`;
@@ -209,6 +212,7 @@ export function estimateNetMonthlyFromGross(
 export function formatNumberES(value: number, decimals = 0): string {
   const safe = Number.isFinite(value) ? value : 0;
   return new Intl.NumberFormat('es-ES', {
+    useGrouping: 'always' as unknown as boolean,
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(safe);

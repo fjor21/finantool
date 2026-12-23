@@ -14,13 +14,17 @@ import {
   deletePurchasePlanInCloud,
   deleteSavingsSnapshotInCloud,
   isPermissionDeniedDiagnostic,
-  loadAndMergePurchasePlansFromCloud,
+  loadAndMergePurchasePlansWithMeta,
   loadSavingsHistoryFromCloud,
   markPurchasePlanDirty,
   markPurchasePlanPendingDelete,
   sanitizeCompletedTasksForTier,
   upsertPurchasePlanInCloud,
 } from '../lib/purchasePlanSync';
+import {
+  type CloudSyncBlockedField,
+  isCloudSyncBlockedError,
+} from '../lib/cloudSyncLimits';
 import { getDefaultClosingCostOverrides } from '../utils/regionalTaxes';
 
 const PLANS_STORAGE_PREFIX = 'finantool_purchase_plans_v1';
@@ -32,6 +36,7 @@ export type PurchasePlanSyncStatus =
   | 'loading'
   | 'syncing'
   | 'synced'
+  | 'blocked'
   | 'rules_pending'
   | 'error';
 
@@ -138,6 +143,7 @@ export function usePurchasePlansStore(
   }));
   const [syncStatus, setSyncStatus] = useState<PurchasePlanSyncStatus>('local');
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [blockedFields, setBlockedFields] = useState<CloudSyncBlockedField[]>([]);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [syncAttemptNonce, setSyncAttemptNonce] = useState(0);
 
@@ -233,8 +239,8 @@ export function usePurchasePlansStore(
 
     const freshLocalForUser = loadLocalPlans(user.uid);
 
-    loadAndMergePurchasePlansFromCloud(user, freshLocalForUser, isPremium)
-      .then((merged) => {
+    loadAndMergePurchasePlansWithMeta(user, freshLocalForUser, isPremium)
+      .then(({ mergedPlans: merged, blockedPlans }) => {
         if (cancelled || uidRef.current !== user.uid) return;
         const visiblePlans = isPremium
           ? merged
@@ -254,8 +260,18 @@ export function usePurchasePlansStore(
             // Ignore storage errors
           }
         }
-        setSyncStatus('synced');
-        setLastSavedAt(new Date().toISOString());
+        if (blockedPlans.length > 0) {
+          const allFields = blockedPlans.flatMap((b) => b.blockedFields);
+          setBlockedFields(allFields);
+          setSyncStatus('blocked');
+          setSyncError(
+            `Sincronización bloqueada para proteger tus datos: ${allFields[0]?.reason ?? 'un campo supera los límites actuales de la nube.'} Tus valores originales siguen intactos en este navegador.`
+          );
+        } else {
+          setBlockedFields([]);
+          setSyncStatus('synced');
+          setLastSavedAt(new Date().toISOString());
+        }
       })
       .catch((error) => {
         if (cancelled || uidRef.current !== user.uid) return;
@@ -323,10 +339,17 @@ export function usePurchasePlansStore(
       try {
         await upsertPurchasePlanInCloud(user, plan, isNew, isPremium);
         if (uidRef.current !== targetUid) return;
+        setBlockedFields([]);
         setSyncStatus('synced');
         setLastSavedAt(new Date().toISOString());
       } catch (error) {
         if (uidRef.current !== targetUid) return;
+        if (isCloudSyncBlockedError(error)) {
+          setBlockedFields(error.blockedFields);
+          setSyncStatus('blocked');
+          setSyncError(error.message);
+          return;
+        }
         if (isPermissionDeniedDiagnostic(error)) {
           setSyncStatus('rules_pending');
           setSyncError(
@@ -621,12 +644,17 @@ export function usePurchasePlansStore(
         try {
           await addSavingsSnapshotInCloud(user, targetPlanId, entry);
           if (uidRef.current === user.uid) {
+            setBlockedFields([]);
             setSyncStatus('synced');
             setLastSavedAt(new Date().toISOString());
           }
         } catch (error) {
           if (uidRef.current === user.uid) {
-            if (isPermissionDeniedDiagnostic(error)) {
+            if (isCloudSyncBlockedError(error)) {
+              setBlockedFields(error.blockedFields);
+              setSyncStatus('blocked');
+              setSyncError(error.message);
+            } else if (isPermissionDeniedDiagnostic(error)) {
               setSyncStatus('rules_pending');
             } else {
               setSyncStatus('error');
@@ -672,6 +700,7 @@ export function usePurchasePlansStore(
     snapshotsByPlanId,
     syncStatus,
     syncError,
+    blockedFields,
     lastSavedAt,
     setActivePlanId,
     updateActivePlan,

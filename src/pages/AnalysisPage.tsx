@@ -397,10 +397,10 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
         <div className="space-y-8">
           {/* 1, 2 y 3: Resumen ejecutivo + Capacidad & Adquisición */}
           <section className="ft-panel overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-            {/* Bloque izquierdo: Navy executive score */}
-            <div className="lg:col-span-5 bg-[#0A1628] text-white p-6 sm:p-7 flex flex-col justify-between space-y-6">
+            {/* Bloque izquierdo: Luminous executive score */}
+            <div className="lg:col-span-5 bg-gradient-to-br from-[#ECFDF5] via-[#F6FCFA] to-[#EFF6FA] border-b lg:border-b-0 lg:border-r border-[#D4E9E1] p-6 sm:p-7 flex flex-col justify-between space-y-6">
               <div className="space-y-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6FE3B9]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0D9468]">
                   1. Resumen ejecutivo · Escala 0–100
                 </p>
 
@@ -416,7 +416,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
                         cy="56"
                         r={gaugeRadius}
                         fill="none"
-                        stroke="rgba(255,255,255,0.12)"
+                        stroke="rgba(13,148,104,0.16)"
                         strokeWidth="8"
                       />
                       <circle
@@ -424,7 +424,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
                         cy="56"
                         r={gaugeRadius}
                         fill="none"
-                        stroke="#10B981"
+                        stroke="#0D9468"
                         strokeWidth="8"
                         strokeLinecap="round"
                         strokeDasharray={gaugeCirc}
@@ -432,19 +432,19 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
                       />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="font-mono text-2xl font-bold text-white tabular-nums leading-none">
+                      <span className="font-display text-2xl font-bold text-[#0F172A] tabular-nums leading-none">
                         {readiness.score}
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400 mt-0.5">
+                      <span className="text-[10px] font-medium text-[#64748B] mt-0.5">
                         / 100
                       </span>
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <div className="font-display text-lg font-bold text-white">
+                    <div className="font-display text-lg font-bold text-[#0F172A]">
                       {readiness.bandLabel}
                     </div>
-                    <p className="text-xs text-slate-300 leading-relaxed">
+                    <p className="text-xs text-[#475569] leading-relaxed">
                       {readiness.diagnosis}
                     </p>
                   </div>
@@ -452,18 +452,18 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
               </div>
 
               {deltaVsLatest && latestSnapshot && (
-                <div className="border-t border-white/10 pt-4 text-xs text-slate-300 space-y-1">
-                  <div className="font-medium text-white">
+                <div className="border-t border-[#D4E9E1] pt-4 text-xs text-[#475569] space-y-1">
+                  <div className="font-semibold text-[#0F172A]">
                     Comparado con "{latestSnapshot.label}"
                   </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono tabular-nums">
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 font-display tabular-nums">
                     <span
                       className={
                         deltaVsLatest.scoreDelta > 0
-                          ? 'text-[#6FE3B9] font-semibold'
+                          ? 'text-[#0D9468] font-bold'
                           : deltaVsLatest.scoreDelta < 0
-                            ? 'text-amber-300 font-semibold'
-                            : 'text-slate-400'
+                            ? 'text-[#B45309] font-bold'
+                            : 'text-[#64748B]'
                       }
                     >
                       {deltaVsLatest.scoreDelta >= 0 ? '+' : ''}
@@ -481,7 +481,7 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
                 </div>
               )}
 
-              <div className="border-t border-white/10 pt-4 space-y-2">
+              <div className="border-t border-[#D4E9E1] pt-4 space-y-2">
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
@@ -489,19 +489,19 @@ export const AnalysisPage: React.FC<AnalysisPageProps> = ({
                     onChange={(e) => setSnapshotLabel(e.target.value)}
                     placeholder="Etiqueta (ej. Tras ahorrar 5.000 €)"
                     maxLength={60}
-                    className="flex-1 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs text-white placeholder:text-slate-400 focus:border-[#6FE3B9] focus:outline-none"
+                    className="flex-1 rounded-lg border border-[#D4E9E1] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0D9468] focus:outline-none"
                   />
                   <button
                     type="button"
                     disabled={!readiness.isComputable}
                     onClick={handleSaveSnapshot}
-                    className="rounded-lg bg-[#0A7B59] hover:bg-[#086348] px-3.5 py-2 text-xs font-semibold text-white whitespace-nowrap disabled:opacity-50"
+                    className="ft-btn-accent px-3.5 py-2 text-xs whitespace-nowrap disabled:opacity-50"
                   >
                     Guardar foto
                   </button>
                 </div>
                 {savedNotice && (
-                  <p className="text-xs font-medium text-[#6FE3B9]">
+                  <p className="text-xs font-medium text-[#065F46]">
                     {savedNotice}
                   </p>
                 )}

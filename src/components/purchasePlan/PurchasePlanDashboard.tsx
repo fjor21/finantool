@@ -34,6 +34,7 @@ import { type UserEntitlements, canAccessFeature } from '../../utils/entitlement
 import { type PurchasePlanSyncStatus } from '../../hooks/usePurchasePlansStore';
 import { PurchasePlanSavingsChart } from '../charts/PurchasePlanCharts';
 import { BreakdownRow, NumericInputField } from '../FormControls';
+import type { CloudSyncBlockedField } from '../../lib/cloudSyncLimits';
 
 interface PurchasePlanDashboardProps {
   plans: PurchasePlanInputs[];
@@ -42,6 +43,7 @@ interface PurchasePlanDashboardProps {
   entitlements: UserEntitlements;
   syncStatus: PurchasePlanSyncStatus;
   syncError: string | null;
+  blockedFields?: CloudSyncBlockedField[];
   lastSavedAt: string | null;
   isAuthenticated: boolean;
   emailVerified: boolean;
@@ -74,6 +76,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
   entitlements,
   syncStatus,
   syncError,
+  blockedFields = [],
   lastSavedAt,
   isAuthenticated,
   emailVerified,
@@ -158,6 +161,9 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
       return lastSavedAt
         ? `Guardado automáticamente en tu cuenta (${new Date(lastSavedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })})`
         : 'Sincronizado en tu cuenta';
+    }
+    if (syncStatus === 'blocked') {
+      return `Sincronización bloqueada (${blockedFields.length || 1} ${blockedFields.length === 1 ? 'campo' : 'campos'}) · Copia local íntegra`;
     }
     if (syncStatus === 'rules_pending') {
       return 'Copia local activa (pendiente de desplegar reglas Firestore de Mi plan de compra)';
@@ -342,16 +348,33 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
         )}
 
         {(syncError || pdfError || actionFeedback) && (
-          <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F8FA] px-4 py-2.5 text-xs text-[#344054] flex flex-wrap items-center justify-between gap-2">
-            <span>{pdfError || syncError || actionFeedback}</span>
-            {actionFeedback && !canMultiPlan && (
-              <button
-                type="button"
-                onClick={() => onNavigate('precios')}
-                className="font-semibold text-[#0C7A59] hover:underline whitespace-nowrap"
-              >
-                Ver FinanTool Premium (7,99 €/mes)
-              </button>
+          <div
+            className={`rounded-xl border px-4 py-3 text-xs space-y-2 ${
+              syncStatus === 'blocked' && !pdfError
+                ? 'border-[#FCD34D] bg-[#FFFBEB] text-[#78350F]'
+                : 'border-[#E6ECE9] bg-[#F5F8F6] text-[#334155]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={syncStatus === 'blocked' && !pdfError ? 'font-semibold' : undefined}>
+                {pdfError || syncError || actionFeedback}
+              </span>
+              {actionFeedback && !canMultiPlan && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('precios')}
+                  className="font-semibold text-[#0D9468] hover:underline whitespace-nowrap"
+                >
+                  Ver FinanTool Premium (7,99 €/mes)
+                </button>
+              )}
+            </div>
+            {syncStatus === 'blocked' && !pdfError && blockedFields.length > 0 && (
+              <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-[#92400E]">
+                {blockedFields.map((bf) => (
+                  <li key={`${bf.field}-${bf.reason}`}>{bf.reason}</li>
+                ))}
+              </ul>
             )}
           </div>
         )}
@@ -604,11 +627,11 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
         </div>
 
         <div className="ft-card-dark p-5 space-y-1.5">
-          <div className="text-xs text-[#98A2B3]">Fecha estimada de compra</div>
-          <div className="font-mono text-xl font-bold text-[#6FE3B9] tabular-nums">
+          <div className="text-xs text-[#065F46] font-medium">Fecha estimada de compra</div>
+          <div className="font-display text-xl font-bold text-[#0F172A] tabular-nums">
             {calc.estimatedCompletionLabel}
           </div>
-          <div className="text-xs text-[#D0D5DD]">
+          <div className="text-xs text-[#52606D]">
             {calc.isGoalReachedNow
               ? `Superávit disponible: ${formatEUR(calc.excessCapital)}`
               : calc.monthsToGoal !== null
@@ -1283,11 +1306,11 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
         {!canFullTasks && (
           <div className="ft-card-dark p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#6FE3B9]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#0D9468]">
                 <ShieldCheck className="h-4 w-4" />
                 FinanTool Premium · 7,99 €/mes
               </div>
-              <p className="text-sm font-semibold text-white">
+              <p className="text-sm font-semibold text-[#0F172A]">
                 Desbloquea el seguimiento completo de tareas, múltiples planes comparados,
                 historial de ahorro e informe PDF personalizado.
               </p>

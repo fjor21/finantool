@@ -126,9 +126,19 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-9 space-y-7">
       <PageHeader
-        kicker="Centro de exportación y documentación"
-        title="Informes financieros listos para guardar o compartir"
-        description={`Genera documentos estructurados en PDF y hojas CSV a partir de tus datos actuales (${formatEUR(state.mortgage.propertyPrice)} vivienda objetivo · ${formatEUR(state.mortgage.availableSavings)} ahorro disponible).`}
+        kicker="Informes y exportaciones"
+        title="Tus informes en PDF y CSV"
+        description={`Documentos generados con tus datos actuales (${formatEUR(state.mortgage.propertyPrice)} vivienda · ${formatEUR(state.mortgage.availableSavings)} ahorro).`}
+        actions={
+          <button
+            type="button"
+            onClick={() => onNavigate('analisis')}
+            className="ft-btn-secondary px-4 py-2 text-xs whitespace-nowrap"
+          >
+            Ver análisis detallado
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        }
       />
 
       {notice && (

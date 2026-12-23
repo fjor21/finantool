@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { formatNumberES } from '../utils/finance';
 
 interface NumericInputFieldProps {
   label: string;
@@ -79,7 +80,7 @@ function formatDisplayNumber(val: number, step: number, unit?: 'EUR' | '%' | 'a�
   const hasDecimals = Math.abs(safe % 1) > 1e-6;
   const maxFrac = hasDecimals ? (step < 0.1 ? 3 : 2) : unit === '%' && step < 1 ? 2 : 0;
   return new Intl.NumberFormat('es-ES', {
-    useGrouping: unit !== 'años',
+    useGrouping: (unit === 'años' ? false : 'always') as unknown as boolean,
     minimumFractionDigits: unit === '%' && step < 1 && !hasDecimals ? 2 : 0,
     maximumFractionDigits: maxFrac,
   }).format(safe);
@@ -179,8 +180,8 @@ export const NumericInputField: React.FC<NumericInputFieldProps> = ({
           )}
         </label>
         {withSlider && sliderExpanded && (
-          <span className="font-mono text-[10px] text-[#0A7B59] tabular-nums">
-            Escala hasta {effectiveSliderMax.toLocaleString('es-ES')}
+          <span className="font-display text-[10px] font-medium text-[#0D9468] tabular-nums">
+            Escala hasta {formatNumberES(effectiveSliderMax)}
           </span>
         )}
       </div>
@@ -210,14 +211,14 @@ export const NumericInputField: React.FC<NumericInputFieldProps> = ({
           onChange={handleNumberChange}
           aria-invalid={isOutOfRange}
           aria-describedby={describedBy}
-          className={`w-full min-h-[42px] rounded-lg border bg-white px-3.5 py-2 pr-14 font-mono text-sm font-medium text-[#0A1628] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 ${
+          className={`w-full min-h-[42px] rounded-xl border bg-white px-3.5 py-2 pr-14 font-display text-sm font-semibold text-[#0F172A] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 ${
             isOutOfRange
               ? 'border-[#D92D20] focus:border-[#B42318] focus-visible:ring-[#D92D20]/15'
-              : 'border-[#D5DAE2] hover:border-[#98A2B3] focus:border-[#0A1628] focus-visible:ring-[#0A7B59]/15'
+              : 'border-[#DCE5E1] hover:border-[#B8CEC5] focus:border-[#0D9468] focus-visible:ring-[#0D9468]/15'
           }`}
         />
         {unit && (
-          <span className="pointer-events-none absolute right-2.5 rounded-md bg-[#F4F6F8] px-2 py-0.5 font-mono text-[11px] font-medium text-[#667085]">
+          <span className="pointer-events-none absolute right-2.5 rounded-md bg-[#F2F6F4] px-2 py-0.5 text-[11px] font-medium text-[#64748B]">
             {unit === 'EUR' ? '€' : unit}
           </span>
         )}
@@ -245,8 +246,7 @@ export const NumericInputField: React.FC<NumericInputFieldProps> = ({
       )}
       {isOutOfRange && (
         <p id={errorId} role="alert" className="text-xs text-[#B42318] font-medium">
-          Introduce un valor entre {min.toLocaleString('es-ES')} y{' '}
-          {max.toLocaleString('es-ES')}.
+          Introduce un valor entre {formatNumberES(min)} y {formatNumberES(max)}.
         </p>
       )}
     </div>

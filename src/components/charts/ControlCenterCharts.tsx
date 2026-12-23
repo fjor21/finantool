@@ -6,6 +6,19 @@ import {
   type SavingsEvolutionData,
 } from '../../utils/controlCenterEngine';
 
+function smoothPath(points: Array<{ x: number; y: number }>): string {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 1; i < points.length; i += 1) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const cx = (prev.x + curr.x) / 2;
+    d += ` C ${cx.toFixed(1)} ${prev.y.toFixed(1)}, ${cx.toFixed(1)} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+  }
+  return d;
+}
+
 interface ControlCenterSavingsChartProps {
   evolution: SavingsEvolutionData;
   onActionClick?: () => void;
@@ -20,18 +33,18 @@ export const ControlCenterSavingsChart: React.FC<
 
   if (evolution.mode === 'empty') {
     return (
-      <div className="border border-dashed border-[#D0D5DD] rounded-[10px] bg-[#FAFBFC] p-6 sm:p-8 text-center space-y-3">
-        <p className="text-sm font-semibold text-[#0A1628]">
+      <div className="rounded-2xl bg-[#F6F9F8] border border-dashed border-[#D3E0DB] p-8 sm:p-10 text-center space-y-3">
+        <p className="font-display text-sm font-semibold text-[#0F172A]">
           Sin datos de ahorro ni historial registrado todavía
         </p>
-        <p className="text-xs text-[#667085] max-w-md mx-auto leading-relaxed">
+        <p className="text-xs text-[#64748B] max-w-md mx-auto leading-relaxed">
           {evolution.emptyReason}
         </p>
         {onActionClick && actionLabel && (
           <button
             type="button"
             onClick={onActionClick}
-            className="ft-btn-accent px-4 py-2 text-xs"
+            className="ft-btn-accent px-4 py-2 text-xs mt-1"
           >
             {actionLabel}
           </button>
@@ -40,15 +53,15 @@ export const ControlCenterSavingsChart: React.FC<
     );
   }
 
-  // History-only view (when user has recorded monthly snapshots without an active projection)
+  // History-only view
   if (evolution.mode === 'history_only') {
     const pts = evolution.historyPoints;
     const width = 680;
     const height = 240;
-    const padLeft = 66;
-    const padRight = 24;
-    const padTop = 22;
-    const padBottom = 34;
+    const padLeft = 64;
+    const padRight = 22;
+    const padTop = 20;
+    const padBottom = 32;
     const plotW = width - padLeft - padRight;
     const plotH = height - padTop - padBottom;
 
@@ -63,12 +76,12 @@ export const ControlCenterSavingsChart: React.FC<
       pts.length <= 1 ? padLeft + plotW / 2 : padLeft + (i / (pts.length - 1)) * plotW;
     const yForVal = (v: number) => padTop + plotH - (v / maxVal) * plotH;
 
-    const linePath = pts
-      .map(
-        (p, i) =>
-          `${i === 0 ? 'M' : 'L'} ${xForIdx(i).toFixed(1)} ${yForVal(p.amountEur).toFixed(1)}`
-      )
-      .join(' ');
+    const coords = pts.map((p, i) => ({ x: xForIdx(i), y: yForVal(p.amountEur) }));
+    const linePath = smoothPath(coords);
+    const areaPath =
+      coords.length > 1
+        ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
+        : '';
     const activeIdx =
       hoveredHistIdx !== null ? Math.min(pts.length - 1, hoveredHistIdx) : pts.length - 1;
     const activePoint = pts[activeIdx];
@@ -76,22 +89,22 @@ export const ControlCenterSavingsChart: React.FC<
 
     return (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#EAECEF] py-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-4 text-[#475467]">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-4 text-[#64748B]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2 w-2 rounded-[2px] bg-[#0A1628]" />
+              <span className="inline-block h-2 w-2 rounded-full bg-[#0D9468]" />
               Histórico real ({pts.length} {pts.length === 1 ? 'foto' : 'fotos'})
             </span>
             {evolution.targetAmountEur ? (
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#B54708]" />
+                <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#D97706]" />
                 Objetivo ({formatEUR(evolution.targetAmountEur)})
               </span>
             ) : null}
           </div>
-          <div className="font-mono tabular-nums text-[#0A1628]">
+          <div className="font-display tabular-nums text-[#0F172A]">
             {activePoint.label}:{' '}
-            <strong className="text-[#0A1628]">
+            <strong className="font-bold text-[#0D9468]">
               {formatEUR(activePoint.amountEur)}
             </strong>
           </div>
@@ -103,6 +116,13 @@ export const ControlCenterSavingsChart: React.FC<
           role="img"
           aria-label="Evolución histórica real del ahorro registrado"
         >
+          <defs>
+            <linearGradient id="controlHistArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#0D9468" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#0D9468" stopOpacity="0.01" />
+            </linearGradient>
+          </defs>
+
           {yTicks.map((tick) => {
             const val = maxVal * tick;
             const y = yForVal(val);
@@ -113,14 +133,13 @@ export const ControlCenterSavingsChart: React.FC<
                   x2={width - padRight}
                   y1={y}
                   y2={y}
-                  stroke="#EAECEF"
-                  strokeDasharray={tick === 0 ? undefined : '3 3'}
+                  stroke="#EEF3F1"
                 />
                 <text
                   x={padLeft - 8}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-[#8A94A6] text-[10px] font-mono"
+                  className="fill-[#94A3B8] text-[10px]"
                 >
                   {formatCompactEUR(val)}
                 </text>
@@ -135,20 +154,20 @@ export const ControlCenterSavingsChart: React.FC<
                 x2={width - padRight}
                 y1={yForVal(evolution.targetAmountEur)}
                 y2={yForVal(evolution.targetAmountEur)}
-                stroke="#B54708"
+                stroke="#D97706"
                 strokeWidth={1.5}
                 strokeDasharray="5 4"
               />
             )}
 
+          {areaPath && <path d={areaPath} fill="url(#controlHistArea)" />}
           {pts.length > 1 && (
             <path
               d={linePath}
               fill="none"
-              stroke="#0A1628"
+              stroke="#0D9468"
               strokeWidth={2.25}
               strokeLinecap="round"
-              strokeLinejoin="round"
             />
           )}
 
@@ -163,7 +182,7 @@ export const ControlCenterSavingsChart: React.FC<
                 cx={xForIdx(i)}
                 cy={yForVal(p.amountEur)}
                 r={i === activeIdx ? 5.5 : 3.5}
-                fill={i === activeIdx ? '#0A7B59' : '#0A1628'}
+                fill="#0D9468"
                 stroke="#FFFFFF"
                 strokeWidth={2}
               />
@@ -171,7 +190,7 @@ export const ControlCenterSavingsChart: React.FC<
                 x={xForIdx(i)}
                 y={height - 10}
                 textAnchor="middle"
-                className="fill-[#667085] text-[10px] font-mono"
+                className="fill-[#64748B] text-[10px]"
               >
                 {p.label}
               </text>
@@ -182,14 +201,14 @@ export const ControlCenterSavingsChart: React.FC<
     );
   }
 
-  // Projection (+ optional real history summary) view
+  // Smooth projection area chart
   const series = evolution.projectionPoints;
   const width = 700;
-  const height = 260;
-  const padLeft = 68;
-  const padRight = 22;
-  const padTop = 22;
-  const padBottom = 36;
+  const height = 250;
+  const padLeft = 64;
+  const padRight = 20;
+  const padTop = 18;
+  const padBottom = 32;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
@@ -205,18 +224,17 @@ export const ControlCenterSavingsChart: React.FC<
   const xForMonth = (m: number) => padLeft + (m / maxMonth) * plotW;
   const yForVal = (v: number) => padTop + plotH - (v / maxVal) * plotH;
 
-  const projPath = series
-    .map(
-      (pt, idx) =>
-        `${idx === 0 ? 'M' : 'L'} ${xForMonth(pt.month).toFixed(1)} ${yForVal(pt.projectedBalanceEur).toFixed(1)}`
-    )
-    .join(' ');
-  const contribPath = series
-    .map(
-      (pt, idx) =>
-        `${idx === 0 ? 'M' : 'L'} ${xForMonth(pt.month).toFixed(1)} ${yForVal(pt.contributedOnlyEur).toFixed(1)}`
-    )
-    .join(' ');
+  const projCoords = series.map((pt) => ({
+    x: xForMonth(pt.month),
+    y: yForVal(pt.projectedBalanceEur),
+  }));
+  const contribCoords = series.map((pt) => ({
+    x: xForMonth(pt.month),
+    y: yForVal(pt.contributedOnlyEur),
+  }));
+
+  const projPath = smoothPath(projCoords);
+  const contribPath = smoothPath(contribCoords);
   const areaPath = `${projPath} L ${xForMonth(maxMonth).toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${xForMonth(0).toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`;
 
   const targetY =
@@ -244,27 +262,27 @@ export const ControlCenterSavingsChart: React.FC<
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#EAECEF] py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[#475467]">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[#64748B]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2 w-2 rounded-[2px] bg-[#0A7B59]" />
-            Proyección con rentabilidad ({(evolution.annualYieldAssumedPercent ?? 0).toFixed(1)} %)
+            <span className="inline-block h-2 w-2 rounded-full bg-[#0D9468]" />
+            Con rentabilidad ({(evolution.annualYieldAssumedPercent ?? 0).toFixed(1)} %)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#0A1628]" />
+            <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#64748B]" />
             Solo aportaciones
           </span>
           {evolution.targetAmountEur ? (
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#B54708]" />
-              Objetivo vivienda ({formatEUR(evolution.targetAmountEur)})
+              <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#D97706]" />
+              Objetivo ({formatEUR(evolution.targetAmountEur)})
             </span>
           ) : null}
         </div>
 
-        <div className="font-mono tabular-nums text-[#0A1628]">
+        <div className="font-display tabular-nums text-[#0F172A]">
           {activePoint.label}:{' '}
-          <strong className="text-[#0A7B59]">
+          <strong className="font-bold text-[#0D9468]">
             {formatEUR(activePoint.projectedBalanceEur)}
           </strong>
         </div>
@@ -290,8 +308,8 @@ export const ControlCenterSavingsChart: React.FC<
       >
         <defs>
           <linearGradient id="controlCenterSavingsArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0A7B59" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#0A7B59" stopOpacity="0.01" />
+            <stop offset="0%" stopColor="#0D9468" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#0D9468" stopOpacity="0.01" />
           </linearGradient>
         </defs>
 
@@ -305,14 +323,13 @@ export const ControlCenterSavingsChart: React.FC<
                 x2={width - padRight}
                 y1={y}
                 y2={y}
-                stroke="#EAECEF"
-                strokeDasharray={tick === 0 ? undefined : '3 3'}
+                stroke="#EEF3F1"
               />
               <text
                 x={padLeft - 8}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-[#8A94A6] text-[10px] font-mono"
+                className="fill-[#94A3B8] text-[10px]"
               >
                 {formatCompactEUR(val)}
               </text>
@@ -321,24 +338,15 @@ export const ControlCenterSavingsChart: React.FC<
         })}
 
         {milestoneMonths.map((m) => (
-          <g key={`x-axis-${m}`}>
-            <line
-              x1={xForMonth(m)}
-              x2={xForMonth(m)}
-              y1={padTop}
-              y2={padTop + plotH}
-              stroke="#F3F5F8"
-              strokeWidth={1}
-            />
-            <text
-              x={xForMonth(m)}
-              y={height - 10}
-              textAnchor="middle"
-              className="fill-[#667085] text-[10px] font-mono"
-            >
-              {m === 0 ? 'Hoy' : `Mes ${m}`}
-            </text>
-          </g>
+          <text
+            key={`x-axis-${m}`}
+            x={xForMonth(m)}
+            y={height - 10}
+            textAnchor="middle"
+            className="fill-[#64748B] text-[10px]"
+          >
+            {m === 0 ? 'Hoy' : `Mes ${m}`}
+          </text>
         ))}
 
         {targetY !== null && targetY >= padTop && targetY <= padTop + plotH && (
@@ -347,7 +355,7 @@ export const ControlCenterSavingsChart: React.FC<
             x2={width - padRight}
             y1={targetY}
             y2={targetY}
-            stroke="#B54708"
+            stroke="#D97706"
             strokeWidth={1.5}
             strokeDasharray="5 4"
           />
@@ -358,60 +366,56 @@ export const ControlCenterSavingsChart: React.FC<
         <path
           d={contribPath}
           fill="none"
-          stroke="#0A1628"
+          stroke="#64748B"
           strokeWidth={1.5}
           strokeDasharray="4 4"
-          opacity={0.65}
+          opacity={0.7}
         />
 
         <path
           d={projPath}
           fill="none"
-          stroke="#0A7B59"
-          strokeWidth={2.25}
+          stroke="#0D9468"
+          strokeWidth={2.5}
           strokeLinecap="round"
-          strokeLinejoin="round"
         />
 
-        {/* Active hover cursor */}
         <line
           x1={xForMonth(activePoint.month)}
           x2={xForMonth(activePoint.month)}
           y1={padTop}
           y2={padTop + plotH}
-          stroke="#0A1628"
+          stroke="#94A3B8"
           strokeWidth={1}
-          strokeDasharray="2 2"
-          opacity={0.45}
+          strokeDasharray="2 3"
+          opacity={0.6}
         />
         <circle
           cx={xForMonth(activePoint.month)}
           cy={yForVal(activePoint.projectedBalanceEur)}
           r={5}
-          fill="#0A7B59"
+          fill="#0D9468"
           stroke="#FFFFFF"
           strokeWidth={2}
         />
       </svg>
 
       {evolution.historyPoints.length > 0 && (
-        <div className="border-t border-[#EAECEF] pt-3 space-y-2">
+        <div className="border-t border-[#EEF3F1] pt-3 space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-medium text-[#0A1628]">
-              Fotos mensuales reales registradas ({evolution.historyPoints.length})
+            <span className="font-medium text-[#0F172A]">
+              Fotos mensuales reales ({evolution.historyPoints.length})
             </span>
-            <span className="text-[11px] font-medium text-[#667085]">
-              Dato introducido
-            </span>
+            <span className="text-[11px] text-[#64748B]">Dato introducido</span>
           </div>
           <div className="flex items-center gap-3 overflow-x-auto ft-no-scrollbar pb-0.5">
             {evolution.historyPoints.slice(-6).map((h, i) => (
               <div
                 key={`${h.label}-${i}`}
-                className="shrink-0 border border-[#EAECEF] rounded-lg bg-[#FAFBFC] px-3 py-1.5 text-xs"
+                className="shrink-0 rounded-xl bg-[#F5F8F6] border border-[#E6ECE9] px-3 py-1.5 text-xs"
               >
-                <div className="text-[10px] text-[#667085] font-mono">{h.label}</div>
-                <div className="font-mono font-semibold text-[#0A1628] tabular-nums">
+                <div className="text-[10px] text-[#64748B]">{h.label}</div>
+                <div className="font-display font-semibold text-[#0F172A] tabular-nums">
                   {formatEUR(h.amountEur)}
                 </div>
               </div>
@@ -449,19 +453,19 @@ export const ControlCenterStructureBars: React.FC<
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#EAECEF] ft-panel">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
       {hasGoalBreakdown && (
-        <div className="p-5 sm:p-6 space-y-4">
+        <div className="rounded-2xl bg-white border border-[#E6ECE9] p-5 sm:p-6 space-y-4">
           <div className="flex items-baseline justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-[#0A1628]">
+              <h3 className="font-display text-sm font-bold text-[#0F172A]">
                 Capital necesario para comprar
               </h3>
-              <p className="text-xs text-[#667085]">
-                Entrada más impuestos y aranceles frente a tu ahorro actual
+              <p className="text-xs text-[#64748B]">
+                Entrada más impuestos y aranceles
               </p>
             </div>
-            <span className="font-mono text-base font-bold tabular-nums text-[#0A1628]">
+            <span className="font-display text-base font-bold tabular-nums text-[#0F172A]">
               {formatEUR(homeSavingsGoal.targetAmountEur ?? 0)}
             </span>
           </div>
@@ -478,47 +482,51 @@ export const ControlCenterStructureBars: React.FC<
             return (
               <div className="space-y-3.5">
                 <div className="space-y-1.5">
-                  <div className="flex justify-between text-[11px] text-[#475467]">
-                    <span>Estructura objetivo (Entrada / Gastos)</span>
-                    <span className="font-mono tabular-nums">
-                      {downPct.toFixed(0)} % / {costsPct.toFixed(0)} %
+                  <div className="flex justify-between text-[11px] text-[#52606D]">
+                    <span>Estructura objetivo</span>
+                    <span className="tabular-nums">
+                      {downPct.toFixed(0)} % entrada · {costsPct.toFixed(0)} % gastos
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-[3px] bg-[#EAECEF] overflow-hidden flex">
+                  <div className="h-2 w-full rounded-full bg-[#EEF3F1] overflow-hidden flex">
                     <div
-                      className="h-full bg-[#0A1628]"
+                      className="h-full bg-[#0D9468]"
                       style={{ width: `${downPct}%` }}
-                      title={`Entrada: ${formatEUR(homeSavingsGoal.downPaymentEur ?? 0)}`}
                     />
                     <div
-                      className="h-full bg-[#D97706]"
+                      className="h-full bg-[#7EC9B2]"
                       style={{ width: `${costsPct}%` }}
-                      title={`Gastos e impuestos: ${formatEUR(homeSavingsGoal.closingCostsEur ?? 0)}`}
                     />
                   </div>
-                  <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#667085]">
+                  <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#64748B]">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-[2px] bg-[#0A1628]" />
-                      Entrada: <strong className="text-[#0A1628] font-mono">{formatEUR(homeSavingsGoal.downPaymentEur ?? 0)}</strong>
+                      <span className="h-2 w-2 rounded-full bg-[#0D9468]" />
+                      Entrada:{' '}
+                      <strong className="text-[#0F172A] font-display tabular-nums">
+                        {formatEUR(homeSavingsGoal.downPaymentEur ?? 0)}
+                      </strong>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-[2px] bg-[#D97706]" />
-                      Impuestos y gastos: <strong className="text-[#0A1628] font-mono">{formatEUR(homeSavingsGoal.closingCostsEur ?? 0)}</strong>
+                      <span className="h-2 w-2 rounded-full bg-[#7EC9B2]" />
+                      Gastos:{' '}
+                      <strong className="text-[#0F172A] font-display tabular-nums">
+                        {formatEUR(homeSavingsGoal.closingCostsEur ?? 0)}
+                      </strong>
                     </span>
                   </div>
                 </div>
 
                 {allocatedSavingsEur !== null && (
-                  <div className="space-y-1.5 pt-2.5 border-t border-[#F1F3F6]">
-                    <div className="flex justify-between text-[11px] text-[#475467]">
-                      <span>Cobertura actual con tus ahorros</span>
-                      <span className="font-mono font-semibold text-[#0A7B59] tabular-nums">
+                  <div className="space-y-1.5 pt-3 border-t border-[#EEF3F1]">
+                    <div className="flex justify-between text-[11px] text-[#52606D]">
+                      <span>Cobertura actual</span>
+                      <span className="font-display font-bold text-[#0D9468] tabular-nums">
                         {coveredPct.toFixed(1)} % ({formatEUR(allocatedSavingsEur)})
                       </span>
                     </div>
-                    <div className="h-2 w-full rounded-[3px] bg-[#EAECEF] overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-[#EEF3F1] overflow-hidden">
                       <div
-                        className="h-full rounded-[3px] bg-[#0A7B59] transition-[width] duration-300"
+                        className="h-full rounded-full bg-[#0D9468] transition-[width] duration-300"
                         style={{ width: `${coveredPct}%` }}
                       />
                     </div>
@@ -531,17 +539,17 @@ export const ControlCenterStructureBars: React.FC<
       )}
 
       {hasNetWorthBreakdown && (
-        <div className="p-5 sm:p-6 space-y-4">
+        <div className="rounded-2xl bg-white border border-[#E6ECE9] p-5 sm:p-6 space-y-4">
           <div className="flex items-baseline justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-[#0A1628]">
+              <h3 className="font-display text-sm font-bold text-[#0F172A]">
                 Estructura del patrimonio neto
               </h3>
-              <p className="text-xs text-[#667085]">
-                Activos declarados menos pasivos financieros
+              <p className="text-xs text-[#64748B]">
+                Activos declarados menos pasivos
               </p>
             </div>
-            <span className="font-mono text-base font-bold tabular-nums text-[#0A1628]">
+            <span className="font-display text-base font-bold tabular-nums text-[#0F172A]">
               {formatEUR(netWorth.valueEur ?? 0)}
             </span>
           </div>
@@ -555,47 +563,47 @@ export const ControlCenterStructureBars: React.FC<
             return (
               <div className="space-y-3.5">
                 <div className="space-y-1.5">
-                  <div className="flex justify-between text-[11px] text-[#475467]">
-                    <span>Activos totales declarados</span>
-                    <span className="font-mono font-semibold text-[#0A1628] tabular-nums">
+                  <div className="flex justify-between text-[11px] text-[#52606D]">
+                    <span>Activos declarados</span>
+                    <span className="font-display font-bold text-[#0F172A] tabular-nums">
                       {formatEUR(netWorth.totalAssetsEur ?? 0)}
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-[3px] bg-[#EAECEF] overflow-hidden flex">
-                    <div
-                      className="h-full bg-[#0A7B59]"
-                      style={{ width: `${cashPct}%` }}
-                    />
-                    <div
-                      className="h-full bg-[#0A1628]"
-                      style={{ width: `${invPct}%` }}
-                    />
-                    <div
-                      className="h-full bg-[#667085]"
-                      style={{ width: `${otherPct}%` }}
-                    />
+                  <div className="h-2 w-full rounded-full bg-[#EEF3F1] overflow-hidden flex">
+                    <div className="h-full bg-[#0D9468]" style={{ width: `${cashPct}%` }} />
+                    <div className="h-full bg-[#334155]" style={{ width: `${invPct}%` }} />
+                    <div className="h-full bg-[#94A3B8]" style={{ width: `${otherPct}%` }} />
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#667085]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#64748B]">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-[2px] bg-[#0A7B59]" />
-                      Liquidez: <strong className="font-mono text-[#0A1628]">{formatEUR(netWorth.liquidCashEur ?? 0)}</strong>
+                      <span className="h-2 w-2 rounded-full bg-[#0D9468]" />
+                      Liquidez:{' '}
+                      <strong className="font-display text-[#0F172A] tabular-nums">
+                        {formatEUR(netWorth.liquidCashEur ?? 0)}
+                      </strong>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-[2px] bg-[#0A1628]" />
-                      Inversiones: <strong className="font-mono text-[#0A1628]">{formatEUR(netWorth.investmentsEur ?? 0)}</strong>
+                      <span className="h-2 w-2 rounded-full bg-[#334155]" />
+                      Inversiones:{' '}
+                      <strong className="font-display text-[#0F172A] tabular-nums">
+                        {formatEUR(netWorth.investmentsEur ?? 0)}
+                      </strong>
                     </span>
                     {((netWorth.realEstateEur ?? 0) + (netWorth.otherAssetsEur ?? 0)) > 0 && (
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2 w-2 rounded-[2px] bg-[#667085]" />
-                        Otros activos: <strong className="font-mono text-[#0A1628]">{formatEUR((netWorth.realEstateEur ?? 0) + (netWorth.otherAssetsEur ?? 0))}</strong>
+                        <span className="h-2 w-2 rounded-full bg-[#94A3B8]" />
+                        Otros:{' '}
+                        <strong className="font-display text-[#0F172A] tabular-nums">
+                          {formatEUR((netWorth.realEstateEur ?? 0) + (netWorth.otherAssetsEur ?? 0))}
+                        </strong>
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2.5 border-t border-[#F1F3F6] text-xs">
-                  <span className="text-[#475467]">Deudas pendientes descontadas</span>
-                  <span className="font-mono font-semibold tabular-nums text-[#B42318]">
+                <div className="flex items-center justify-between pt-3 border-t border-[#EEF3F1] text-xs">
+                  <span className="text-[#52606D]">Deudas descontadas</span>
+                  <span className="font-display font-semibold tabular-nums text-[#B42318]">
                     −{formatEUR(netWorth.totalDebtEur ?? 0)}
                   </span>
                 </div>

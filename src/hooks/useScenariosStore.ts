@@ -8,9 +8,13 @@ import {
 import { MortgageInputs } from '../utils/finance';
 import {
   deleteScenarioInCloud,
-  syncAndLoadScenariosFromCloud,
+  syncAndLoadScenariosWithMeta,
   upsertScenarioInCloud,
 } from '../lib/firestoreSync';
+import {
+  type CloudSyncBlockedField,
+  isCloudSyncBlockedError,
+} from '../lib/cloudSyncLimits';
 
 const SCENARIOS_STORAGE_KEY = 'finantool_scenarios_v1';
 
@@ -19,6 +23,7 @@ export type CloudSyncStatus =
   | 'unverified'
   | 'syncing'
   | 'synced'
+  | 'blocked'
   | 'error';
 
 function createId(): string {
@@ -107,6 +112,7 @@ export function useScenariosStore(
     useState<SavedScenarioRecord[]>(loadScenarios);
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('local');
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [blockedFields, setBlockedFields] = useState<CloudSyncBlockedField[]>([]);
 
   const scenariosRef = useRef<SavedScenarioRecord[]>(scenarios);
   scenariosRef.current = scenarios;
@@ -132,6 +138,7 @@ export function useScenariosStore(
       lastSyncedSessionKeyRef.current = null;
       setSyncStatus('local');
       setSyncError(null);
+      setBlockedFields([]);
       return;
     }
 
@@ -139,6 +146,7 @@ export function useScenariosStore(
       lastSyncedSessionKeyRef.current = null;
       setSyncStatus('unverified');
       setSyncError(null);
+      setBlockedFields([]);
       return;
     }
 
@@ -146,6 +154,7 @@ export function useScenariosStore(
       lastSyncedSessionKeyRef.current = null;
       setSyncStatus('local');
       setSyncError(null);
+      setBlockedFields([]);
       return;
     }
 
@@ -158,12 +167,24 @@ export function useScenariosStore(
     lastSyncedSessionKeyRef.current = sessionKey;
     setSyncStatus('syncing');
     setSyncError(null);
+    setBlockedFields([]);
 
-    syncAndLoadScenariosFromCloud(user, scenariosRef.current)
-      .then((merged) => {
+    syncAndLoadScenariosWithMeta(user, scenariosRef.current)
+      .then(({ scenarios: merged, blockedItems }) => {
         if (cancelled) return;
         setScenarios(merged);
-        setSyncStatus('synced');
+        if (blockedItems.length > 0) {
+          const allFields = blockedItems.flatMap((b) => b.blockedFields);
+          const names = blockedItems.map((b) => `«${b.name}»`).join(', ');
+          setBlockedFields(allFields);
+          setSyncStatus('blocked');
+          setSyncError(
+            `${names} se ${blockedItems.length === 1 ? 'mantiene íntegro' : 'mantienen íntegros'} en local porque supera los límites actuales de la nube.`
+          );
+        } else {
+          setBlockedFields([]);
+          setSyncStatus('synced');
+        }
       })
       .catch((error) => {
         if (cancelled) return;
@@ -186,8 +207,15 @@ export function useScenariosStore(
       setSyncError(null);
       try {
         await action();
+        setBlockedFields([]);
         setSyncStatus('synced');
       } catch (error) {
+        if (isCloudSyncBlockedError(error)) {
+          setBlockedFields(error.blockedFields);
+          setSyncStatus('blocked');
+          setSyncError(error.message);
+          return;
+        }
         console.warn('Error guardando cambio en Firestore:', error);
         setSyncStatus('error');
         setSyncError(
@@ -343,6 +371,7 @@ export function useScenariosStore(
     comparedScenarios,
     syncStatus,
     syncError,
+    blockedFields,
     addScenario,
     importFromMortgageInputs,
     updateScenario,

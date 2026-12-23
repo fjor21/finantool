@@ -92,7 +92,7 @@ service cloud.firestore {
         && data.name.size() <= 120
         && data.propertyPrice is number
         && data.propertyPrice > 0
-        && data.propertyPrice <= 10000000
+        && data.propertyPrice <= 100000000
         && data.downPaymentAvailable is number
         && data.downPaymentAvailable >= 0
         && data.downPaymentAvailable <= data.propertyPrice
@@ -204,7 +204,7 @@ service cloud.firestore {
         && data.stageNotes.size() <= 20
         && data.earlyRepaymentAmount is number
         && data.earlyRepaymentAmount >= 0
-        && data.earlyRepaymentAmount <= 10000000
+        && data.earlyRepaymentAmount <= 100000000
         && data.earlyRepaymentAtYear is number
         && data.earlyRepaymentAtYear >= 1
         && data.earlyRepaymentAtYear <= 40
@@ -286,16 +286,16 @@ service cloud.firestore {
         && data.name.size() <= 100
         && data.monthlyNetHouseholdIncome is number
         && data.monthlyNetHouseholdIncome > 0
-        && data.monthlyNetHouseholdIncome <= 1000000
+        && data.monthlyNetHouseholdIncome <= 5000000
         && data.currentSavings is number
         && data.currentSavings >= 0
-        && data.currentSavings <= 50000000
+        && data.currentSavings <= 250000000
         && data.monthlyHabitualExpenses is number
         && data.monthlyHabitualExpenses >= 0
-        && data.monthlyHabitualExpenses <= 1000000
+        && data.monthlyHabitualExpenses <= 5000000
         && data.plannedMonthlySavings is number
         && data.plannedMonthlySavings >= 0
-        && data.plannedMonthlySavings <= 1000000
+        && data.plannedMonthlySavings <= 5000000
         && data.buyersCount is int
         && (data.buyersCount == 1 || data.buyersCount == 2)
         && data.community is string
@@ -303,7 +303,7 @@ service cloud.firestore {
         && data.community.size() <= 60
         && data.targetPropertyPrice is number
         && data.targetPropertyPrice >= 10000
-        && data.targetPropertyPrice <= 10000000
+        && data.targetPropertyPrice <= 100000000
         && data.propertyType is string
         && (data.propertyType == 'second-hand' || data.propertyType == 'new')
         && data.targetPurchaseDate is string
@@ -337,19 +337,19 @@ service cloud.firestore {
         && data.ajdRatePercent <= 10
         && data.notaryFee is number
         && data.notaryFee >= 0
-        && data.notaryFee <= 200000
+        && data.notaryFee <= 1000000
         && data.registryFee is number
         && data.registryFee >= 0
-        && data.registryFee <= 200000
+        && data.registryFee <= 1000000
         && data.agencyFee is number
         && data.agencyFee >= 0
-        && data.agencyFee <= 200000
+        && data.agencyFee <= 1000000
         && data.appraisalFee is number
         && data.appraisalFee >= 0
-        && data.appraisalFee <= 200000
+        && data.appraisalFee <= 1000000
         && data.otherFees is number
         && data.otherFees >= 0
-        && data.otherFees <= 200000
+        && data.otherFees <= 1000000
         && data.completedTaskIds is list
         && data.completedTaskIds.size() <= 25
         && (
@@ -395,7 +395,7 @@ service cloud.firestore {
         && data.monthLabel.matches('^\\d{4}-(0[1-9]|1[0-2])$')
         && data.amountEur is number
         && data.amountEur >= 0
-        && data.amountEur <= 50000000
+        && data.amountEur <= 250000000
         && data.note is string
         && data.note.size() <= 120
         && data.recordedAt is timestamp;

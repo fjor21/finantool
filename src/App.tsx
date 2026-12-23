@@ -230,6 +230,7 @@ function AppShell() {
     comparedScenarios,
     syncStatus,
     syncError,
+    blockedFields: scenarioBlockedFields,
     addScenario,
     importFromMortgageInputs,
     updateScenario,
@@ -501,11 +502,7 @@ function AppShell() {
     });
   };
 
-  const showPdfInTopBar =
-    route === 'hipoteca' ||
-    route === 'gastos' ||
-    route === 'ahorro' ||
-    route === 'resumen';
+  const showPdfInTopBar = route === 'resumen';
 
   const currentRouteMeta = ROUTE_TITLES[route] ?? ROUTE_TITLES.inicio;
   const userFirstName = (
@@ -520,13 +517,13 @@ function AppShell() {
     return <AuthActionPage onReturnToApp={handleReturnFromAuthAction} />;
   }
 
-  const isPublicLanding = route === 'inicio';
+  const isPublicMarketingPage = route === 'inicio' || route === 'precios';
 
   return (
-    <div className="min-h-screen flex bg-[#FAFBFC] text-[#0A1628]">
+    <div className="min-h-screen flex bg-[#F8FAF9] text-[#0F172A]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#0A1628] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#0F172A] focus:px-4 py-2 focus:text-xs focus:font-semibold focus:text-white"
       >
         Saltar al contenido principal
       </a>
@@ -535,7 +532,6 @@ function AppShell() {
         activeRoute={route}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileMenuOpen}
-        hideDesktopSidebar={isPublicLanding}
         onToggleCollapse={toggleSidebarCollapsed}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onNavigate={navigateTo}
@@ -546,153 +542,74 @@ function AppShell() {
       />
 
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-        {isPublicLanding ? (
-          /* Clean 3-zone SaaS marketing navbar (FinFlow / Wise style) */
-          <header className="sticky top-0 z-30 h-16 border-b border-[#EAECEF] bg-white/95 backdrop-blur-sm">
-            <div className="h-full mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(true)}
-                  aria-label="Abrir menú de navegación"
-                  aria-expanded={mobileMenuOpen}
-                  className="lg:hidden inline-flex items-center justify-center rounded-lg border border-[#D5DAE2] bg-white p-2 text-[#0A1628] hover:bg-[#F4F6F8] shrink-0 min-h-[38px] min-w-[38px] transition-colors"
-                >
-                  <Menu className="h-4 w-4" />
-                </button>
-                <a
-                  href={getPathForRoute('inicio')}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateTo('inicio');
-                  }}
-                  className="flex items-center shrink-0"
-                >
-                  <BrandMark size="md" showWordmark />
-                </a>
-              </div>
-
-              <nav
-                aria-label="Navegación principal"
-                className="hidden lg:flex items-center gap-1 rounded-xl border border-[#EAECEF] bg-[#FAFBFC] p-1"
+        {/* Barra superior única minimalista (sin menú horizontal duplicado) */}
+        <header className="sticky top-0 z-30 h-14 border-b border-[#E6ECE9] bg-white/90 backdrop-blur-md">
+          <div className="h-full mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Abrir menú de navegación"
+                aria-expanded={mobileMenuOpen}
+                className="lg:hidden inline-flex items-center justify-center rounded-xl border border-[#D3DDD8] bg-white p-2 text-[#0F172A] hover:bg-[#F2F6F4] shrink-0 min-h-[38px] min-w-[38px] transition-colors"
               >
-                {(
-                  [
-                    { route: 'hipoteca', label: 'Calculadoras' },
-                    { route: 'resumen', label: 'Centro de control' },
-                    { route: 'precios', label: 'Precios' },
-                    { route: 'guias', label: 'Guías' },
-                  ] as const
-                ).map((navItem) => (
-                  <a
-                    key={navItem.route}
-                    href={getPathForRoute(navItem.route)}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigateTo(navItem.route);
-                    }}
-                    className="rounded-lg px-3.5 py-1.5 text-xs font-medium text-[#475467] hover:bg-white hover:text-[#0A1628] transition-colors whitespace-nowrap"
-                  >
-                    {navItem.label}
-                  </a>
-                ))}
-              </nav>
-
-              <div className="flex items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openAuthModal('login')}
-                  data-testid="header-auth-button"
-                  className="ft-btn-secondary px-3.5 py-2 text-xs min-h-[38px]"
-                >
-                  <UserIcon className="h-3.5 w-3.5 text-[#0A7B59] shrink-0" />
-                  {user ? (
-                    <span className="max-w-[120px] truncate">{userFirstName || 'Mi cuenta'}</span>
-                  ) : (
-                    <span>Iniciar sesión</span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigateTo('resumen')}
-                  className="hidden sm:inline-flex ft-btn-primary px-4 py-2 text-xs min-h-[38px]"
-                >
-                  Empezar gratis
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          </header>
-        ) : (
-          /* Compact contextual workspace top bar */
-          <header className="sticky top-0 z-30 h-14 border-b border-[#EAECEF] bg-white/95 backdrop-blur-sm">
-            <div className="h-full mx-auto max-w-6xl px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(true)}
-                  aria-label="Abrir menú de navegación"
-                  aria-expanded={mobileMenuOpen}
-                  className="lg:hidden inline-flex items-center justify-center rounded-lg border border-[#D5DAE2] bg-white p-2 text-[#0A1628] hover:bg-[#F4F6F8] shrink-0 min-h-[38px] min-w-[38px] transition-colors"
-                >
-                  <Menu className="h-4 w-4" />
-                </button>
-                <a
-                  href={getPathForRoute('inicio')}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateTo('inicio');
-                  }}
-                  className="lg:hidden flex items-center shrink-0"
-                >
-                  <BrandMark size="sm" showWordmark />
-                </a>
-                <div className="hidden lg:flex items-center gap-2 text-xs text-[#667085] min-w-0">
-                  <span className="truncate whitespace-nowrap">{currentRouteMeta.section}</span>
-                  {currentRouteMeta.title !== currentRouteMeta.section && (
-                    <>
-                      <span aria-hidden="true" className="text-[#D5DAE2]">/</span>
-                      <span className="font-medium text-[#0A1628] truncate whitespace-nowrap">
-                        {currentRouteMeta.title}
-                      </span>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-                {showPdfInTopBar && (
-                  <button
-                    type="button"
-                    onClick={handleDownloadPdf}
-                    className="ft-btn-secondary px-2.5 sm:px-3 py-1.5 text-xs min-h-[36px]"
-                  >
-                    <FileDown className="h-3.5 w-3.5 text-[#0A7B59] shrink-0" />
-                    <span className="hidden sm:inline">Descargar PDF</span>
-                    <span className="sm:hidden">PDF</span>
-                  </button>
+                <Menu className="h-4 w-4" />
+              </button>
+              <a
+                href={getPathForRoute('inicio')}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('inicio');
+                }}
+                className="lg:hidden flex items-center shrink-0"
+              >
+                <BrandMark size="sm" showWordmark />
+              </a>
+              <div className="hidden lg:flex items-center gap-2 text-xs text-[#64748B] min-w-0">
+                <span className="truncate whitespace-nowrap">{currentRouteMeta.section}</span>
+                {currentRouteMeta.title !== currentRouteMeta.section && (
+                  <>
+                    <span aria-hidden="true" className="text-[#CBD5E1]">/</span>
+                    <span className="font-medium text-[#0F172A] truncate whitespace-nowrap">
+                      {currentRouteMeta.title}
+                    </span>
+                  </>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => openAuthModal('login')}
-                  data-testid="header-auth-button"
-                  className="ft-btn-secondary px-2.5 sm:px-3 py-1.5 text-xs min-h-[36px]"
-                >
-                  <UserIcon className="h-3.5 w-3.5 text-[#0A7B59] shrink-0" />
-                  {user ? (
-                    <span className="max-w-[100px] sm:max-w-[120px] truncate">{userFirstName || 'Mi cuenta'}</span>
-                  ) : (
-                    <>
-                      <span className="hidden sm:inline">Iniciar sesión</span>
-                      <span className="sm:hidden">Entrar</span>
-                    </>
-                  )}
-                </button>
               </div>
             </div>
-          </header>
-        )}
+
+            <div className="flex items-center gap-2 shrink-0">
+              {showPdfInTopBar && (
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  className="ft-btn-secondary px-3 py-1.5 text-xs min-h-[36px]"
+                >
+                  <FileDown className="h-3.5 w-3.5 text-[#0D9468] shrink-0" />
+                  <span className="hidden sm:inline">Descargar PDF</span>
+                  <span className="sm:hidden">PDF</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => openAuthModal('login')}
+                data-testid="header-auth-button"
+                className="ft-btn-secondary px-3 py-1.5 text-xs min-h-[36px]"
+              >
+                <UserIcon className="h-3.5 w-3.5 text-[#0D9468] shrink-0" />
+                {user ? (
+                  <span className="max-w-[100px] sm:max-w-[120px] truncate">{userFirstName || 'Mi cuenta'}</span>
+                ) : (
+                  <>
+                    <span className="hidden sm:inline">Iniciar sesión</span>
+                    <span className="sm:hidden">Entrar</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </header>
 
         {/* Main workspace content */}
         <main id="main-content" className="flex-1">
@@ -826,6 +743,7 @@ function AppShell() {
                 canManageHistory={canAccessFeature(entitlements, 'scenario_history')}
                 syncStatus={syncStatus}
                 syncError={syncError}
+                blockedFields={scenarioBlockedFields}
                 onOpenAuth={() => openAuthModal('login')}
               />
             ) : (
@@ -874,182 +792,227 @@ function AppShell() {
           )}
         </main>
 
-        {/* Structured, trustworthy Spanish fintech footer */}
-        <footer className="border-t border-[#E4E7EC] bg-white mt-auto">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-xs">
-              <div className="space-y-3 sm:col-span-2 lg:col-span-1">
-                <BrandMark size="sm" showWordmark />
-                <p className="text-[#667085] leading-relaxed">
-                  Planificación financiera e hipotecaria independiente para compradores de vivienda
-                  en España. Simulaciones en euros con supuestos editables.
+        {isPublicMarketingPage ? (
+          /* Public marketing footer (Landing & Pricing only) */
+          <footer className="border-t border-[#E6ECE9] bg-white mt-auto">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-xs">
+                <div className="space-y-3 sm:col-span-2 lg:col-span-1">
+                  <BrandMark size="sm" showWordmark />
+                  <p className="text-[#64748B] leading-relaxed">
+                    Planificación financiera e hipotecaria independiente para compradores de vivienda
+                    en España. Simulaciones en euros con supuestos editables.
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
+                  <h2 className="font-semibold text-[#0F172A]">Calculadoras gratuitas</h2>
+                  <ul className="space-y-1.5 text-[#475569]">
+                    <li>
+                      <a
+                        href={getPathForRoute('hipoteca')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo('hipoteca');
+                        }}
+                        className="hover:text-[#0D9468] transition-colors"
+                      >
+                        Calculadora de hipoteca
+                      </a>
+                    </li>
+                    <li>
+                      <a
+                        href={getPathForRoute('gastos')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo('gastos');
+                        }}
+                        className="hover:text-[#0D9468] transition-colors"
+                      >
+                        Gastos de compra (ITP, IVA y AJD)
+                      </a>
+                    </li>
+                    <li>
+                      <a
+                        href={getPathForRoute('ahorro')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo('ahorro');
+                        }}
+                        className="hover:text-[#0D9468] transition-colors"
+                      >
+                        Simulador de ahorro
+                      </a>
+                    </li>
+                    <li>
+                      <a
+                        href={getPathForRoute('resumen')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo('resumen');
+                        }}
+                        className="hover:text-[#0D9468] transition-colors"
+                      >
+                        Resumen financiero e informe PDF
+                      </a>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="space-y-2.5">
+                  <h2 className="font-semibold text-[#0F172A]">Suites y planes</h2>
+                  <ul className="space-y-1.5 text-[#475569]">
+                    <li>
+                      <a
+                        href={getPathForRoute('precios')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo('precios');
+                        }}
+                        className="hover:text-[#0D9468] transition-colors"
+                      >
+                        Planes y precios (Stripe)
+                      </a>
+                    </li>
+                    <li>
+                      <a
+                        href={getPathForRoute('finanzas')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo('finanzas');
+                        }}
+                        className="hover:text-[#0D9468] transition-colors"
+                      >
+                        FinanTool Premium (7,99 €/mes)
+                      </a>
+                    </li>
+                    <li>
+                      <a
+                        href={getPathForRoute('comparador')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo('comparador');
+                        }}
+                        className="hover:text-[#0D9468] transition-colors"
+                      >
+                        Comparador de viviendas
+                      </a>
+                    </li>
+                    <li>
+                      <a
+                        href={getPathForRoute('kit')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo('kit');
+                        }}
+                        className="hover:text-[#0D9468] transition-colors"
+                      >
+                        Homebuyer Kit (29 € pago único)
+                      </a>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="space-y-2.5">
+                  <h2 className="font-semibold text-[#0F172A]">Legal y transparencia</h2>
+                  <ul className="space-y-1.5 text-[#475569]">
+                    <li>
+                      <a
+                        href={getPathForRoute('aviso-legal')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo('aviso-legal');
+                        }}
+                        className="hover:text-[#0D9468] transition-colors"
+                      >
+                        Aviso legal y cookies técnicas
+                      </a>
+                    </li>
+                    <li>
+                      <a
+                        href={getPathForRoute('privacidad')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo('privacidad');
+                        }}
+                        className="hover:text-[#0D9468] transition-colors"
+                      >
+                        Política de privacidad (RGPD)
+                      </a>
+                    </li>
+                    <li>
+                      <a
+                        href={getPathForRoute('terminos')}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo('terminos');
+                        }}
+                        className="hover:text-[#0D9468] transition-colors"
+                      >
+                        Términos de uso y facturación
+                      </a>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              <div className="border-t border-[#EEF3F1] pt-5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs text-[#64748B]">
+                <p className="max-w-3xl leading-relaxed">
+                  Simulaciones orientativas basadas en los datos configurados por el usuario.
+                  FinanTool no es una entidad bancaria ni constituye asesoramiento vinculante.
+                  Sin cookies publicitarias.
                 </p>
-              </div>
-
-              <div className="space-y-2.5">
-                <h2 className="font-semibold text-[#0C192C]">Calculadoras gratuitas</h2>
-                <ul className="space-y-1.5 text-[#475467]">
-                  <li>
-                    <a
-                      href={getPathForRoute('hipoteca')}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigateTo('hipoteca');
-                      }}
-                      className="hover:text-[#0C7A59] transition-colors"
-                    >
-                      Calculadora de hipoteca
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href={getPathForRoute('gastos')}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigateTo('gastos');
-                      }}
-                      className="hover:text-[#0C7A59] transition-colors"
-                    >
-                      Gastos de compra (ITP, IVA y AJD)
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href={getPathForRoute('ahorro')}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigateTo('ahorro');
-                      }}
-                      className="hover:text-[#0C7A59] transition-colors"
-                    >
-                      Simulador de ahorro para la entrada
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href={getPathForRoute('resumen')}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigateTo('resumen');
-                      }}
-                      className="hover:text-[#0C7A59] transition-colors"
-                    >
-                      Resumen financiero e informe PDF
-                    </a>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="space-y-2.5">
-                <h2 className="font-semibold text-[#0C192C]">Suites y planes</h2>
-                <ul className="space-y-1.5 text-[#475467]">
-                  <li>
-                    <a
-                      href={getPathForRoute('precios')}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigateTo('precios');
-                      }}
-                      className="hover:text-[#0C7A59] transition-colors"
-                    >
-                      Planes y precios (Stripe)
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href={getPathForRoute('finanzas')}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigateTo('finanzas');
-                      }}
-                      className="hover:text-[#0C7A59] transition-colors"
-                    >
-                      Suite Finanzas Premium (7,99 €/mes)
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href={getPathForRoute('comparador')}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigateTo('comparador');
-                      }}
-                      className="hover:text-[#0C7A59] transition-colors"
-                    >
-                      Comparador de viviendas
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href={getPathForRoute('kit')}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigateTo('kit');
-                      }}
-                      className="hover:text-[#0C7A59] transition-colors"
-                    >
-                      Homebuyer Kit (29 € pago único)
-                    </a>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="space-y-2.5">
-                <h2 className="font-semibold text-[#0C192C]">Legal y transparencia</h2>
-                <ul className="space-y-1.5 text-[#475467]">
-                  <li>
-                    <a
-                      href={getPathForRoute('aviso-legal')}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigateTo('aviso-legal');
-                      }}
-                      className="hover:text-[#0C7A59] transition-colors"
-                    >
-                      Aviso legal y cookies técnicas
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href={getPathForRoute('privacidad')}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigateTo('privacidad');
-                      }}
-                      className="hover:text-[#0C7A59] transition-colors"
-                    >
-                      Política de privacidad (RGPD)
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href={getPathForRoute('terminos')}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigateTo('terminos');
-                      }}
-                      className="hover:text-[#0C7A59] transition-colors"
-                    >
-                      Términos de uso y facturación
-                    </a>
-                  </li>
-                </ul>
+                <span className="text-[#94A3B8] whitespace-nowrap shrink-0">
+                  © {new Date().getFullYear()} FinanTool · España
+                </span>
               </div>
             </div>
-
-            <div className="border-t border-[#EAECF0] pt-5 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs text-[#667085]">
-              <p className="max-w-3xl leading-relaxed">
-                Simulaciones orientativas basadas en los datos y supuestos configurados por el
-                usuario. FinanTool no es una entidad bancaria ni constituye asesoramiento
-                financiero, fiscal o jurídico vinculante. Sin cookies publicitarias ni venta de
-                datos.
+          </footer>
+        ) : (
+          /* Compact 1-line workspace legal strip (~48 px) */
+          <footer className="border-t border-[#E6ECE9] bg-white/80 mt-auto">
+            <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 h-auto sm:h-12 py-3 sm:py-0 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#64748B]">
+              <p className="text-center sm:text-left">
+                Simulaciones orientativas · No constituye asesoramiento financiero vinculante.
               </p>
-              <span className="text-[#98A2B3] whitespace-nowrap shrink-0">
-                © {new Date().getFullYear()} FinanTool · España
-              </span>
+              <div className="flex items-center gap-4 shrink-0">
+                <a
+                  href={getPathForRoute('aviso-legal')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTo('aviso-legal');
+                  }}
+                  className="hover:text-[#0F172A] transition-colors"
+                >
+                  Aviso legal
+                </a>
+                <a
+                  href={getPathForRoute('privacidad')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTo('privacidad');
+                  }}
+                  className="hover:text-[#0F172A] transition-colors"
+                >
+                  Privacidad
+                </a>
+                <a
+                  href={getPathForRoute('terminos')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTo('terminos');
+                  }}
+                  className="hover:text-[#0F172A] transition-colors"
+                >
+                  Términos
+                </a>
+                <span className="hidden md:inline text-[#94A3B8]">
+                  © {new Date().getFullYear()} FinanTool
+                </span>
+              </div>
             </div>
-          </div>
-        </footer>
+          </footer>
+        )}
       </div>
 
       <AuthModal

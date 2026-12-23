@@ -3,8 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
-  HelpCircle,
-  Info,
+  ChevronDown,
   RotateCcw,
 } from 'lucide-react';
 import {
@@ -43,7 +42,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
 }) => {
   const [appliedFeedback, setAppliedFeedback] = useState(false);
   const [communityChangedNotice, setCommunityChangedNotice] = useState(false);
-  const [guidedMode, setGuidedMode] = useState(false);
+  const [showFees, setShowFees] = useState(false);
   const result = calculatePurchaseCosts(inputs);
 
   const taxShare =
@@ -92,81 +91,20 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-7">
       <PageHeader
-        kicker="Gastos de compraventa · Estimación con supuestos editables"
-        title="Impuestos y gastos al comprar vivienda"
-        description="Configura el precio del inmueble, la comunidad autónoma y el tipo de vivienda para estimar impuestos, notaría, registro, tasación y gestoría."
+        kicker="Gastos de compra"
+        title="Impuestos y gastos estimados"
+        description="Calcula cuánto dinero al contado sumarás a la entrada según tu comunidad autónoma."
         actions={
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setGuidedMode((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors min-h-[38px] ${
-                guidedMode
-                  ? 'bg-[#0C192C] text-white'
-                  : 'bg-[#F2F4F7] text-[#0C192C] hover:bg-[#EAECF0]'
-              }`}
-            >
-              <HelpCircle className="h-3.5 w-3.5" />
-              {guidedMode ? 'Ocultar guía' : 'Modo guiado'}
-            </button>
-            <button
-              type="button"
-              onClick={onReset}
-              className="ft-btn-secondary px-4 py-2 text-xs min-h-[38px]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Restablecer ejemplo
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onReset}
+            className="text-xs font-medium text-[#64748B] hover:text-[#0F172A] inline-flex items-center gap-1.5"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Restablecer
+          </button>
         }
       />
-
-      {guidedMode && (
-        <div className="ft-panel overflow-hidden border-[#BCE3D6]">
-          <div className="px-5 py-3 bg-[#EEF8F4] border-b border-[#BCE3D6] font-semibold text-xs sm:text-sm flex items-center gap-2 text-[#0A7B59]">
-            <HelpCircle className="h-4 w-4 shrink-0" />
-            ¿Qué son los gastos de compra y por qué los debes pagar al contado?
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAECEF] text-xs text-[#596579]">
-            <div className="p-4 space-y-1">
-              <p className="font-semibold text-[#0A1628]">1. ITP o IVA + AJD</p>
-              <p className="leading-relaxed">
-                Impuestos autonómicos y estatales (ITP en segunda mano, IVA y AJD en obra nueva) que rondan entre el 7 % y el 11 % según tu comunidad.
-              </p>
-            </div>
-            <div className="p-4 space-y-1">
-              <p className="font-semibold text-[#0A1628]">2. Notaría y Registro</p>
-              <p className="leading-relaxed">
-                Honorarios oficiales por elevar la compra a escritura pública e inscribir la titularidad a tu nombre en el Registro de la Propiedad.
-              </p>
-            </div>
-            <div className="p-4 space-y-1">
-              <p className="font-semibold text-[#0A1628]">3. Sin financiación bancaria</p>
-              <p className="leading-relaxed">
-                Los bancos en España no financian los impuestos ni los gastos notariales; debes disponer de este capital ahorrado además de la entrada.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Aviso de transparencia fiscal (3 niveles en España) */}
-      <div className="ft-card px-5 py-4 flex items-start gap-3">
-        <Info className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-        <div className="text-xs sm:text-sm text-[#475467] leading-relaxed space-y-1.5">
-          <p>
-            <strong className="font-semibold text-[#0C192C]">
-              Supuestos configurables por tres niveles fiscales en España:
-            </strong>{' '}
-            (1) <strong className="text-[#0C192C]">estatal</strong> (IVA en obra nueva península/Baleares o IGIC en Canarias),
-            (2) <strong className="text-[#0C192C]">autonómico</strong> (ITP en segunda mano y AJD en obra nueva, liquidados sobre el mayor valor entre escritura y valor de referencia catastral) y
-            (3) <strong className="text-[#0C192C]">circunstancias personales</strong> (bonificaciones por menor de 35 años, vivienda habitual, VPO, familia numerosa o discapacidad).
-          </p>
-          <p className="text-xs text-[#667085]">
-            Ajusta cada tipo según tu situación concreta y confirma el importe final con tu notaría o asesoría fiscal.
-          </p>
-        </div>
-      </div>
 
       {!result.isValid && (
         <div
@@ -375,102 +313,119 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[#E4E7EC]">
-              <NumericInputField
-                label="Notaría estimada"
-                value={inputs.notaryFee}
-                onChange={(v) => onChange({ notaryFee: v })}
-                min={0}
-                max={NUMERIC_LIMITS.feeMax}
-                step={50}
-                unit="EUR"
-                isAssumption
-              />
-              <NumericInputField
-                label="Registro de la Propiedad"
-                value={inputs.registryFee}
-                onChange={(v) => onChange({ registryFee: v })}
-                min={0}
-                max={NUMERIC_LIMITS.feeMax}
-                step={50}
-                unit="EUR"
-                isAssumption
-              />
-              <NumericInputField
-                label="Tasación homologada"
-                value={inputs.appraisalFee}
-                onChange={(v) => onChange({ appraisalFee: v })}
-                min={0}
-                max={NUMERIC_LIMITS.feeMax}
-                step={25}
-                unit="EUR"
-                isAssumption
-              />
-              <NumericInputField
-                label="Gestoría"
-                value={inputs.agencyFee}
-                onChange={(v) => onChange({ agencyFee: v })}
-                min={0}
-                max={NUMERIC_LIMITS.feeMax}
-                step={25}
-                unit="EUR"
-                isAssumption
-              />
-            </div>
+            <div className="pt-3 border-t border-[#E4E7EC]">
+              <button
+                type="button"
+                onClick={() => setShowFees((v) => !v)}
+                aria-expanded={showFees}
+                className="w-full flex items-center justify-between text-xs font-semibold text-[#334155] hover:text-[#0D9468] py-1"
+              >
+                <span>Ajustar notaría, registro, tasación y gestoría</span>
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform ${showFees ? 'rotate-180' : ''}`}
+                />
+              </button>
 
-            <NumericInputField
-              label="Otros gastos (nota simple, copias, verificaciones)"
-              value={inputs.otherFees}
-              onChange={(v) => onChange({ otherFees: v })}
-              min={0}
-              max={NUMERIC_LIMITS.feeMax}
-              step={25}
-              unit="EUR"
-              isAssumption
-            />
+              {showFees && (
+                <div className="mt-4 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <NumericInputField
+                      label="Notaría estimada"
+                      value={inputs.notaryFee}
+                      onChange={(v) => onChange({ notaryFee: v })}
+                      min={0}
+                      max={NUMERIC_LIMITS.feeMax}
+                      step={50}
+                      unit="EUR"
+                      isAssumption
+                    />
+                    <NumericInputField
+                      label="Registro de la Propiedad"
+                      value={inputs.registryFee}
+                      onChange={(v) => onChange({ registryFee: v })}
+                      min={0}
+                      max={NUMERIC_LIMITS.feeMax}
+                      step={50}
+                      unit="EUR"
+                      isAssumption
+                    />
+                    <NumericInputField
+                      label="Tasación homologada"
+                      value={inputs.appraisalFee}
+                      onChange={(v) => onChange({ appraisalFee: v })}
+                      min={0}
+                      max={NUMERIC_LIMITS.feeMax}
+                      step={25}
+                      unit="EUR"
+                      isAssumption
+                    />
+                    <NumericInputField
+                      label="Gestoría"
+                      value={inputs.agencyFee}
+                      onChange={(v) => onChange({ agencyFee: v })}
+                      min={0}
+                      max={NUMERIC_LIMITS.feeMax}
+                      step={25}
+                      unit="EUR"
+                      isAssumption
+                    />
+                  </div>
+                  <NumericInputField
+                    label="Otros gastos"
+                    value={inputs.otherFees}
+                    onChange={(v) => onChange({ otherFees: v })}
+                    min={0}
+                    max={NUMERIC_LIMITS.feeMax}
+                    step={25}
+                    unit="EUR"
+                    isAssumption
+                  />
+                </div>
+              )}
+            </div>
           </section>
         </div>
 
         {/* Columna derecha: Resultados */}
         <div className="lg:col-span-6 space-y-6">
-          <section className="ft-card-dark p-6 sm:p-8 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-white/10 pb-5">
+          <section className="ft-navy-card p-6 sm:p-8 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-white/12 pb-5">
               <div>
-                <p className="text-xs text-slate-300">
+                <p className="text-xs text-[#34D399] font-semibold">
                   Total gastos e impuestos estimados ({inputs.community})
                 </p>
-                <div className="mt-1 font-mono text-3xl sm:text-4xl font-semibold tabular-nums">
+                <div className="mt-1 font-display text-3xl sm:text-4xl font-bold text-white tabular-nums tracking-[-0.03em]">
                   {formatEUR(result.totalPurchaseCosts)}
                 </div>
               </div>
               <div className="text-left sm:text-right">
-                <p className="text-xs text-slate-300">Sobre el precio de compra</p>
-                <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[#6FE3B9]">
+                <p className="text-xs text-white/65">Sobre el precio de compra</p>
+                <div className="mt-1 font-display text-2xl font-bold tabular-nums text-[#34D399]">
                   {formatPercentES(result.effectiveCostPercentage, 2)}
                 </div>
               </div>
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-300">
+              <div className="flex items-center justify-between text-xs text-white/75">
                 <span>Impuestos ({formatPercentES(taxShare, 0)})</span>
                 <span>Notaría, registro y gestión ({formatPercentES(feesShare, 0)})</span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-white/15 flex">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/12 flex gap-[2px]">
                 <div
-                  className="h-full bg-[#3EC79A]"
+                  className="h-full bg-[#34D399] first:rounded-l-full"
                   style={{ width: `${taxShare}%` }}
                 />
                 <div
-                  className="h-full bg-slate-300"
+                  className="h-full bg-[#38BDF8] last:rounded-r-full"
                   style={{ width: `${feesShare}%` }}
                 />
               </div>
             </div>
 
-            <div className="pt-1 flex items-center justify-between text-xs text-slate-300">
+            <div className="pt-1 flex items-center justify-between text-xs text-white/70">
               <span>Precio vivienda + gastos estimados</span>
-              <span className="font-mono text-sm font-semibold text-white tabular-nums">
+              <span className="font-display text-sm font-bold text-white tabular-nums">
                 {formatEUR(result.totalOperationBudget)}
               </span>
             </div>
@@ -560,40 +515,15 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                 onClick={() => onNavigate('ahorro')}
                 className="ft-btn-secondary px-4 py-2.5 text-xs min-h-[40px]"
               >
-                03. Ir al simulador de ahorro
+                Simulador de ahorro
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
-
-            <p className="text-xs text-[#667085] leading-relaxed pt-2">
-              <strong className="text-[#0C192C]">Qué significa este resultado:</strong> estos
-              gastos se abonan al contado en torno a la firma de la escritura y el banco no suele
-              financiarlos dentro de la hipoteca. Si compras con hipoteca, deberás sumar la entrada
-              (habitualmente el 20 % del precio) a este importe total.
-            </p>
           </section>
 
-          <section className="ft-panel overflow-hidden">
-            <div className="px-5 py-3.5 bg-[#FAFBFC] border-b border-[#EAECEF]">
-              <h3 className="font-display text-sm font-semibold text-[#0A1628]">
-                Reparto legal de gastos en España (Ley 5/2019 LCCI)
-              </h3>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#EAECEF] text-xs text-[#596579] leading-relaxed">
-              <div className="p-4 space-y-1">
-                <p className="font-semibold text-[#0A1628]">Asume el comprador</p>
-                <p>
-                  Impuestos de compraventa (ITP o IVA/IGIC + AJD), notaría y registro de la compraventa, gestoría de compraventa y tasación homologada del inmueble.
-                </p>
-              </div>
-              <div className="p-4 space-y-1">
-                <p className="font-semibold text-[#0A1628]">Asume el banco (préstamo)</p>
-                <p>
-                  Notaría, Registro de la Propiedad, gestoría y AJD correspondientes a la escritura del préstamo hipotecario (excepto copias solicitadas por el cliente).
-                </p>
-              </div>
-            </div>
-          </section>
+          <p className="text-xs text-[#64748B] leading-relaxed">
+            Estimación orientativa: confirma siempre el tipo aplicable (ITP o IVA/IGIC + AJD y posibles bonificaciones) con tu notaría o asesoría fiscal.
+          </p>
         </div>
       </div>
     </div>

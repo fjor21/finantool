@@ -31,6 +31,7 @@ export const PurchasePlanPage: React.FC<PurchasePlanPageProps> = ({
     activeSnapshots,
     syncStatus,
     syncError,
+    blockedFields,
     lastSavedAt,
     setActivePlanId,
     updateActivePlan,
@@ -62,6 +63,7 @@ export const PurchasePlanPage: React.FC<PurchasePlanPageProps> = ({
     if (
       !manualWizardEditRef.current &&
       (syncStatus === 'synced' ||
+        syncStatus === 'blocked' ||
         syncStatus === 'rules_pending' ||
         syncStatus === 'error')
     ) {
@@ -139,6 +141,7 @@ export const PurchasePlanPage: React.FC<PurchasePlanPageProps> = ({
           entitlements={entitlements}
           syncStatus={syncStatus}
           syncError={syncError}
+          blockedFields={blockedFields}
           lastSavedAt={lastSavedAt}
           isAuthenticated={Boolean(user)}
           emailVerified={emailVerified}
@@ -164,6 +167,17 @@ export const PurchasePlanPage: React.FC<PurchasePlanPageProps> = ({
           onOpenAuth={onOpenAuth}
         />
       )}
+
+      <div className="mt-8 pt-5 border-t border-[#E6ECE9] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#64748B]">
+        <span>¿Tienes dudas sobre tu plan o quieres explorar alternativas con tus cifras?</span>
+        <button
+          type="button"
+          onClick={() => onNavigate('asistente')}
+          className="font-semibold text-[#0D9468] hover:underline whitespace-nowrap self-start sm:self-auto"
+        >
+          Abrir Asistente IA
+        </button>
+      </div>
     </div>
   );
 };

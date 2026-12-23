@@ -332,10 +332,10 @@ export const GuidesPage: React.FC<GuidesPageProps> = ({ onNavigate }) => {
       {/* Bottom CTA to main calculator */}
       <div className="ft-card-dark p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
         <div className="space-y-1.5 text-left">
-          <h3 className="font-display text-lg font-bold text-white">
+          <h3 className="font-display text-lg font-bold text-[#0F172A]">
             ¿Listo para calcular tu hipoteca y gastos reales?
           </h3>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-[#475569]">
             Utiliza nuestras herramientas interactivas gratuitas con supuestos editables en euros.
           </p>
         </div>

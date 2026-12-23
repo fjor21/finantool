@@ -95,6 +95,8 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
   const {
     workspace,
     syncState,
+    syncError,
+    blockedFields,
     canCloudSync,
     updateBuyer,
     updateActiveProperty,
@@ -384,12 +386,28 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
               {canCloudSync
                 ? syncState === 'syncing'
                   ? 'Guardando en tu cuenta...'
-                  : syncState === 'error'
-                    ? 'Guardado local (error de sincronización)'
-                    : 'Sincronizado en la nube'
+                  : syncState === 'blocked'
+                    ? 'Sincronización bloqueada · Valor íntegro en local'
+                    : syncState === 'error'
+                      ? 'Guardado local (error de sincronización)'
+                      : 'Sincronizado en la nube'
                 : 'Guardado local automático'}
             </span>
           </div>
+          {syncState === 'blocked' && (syncError || blockedFields.length > 0) && (
+            <div className="rounded-xl border border-[#F5D6A7] bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#78350F] space-y-1">
+              <div className="font-semibold">
+                {syncError || 'No se sincronizó para evitar recortar tus datos.'}
+              </div>
+              {blockedFields.length > 0 && (
+                <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+                  {blockedFields.map((bf, idx) => (
+                    <li key={`${bf.field}-${idx}`}>{bf.reason}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <h1 className="font-display text-2xl sm:text-[30px] font-bold tracking-[-0.025em] text-[#0C192C] leading-tight text-balance">
             Suite Integral de Compra de Vivienda
           </h1>

@@ -2,10 +2,13 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  BadgeCheck,
+  Calculator,
   Check,
   CheckCircle2,
   Clock,
   CreditCard,
+  FileText,
   Loader2,
   RefreshCw,
   X,
@@ -572,7 +575,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
   return (
     <section
       id="precios"
-      className={compact ? 'py-14 border-t border-[#E4E7EC]' : 'py-2'}
+      className={compact ? 'py-14 border-t border-[#E6ECE9]' : 'py-2'}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6">
         {!hideHeading && (
@@ -580,10 +583,10 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
             <p className="ft-kicker">
               Planes transparentes · Pago seguro con Stripe
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[#0C192C] text-balance">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[#0F172A] text-balance">
               Empieza gratis y amplía cuando compares varias viviendas
             </h2>
-            <p className="text-sm text-[#475467] leading-relaxed">
+            <p className="text-sm text-[#52606D] leading-relaxed">
               Todas las calculadoras, el resumen financiero unificado y el informe PDF básico son
               gratuitos y funcionan sin registro. Premium y el Kit de Compra se contratan de forma
               independiente con verificación de cuenta.
@@ -732,7 +735,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
             </div>
           )}
 
-        <div className="ft-panel overflow-hidden grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-[#EAECEF]">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
           {STRATEGIC_PRICING_TIERS.map((tier) => {
             const isFree = tier.id === 'free';
             const isPremiumTier = tier.id === 'premium';
@@ -745,46 +748,72 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
               (isPremiumTier && pendingProduct === 'premium') ||
               (isKit && pendingProduct === 'kit');
 
+            const TierIcon = isPremiumTier ? BadgeCheck : isKit ? FileText : Calculator;
+
             return (
               <article
                 key={tier.id}
-                className={`relative flex flex-col justify-between p-7 ${
+                className={`relative flex flex-col justify-between p-7 transition-transform duration-200 hover:-translate-y-0.5 ${
                   isPremiumTier
-                    ? 'bg-[#0A1628] text-white'
-                    : 'bg-white text-[#0A1628]'
-                } ${isPendingSelected ? 'ring-2 ring-inset ring-[#0A7B59]' : ''}`}
+                    ? 'ft-navy-card'
+                    : 'ft-card-elevated text-[#0F172A]'
+                } ${isPendingSelected ? 'ring-2 ring-[#0D9468]' : ''}`}
               >
                 <div className="space-y-5">
-                  <div>
-                    <p
-                      className={`text-[11px] font-semibold uppercase tracking-[0.07em] ${
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p
+                        className={`text-xs font-semibold ${
+                          isPremiumTier
+                            ? 'text-[#34D399]'
+                            : isKit
+                              ? 'text-[#B45309]'
+                              : 'text-[#64748B]'
+                        }`}
+                      >
+                        {tier.eyebrow}
+                      </p>
+                      <h3
+                        className={`mt-1 font-display text-2xl font-bold tracking-[-0.02em] ${
+                          isPremiumTier ? 'text-white' : 'text-[#0F172A]'
+                        }`}
+                      >
+                        {tier.name}
+                      </h3>
+                    </div>
+                    <span
+                      className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
                         isPremiumTier
-                          ? 'text-[#6FE3B9]'
+                          ? 'bg-[#34D399]/18 border border-[#34D399]/30 text-[#34D399]'
                           : isKit
-                            ? 'text-[#B54708]'
-                            : 'text-[#0A7B59]'
+                            ? 'ft-icon-tile-amber'
+                            : 'ft-icon-tile-sky'
                       }`}
                     >
-                      {tier.eyebrow}
-                    </p>
-                    <h3 className="mt-1.5 font-display text-2xl font-bold tracking-[-0.02em]">
-                      {tier.name}
-                    </h3>
+                      <TierIcon className="h-5 w-5" />
+                    </span>
+                  </div>
+
+                  <div>
                     <p
-                      className={`mt-1.5 text-xs sm:text-[13px] leading-relaxed ${
-                        isPremiumTier ? 'text-slate-300' : 'text-[#596579]'
+                      className={`text-xs sm:text-[13px] leading-relaxed ${
+                        isPremiumTier ? 'text-white/75' : 'text-[#52606D]'
                       }`}
                     >
                       {tier.problemSolved}
                     </p>
 
                     <div className="mt-5 flex items-baseline gap-1.5 flex-wrap">
-                      <span className="font-mono text-3xl font-bold tabular-nums tracking-tight">
+                      <span
+                        className={`font-display text-4xl font-bold tabular-nums tracking-[-0.03em] ${
+                          isPremiumTier ? 'text-white' : 'text-[#0F172A]'
+                        }`}
+                      >
                         {tier.livePriceLabel}
                       </span>
                       <span
                         className={`text-xs font-medium ${
-                          isPremiumTier ? 'text-slate-300' : 'text-[#667085]'
+                          isPremiumTier ? 'text-white/65' : 'text-[#64748B]'
                         }`}
                       >
                         {tier.liveCadenceLabel}
@@ -795,15 +824,15 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                   <ul
                     className={`space-y-3 border-t pt-5 text-xs sm:text-[13px] leading-relaxed ${
                       isPremiumTier
-                        ? 'border-white/10 text-slate-200'
-                        : 'border-[#EAECEF] text-[#344054]'
+                        ? 'border-white/12 text-white/85'
+                        : 'border-[#EEF3F1] text-[#334155]'
                     }`}
                   >
                     {tier.features.map((feat) => (
                       <li key={feat} className="flex items-start gap-2.5">
                         <Check
                           className={`h-4 w-4 shrink-0 mt-0.5 ${
-                            isPremiumTier ? 'text-emerald-400' : 'text-[#0A7B59]'
+                            isPremiumTier ? 'text-[#34D399]' : 'text-[#0D9468]'
                           }`}
                         />
                         <span>{feat}</span>
@@ -817,7 +846,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate && onNavigate('hipoteca')}
-                      className="ft-btn-secondary w-full px-4 py-2.5 text-xs whitespace-nowrap"
+                      className="ft-btn-secondary w-full px-4 py-3 text-xs whitespace-nowrap"
                     >
                       Usar Gratis ahora
                     </button>
@@ -831,7 +860,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => onNavigate('finanzas')}
-                              className="ft-btn-accent w-full px-4 py-2.5 text-xs whitespace-nowrap"
+                              className="ft-btn-accent w-full px-4 py-3 text-xs whitespace-nowrap"
                             >
                               Abrir Suite Finanzas Premium
                             </button>
@@ -841,7 +870,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                               type="button"
                               disabled={busyAction !== null}
                               onClick={handleOpenPortal}
-                              className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-white/20 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50 transition-colors whitespace-nowrap"
+                              className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] border border-white/20 bg-white/8 hover:bg-white/14 text-white font-semibold px-4 py-2.5 text-xs disabled:opacity-50 whitespace-nowrap transition-colors"
                             >
                               {busyAction === 'portal' ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -851,7 +880,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                               Gestionar suscripción
                             </button>
                           )}
-                          <p className="text-center text-[11px] text-emerald-300">
+                          <p className="text-center text-[11px] font-medium text-[#34D399]">
                             {billingAccount.cancelAtPeriodEnd
                               ? 'Activa (cancelación al fin de periodo)'
                               : 'Suscripción activa en tu cuenta'}
@@ -863,7 +892,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             type="button"
                             disabled={busyAction !== null}
                             onClick={() => handleCheckout('premium')}
-                            className="ft-btn-accent w-full px-4 py-2.5 text-xs disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                            className="ft-btn-accent w-full px-4 py-3 text-xs disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
                           >
                             {isPlanBusy ? (
                               <>
@@ -878,7 +907,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => onNavigate('comparador')}
-                              className="w-full rounded-lg border border-white/15 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors whitespace-nowrap"
+                              className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] border border-white/20 bg-white/8 hover:bg-white/14 text-white font-semibold px-4 py-2.5 text-xs whitespace-nowrap transition-colors"
                             >
                               Explorar comparador
                             </button>
@@ -888,13 +917,13 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                               type="button"
                               disabled={busyAction !== null}
                               onClick={handleOpenPortal}
-                              className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50 transition-colors whitespace-nowrap"
+                              className="w-full inline-flex items-center justify-center gap-2 rounded-[10px] border border-white/20 bg-white/8 hover:bg-white/14 text-white font-semibold px-4 py-2 text-xs disabled:opacity-50 whitespace-nowrap transition-colors"
                             >
                               <CreditCard className="h-3.5 w-3.5" />
                               Gestionar facturación anterior
                             </button>
                           )}
-                          <p className="text-center text-[11px] text-slate-300">
+                          <p className="text-center text-[11px] text-white/60">
                             {!user
                               ? 'Requiere cuenta verificada · No incluye el Kit'
                               : billingAccount.subscriptionStatus === 'past_due'
@@ -914,12 +943,12 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => onNavigate('kit')}
-                              className="ft-btn-primary w-full px-4 py-2.5 text-xs whitespace-nowrap"
+                              className="ft-btn-primary w-full px-4 py-3 text-xs whitespace-nowrap"
                             >
                               Abrir Homebuyer Kit
                             </button>
                           )}
-                          <p className="text-center text-[11px] text-[#0A7B59] font-medium">
+                          <p className="text-center text-[11px] text-[#0D9468] font-medium">
                             Kit adquirido · Acceso permanente
                           </p>
                         </>
@@ -929,7 +958,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             type="button"
                             disabled={busyAction !== null}
                             onClick={() => handleCheckout('kit')}
-                            className="ft-btn-primary w-full px-4 py-2.5 text-xs disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                            className="ft-btn-primary w-full px-4 py-3 text-xs disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
                           >
                             {isPlanBusy ? (
                               <>
@@ -944,12 +973,12 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => onNavigate('kit')}
-                              className="ft-btn-secondary w-full px-4 py-2 text-xs whitespace-nowrap"
+                              className="ft-btn-secondary w-full px-4 py-2.5 text-xs whitespace-nowrap"
                             >
                               Explorar Homebuyer Kit
                             </button>
                           )}
-                          <p className="text-center text-[11px] text-[#667085]">
+                          <p className="text-center text-[11px] text-[#64748B]">
                             Independiente · No requiere suscripción mensual
                           </p>
                         </>

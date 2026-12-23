@@ -18,9 +18,16 @@ import { ensureUserProfileDocument, sanitizeFirestoreId } from './firestoreSync'
 import {
   AUTONOMOUS_COMMUNITIES,
   type AutonomousCommunity,
-  clampNumber,
   getDefaultTargetDate,
 } from '../utils/finance';
+import {
+  ACTIVE_CLOUD_SYNC_LIMITS,
+  CloudSyncBlockedError,
+  type CloudSyncBlockedField,
+  isCloudSyncBlockedError,
+  validatePurchasePlanForCloudSync,
+  validateSavingsEntryForCloudSync,
+} from './cloudSyncLimits';
 import {
   FREE_PURCHASE_PLAN_TASK_IDS,
   MAX_FREE_COMPLETED_TASKS,
@@ -35,6 +42,7 @@ const PLAN_SYNC_META_STORAGE_KEY = 'finantool_purchase_plan_sync_meta_v1';
 export interface PurchasePlanSyncMeta {
   migratedPlanIds: string[];
   dirtyPlanIds: string[];
+  blockedPlanIds: string[];
   pendingDeletedPlanIds: string[];
   dirtySnapshotsByPlanId: Record<string, PurchasePlanSavingsSnapshot[]>;
   lastSyncedAt: string;
@@ -43,6 +51,7 @@ export interface PurchasePlanSyncMeta {
 const EMPTY_SYNC_META: PurchasePlanSyncMeta = {
   migratedPlanIds: [],
   dirtyPlanIds: [],
+  blockedPlanIds: [],
   pendingDeletedPlanIds: [],
   dirtySnapshotsByPlanId: {},
   lastSyncedAt: '',
@@ -66,6 +75,9 @@ export function loadPurchasePlanSyncMeta(uid: string): PurchasePlanSyncMeta {
         : [],
       dirtyPlanIds: Array.isArray(entry.dirtyPlanIds)
         ? entry.dirtyPlanIds.filter((x): x is string => typeof x === 'string')
+        : [],
+      blockedPlanIds: Array.isArray(entry.blockedPlanIds)
+        ? entry.blockedPlanIds.filter((x): x is string => typeof x === 'string')
         : [],
       pendingDeletedPlanIds: Array.isArray(entry.pendingDeletedPlanIds)
         ? entry.pendingDeletedPlanIds.filter((x): x is string => typeof x === 'string')
@@ -116,6 +128,21 @@ export function markPurchasePlanDirty(uid: string, planId: string): void {
   savePurchasePlanSyncMeta(uid, meta);
 }
 
+export function markPurchasePlanBlocked(uid: string, planId: string): void {
+  if (!uid || !planId) return;
+  const meta = loadPurchasePlanSyncMeta(uid);
+  const cleanId = sanitizeFirestoreId(planId);
+  const dirty = new Set(meta.dirtyPlanIds);
+  dirty.add(planId);
+  dirty.add(cleanId);
+  meta.dirtyPlanIds = Array.from(dirty);
+  const blocked = new Set(meta.blockedPlanIds);
+  blocked.add(planId);
+  blocked.add(cleanId);
+  meta.blockedPlanIds = Array.from(blocked);
+  savePurchasePlanSyncMeta(uid, meta);
+}
+
 export function markPurchasePlanSynced(uid: string, planId: string): void {
   if (!uid || !planId) return;
   const meta = loadPurchasePlanSyncMeta(uid);
@@ -125,6 +152,9 @@ export function markPurchasePlanSynced(uid: string, planId: string): void {
   migrated.add(cleanId);
   meta.migratedPlanIds = Array.from(migrated);
   meta.dirtyPlanIds = meta.dirtyPlanIds.filter(
+    (id) => id !== planId && id !== cleanId
+  );
+  meta.blockedPlanIds = meta.blockedPlanIds.filter(
     (id) => id !== planId && id !== cleanId
   );
   meta.pendingDeletedPlanIds = meta.pendingDeletedPlanIds.filter(
@@ -158,6 +188,9 @@ export function markPurchasePlanDeletedInCloud(uid: string, planId: string): voi
     (id) => id !== planId && id !== cleanId
   );
   meta.dirtyPlanIds = meta.dirtyPlanIds.filter(
+    (id) => id !== planId && id !== cleanId
+  );
+  meta.blockedPlanIds = meta.blockedPlanIds.filter(
     (id) => id !== planId && id !== cleanId
   );
   delete meta.dirtySnapshotsByPlanId[planId];
@@ -252,12 +285,24 @@ export function sanitizeCompletedTasksForTier(
   return deduped.slice(0, maxTasks);
 }
 
-function sanitizePlanPayloadForRules(
+function buildValidatedPlanPayload(
   plan: PurchasePlanInputs,
   uid: string,
   planId: string,
   isPremium: boolean
 ) {
+  const validation = validatePurchasePlanForCloudSync(
+    plan,
+    ACTIVE_CLOUD_SYNC_LIMITS
+  );
+  if (!validation.ok) {
+    throw new CloudSyncBlockedError(
+      'purchasePlan',
+      plan.id,
+      validation.blockedFields
+    );
+  }
+
   const safeName =
     (plan.name || 'Mi plan de compra').trim().slice(0, 100) ||
     'Mi plan de compra';
@@ -271,51 +316,31 @@ function sanitizePlanPayloadForRules(
     id: planId,
     uid,
     name: safeName,
-    monthlyNetHouseholdIncome: clampNumber(
-      plan.monthlyNetHouseholdIncome || 1,
-      1,
-      1000000
-    ),
-    currentSavings: clampNumber(plan.currentSavings || 0, 0, 50000000),
-    monthlyHabitualExpenses: clampNumber(
-      plan.monthlyHabitualExpenses || 0,
-      0,
-      1000000
-    ),
-    plannedMonthlySavings: clampNumber(
-      plan.plannedMonthlySavings || 0,
-      0,
-      1000000
-    ),
+    monthlyNetHouseholdIncome: plan.monthlyNetHouseholdIncome,
+    currentSavings: plan.currentSavings,
+    monthlyHabitualExpenses: plan.monthlyHabitualExpenses,
+    plannedMonthlySavings: plan.plannedMonthlySavings,
     buyersCount: plan.buyersCount === 2 ? 2 : 1,
     community: safeCommunity,
-    targetPropertyPrice: clampNumber(
-      plan.targetPropertyPrice || 10000,
-      10000,
-      10000000
-    ),
+    targetPropertyPrice: plan.targetPropertyPrice,
     propertyType: plan.propertyType === 'new' ? 'new' : 'second-hand',
     targetPurchaseDate: safeTargetDate,
     desiredFinancingPercent:
       plan.desiredFinancingPercent === null ||
       plan.desiredFinancingPercent === undefined
         ? null
-        : clampNumber(plan.desiredFinancingPercent, 1, 100),
-    annualInterestRate: clampNumber(plan.annualInterestRate || 0, 0, 25),
-    durationYears: clampNumber(Math.round(plan.durationYears || 1), 1, 40),
-    annualSavingsYieldPercent: clampNumber(
-      plan.annualSavingsYieldPercent || 0,
-      0,
-      25
-    ),
-    itpRatePercent: clampNumber(plan.itpRatePercent || 0, 0, 25),
-    ivaRatePercent: clampNumber(plan.ivaRatePercent || 0, 0, 25),
-    ajdRatePercent: clampNumber(plan.ajdRatePercent || 0, 0, 10),
-    notaryFee: clampNumber(plan.notaryFee || 0, 0, 200000),
-    registryFee: clampNumber(plan.registryFee || 0, 0, 200000),
-    agencyFee: clampNumber(plan.agencyFee || 0, 0, 200000),
-    appraisalFee: clampNumber(plan.appraisalFee || 0, 0, 200000),
-    otherFees: clampNumber(plan.otherFees || 0, 0, 200000),
+        : plan.desiredFinancingPercent,
+    annualInterestRate: plan.annualInterestRate,
+    durationYears: plan.durationYears,
+    annualSavingsYieldPercent: plan.annualSavingsYieldPercent,
+    itpRatePercent: plan.itpRatePercent,
+    ivaRatePercent: plan.ivaRatePercent,
+    ajdRatePercent: plan.ajdRatePercent,
+    notaryFee: plan.notaryFee,
+    registryFee: plan.registryFee,
+    agencyFee: plan.agencyFee,
+    appraisalFee: plan.appraisalFee,
+    otherFees: plan.otherFees,
     completedTaskIds: safeTasks,
     wizardCompleted: Boolean(plan.wizardCompleted),
   };
@@ -409,6 +434,8 @@ export function mergePurchasePlansSnapshot({
   syncMeta,
 }: MergePurchasePlansInput): MergePurchasePlansResult {
   const dirtySet = new Set(syncMeta.dirtyPlanIds);
+  const blockedSet = new Set(syncMeta.blockedPlanIds ?? []);
+  const protectedSet = new Set([...dirtySet, ...blockedSet]);
   const migratedSet = new Set(syncMeta.migratedPlanIds);
   const pendingDeleteSet = new Set(syncMeta.pendingDeletedPlanIds);
 
@@ -441,7 +468,7 @@ export function mergePurchasePlansSnapshot({
   const cloudPrimary = cloudById.get('primary');
   const localPrimary = localById.get('primary') ?? localPlans[0];
   if (cloudPrimary) {
-    if (localPrimary && localPrimary.id === 'primary' && dirtySet.has('primary')) {
+    if (localPrimary && localPrimary.id === 'primary' && protectedSet.has('primary')) {
       mergedById.set('primary', localPrimary);
       plansToUpload.push({ plan: localPrimary, isNew: false });
     } else {
@@ -451,7 +478,7 @@ export function mergePurchasePlansSnapshot({
     const normalizedPrimary = { ...localPrimary, id: 'primary' };
     const shouldMigratePrimary =
       normalizedPrimary.wizardCompleted ||
-      dirtySet.has('primary') ||
+      protectedSet.has('primary') ||
       normalizedPrimary.createdAt !== normalizedPrimary.updatedAt;
     if (shouldMigratePrimary) {
       mergedById.set('primary', normalizedPrimary);
@@ -466,7 +493,7 @@ export function mergePurchasePlansSnapshot({
     for (const [id, cloudPlan] of cloudById.entries()) {
       if (id === 'primary') continue;
       const localMatch = localById.get(id);
-      if (localMatch && dirtySet.has(id)) {
+      if (localMatch && protectedSet.has(id)) {
         mergedById.set(id, localMatch);
         plansToUpload.push({ plan: localMatch, isNew: false });
       } else {
@@ -478,7 +505,7 @@ export function mergePurchasePlansSnapshot({
       if (id === 'primary' || mergedById.has(id) || pendingDeleteSet.has(id)) {
         continue;
       }
-      const isDirtyOrNeverMigrated = dirtySet.has(id) || !migratedSet.has(id);
+      const isDirtyOrNeverMigrated = protectedSet.has(id) || !migratedSet.has(id);
       if (isDirtyOrNeverMigrated) {
         mergedById.set(id, localPlan);
         plansToUpload.push({ plan: localPlan, isNew: true });
@@ -530,13 +557,24 @@ export function mergeSavingsSnapshots(
   return { merged, entriesToUpload };
 }
 
-export async function loadAndMergePurchasePlansFromCloud(
+export interface BlockedPlanSummary {
+  planId: string;
+  name: string;
+  blockedFields: CloudSyncBlockedField[];
+}
+
+export interface LoadAndMergePurchasePlansResult {
+  mergedPlans: PurchasePlanInputs[];
+  blockedPlans: BlockedPlanSummary[];
+}
+
+export async function loadAndMergePurchasePlansWithMeta(
   user: User,
   localPlans: PurchasePlanInputs[],
   isPremium: boolean
-): Promise<PurchasePlanInputs[]> {
+): Promise<LoadAndMergePurchasePlansResult> {
   if (!user.emailVerified) {
-    return localPlans;
+    return { mergedPlans: localPlans, blockedPlans: [] };
   }
 
   await ensureUserProfileDocument(user);
@@ -580,8 +618,21 @@ export async function loadAndMergePurchasePlansFromCloud(
     await deletePurchasePlanInCloud(user, delId);
   }
 
+  const blockedPlans: BlockedPlanSummary[] = [];
   for (const item of plansToUpload) {
-    await upsertPurchasePlanInCloud(user, item.plan, item.isNew, isPremium);
+    try {
+      await upsertPurchasePlanInCloud(user, item.plan, item.isNew, isPremium);
+    } catch (error) {
+      if (isCloudSyncBlockedError(error)) {
+        blockedPlans.push({
+          planId: item.plan.id,
+          name: item.plan.name || 'Mi plan de compra',
+          blockedFields: error.blockedFields,
+        });
+        continue;
+      }
+      throw error;
+    }
   }
 
   // Registrar los planes ya presentes en la nube como migrados para respetar futuras eliminaciones remotas
@@ -596,7 +647,20 @@ export async function loadAndMergePurchasePlansFromCloud(
   updatedMeta.lastSyncedAt = new Date().toISOString();
   savePurchasePlanSyncMeta(user.uid, updatedMeta);
 
-  return mergedPlans;
+  return { mergedPlans, blockedPlans };
+}
+
+export async function loadAndMergePurchasePlansFromCloud(
+  user: User,
+  localPlans: PurchasePlanInputs[],
+  isPremium: boolean
+): Promise<PurchasePlanInputs[]> {
+  const result = await loadAndMergePurchasePlansWithMeta(
+    user,
+    localPlans,
+    isPremium
+  );
+  return result.mergedPlans;
 }
 
 export async function upsertPurchasePlanInCloud(
@@ -608,21 +672,30 @@ export async function upsertPurchasePlanInCloud(
   if (!user.emailVerified) return;
 
   const targetId = isPremium ? sanitizeFirestoreId(plan.id) : 'primary';
+  let payload;
+  try {
+    payload = buildValidatedPlanPayload(plan, user.uid, targetId, isPremium);
+  } catch (error) {
+    if (isCloudSyncBlockedError(error)) {
+      markPurchasePlanBlocked(user.uid, targetId);
+    }
+    throw error;
+  }
+
   const docPath = `users/${user.uid}/purchasePlans/${targetId}`;
   const docRef = doc(db, 'users', user.uid, 'purchasePlans', targetId);
-  const sanitized = sanitizePlanPayloadForRules(plan, user.uid, targetId, isPremium);
 
   try {
     await ensureUserProfileDocument(user);
     const snap = isNew ? null : await getDoc(docRef);
     if (isNew || !snap?.exists()) {
       await setDoc(docRef, {
-        ...sanitized,
+        ...payload,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
-      const { id: _id, uid: _uid, ...mutableFields } = sanitized;
+      const { id: _id, uid: _uid, ...mutableFields } = payload;
       await updateDoc(docRef, {
         ...mutableFields,
         updatedAt: serverTimestamp(),
@@ -685,7 +758,7 @@ export async function loadSavingsHistoryFromCloud(
             /^\d{4}-(0[1-9]|1[0-2])$/.test(data.monthLabel)
               ? data.monthLabel
               : nowIso.slice(0, 7),
-          amountEur: clampNumber(Number(data.amountEur) || 0, 0, 50000000),
+          amountEur: Number(data.amountEur),
           note: typeof data.note === 'string' ? data.note.slice(0, 120) : '',
           recordedAt: timestampToIso(data.recordedAt, nowIso),
         } satisfies PurchasePlanSavingsSnapshot;
@@ -701,7 +774,14 @@ export async function loadSavingsHistoryFromCloud(
     );
 
     for (const pendingEntry of entriesToUpload) {
-      await addSavingsSnapshotInCloud(user, cleanPlanId, pendingEntry);
+      try {
+        await addSavingsSnapshotInCloud(user, cleanPlanId, pendingEntry);
+      } catch (error) {
+        if (isCloudSyncBlockedError(error)) {
+          continue;
+        }
+        throw error;
+      }
     }
 
     return merged;
@@ -718,6 +798,20 @@ export async function addSavingsSnapshotInCloud(
   if (!user.emailVerified) return;
   const cleanPlanId = sanitizeFirestoreId(planId);
   const cleanEntryId = sanitizeFirestoreId(entry.id);
+
+  const validation = validateSavingsEntryForCloudSync(
+    entry,
+    ACTIVE_CLOUD_SYNC_LIMITS
+  );
+  if (!validation.ok) {
+    addDirtySavingsSnapshot(user.uid, cleanPlanId, entry);
+    throw new CloudSyncBlockedError(
+      'savingsSnapshot',
+      entry.id,
+      validation.blockedFields
+    );
+  }
+
   const docPath = `users/${user.uid}/purchasePlans/${cleanPlanId}/savingsHistory/${cleanEntryId}`;
   const docRef = doc(
     db,
@@ -736,7 +830,7 @@ export async function addSavingsSnapshotInCloud(
       monthLabel: /^\d{4}-(0[1-9]|1[0-2])$/.test(entry.monthLabel)
         ? entry.monthLabel
         : new Date().toISOString().slice(0, 7),
-      amountEur: clampNumber(entry.amountEur || 0, 0, 50000000),
+      amountEur: entry.amountEur,
       note: (entry.note || '').trim().slice(0, 120),
       recordedAt: serverTimestamp(),
     });

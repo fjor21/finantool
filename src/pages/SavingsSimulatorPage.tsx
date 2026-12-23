@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
-  HelpCircle,
   Import,
   RotateCcw,
 } from 'lucide-react';
@@ -35,7 +34,6 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
   mortgageCashNeeded,
   onNavigate,
 }) => {
-  const [guidedMode, setGuidedMode] = useState(false);
   const result = calculateSavingsSimulation(inputs);
 
   const now = new Date();
@@ -58,63 +56,20 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-7">
       <PageHeader
-        kicker="Simulador de ahorro · Capitalización mensual compuesta"
-        title="¿Cuánto tardarás en reunir la entrada?"
-        description="Proyecta el crecimiento de tus ahorros actuales mes a mes, visualiza el impacto de la rentabilidad y calcula cuánto necesitas ahorrar cada mes para llegar a una fecha concreta."
+        kicker="Simulador de ahorro"
+        title="Tu fecha estimada de compra"
+        description="Ajusta tu ahorro actual, tu aporte mensual y tu objetivo para saber cuándo llegarás."
         actions={
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setGuidedMode((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors min-h-[38px] ${
-                guidedMode
-                  ? 'bg-[#0C192C] text-white'
-                  : 'bg-[#F2F4F7] text-[#0C192C] hover:bg-[#EAECF0]'
-              }`}
-            >
-              <HelpCircle className="h-3.5 w-3.5" />
-              {guidedMode ? 'Ocultar guía' : 'Modo guiado'}
-            </button>
-            <button
-              type="button"
-              onClick={onReset}
-              className="ft-btn-secondary px-4 py-2 text-xs min-h-[38px]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Restablecer ejemplo
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onReset}
+            className="text-xs font-medium text-[#64748B] hover:text-[#0F172A] inline-flex items-center gap-1.5"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Restablecer
+          </button>
         }
       />
-
-      {guidedMode && (
-        <div className="ft-panel overflow-hidden border-[#BCE3D6]">
-          <div className="px-5 py-3 bg-[#EEF8F4] border-b border-[#BCE3D6] font-semibold text-xs sm:text-sm flex items-center gap-2 text-[#0A7B59]">
-            <HelpCircle className="h-4 w-4 shrink-0" />
-            ¿Cómo funciona la capitalización y el ahorro para tu vivienda?
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAECEF] text-xs text-[#596579]">
-            <div className="p-4 space-y-1">
-              <p className="font-semibold text-[#0A1628]">1. Interés compuesto</p>
-              <p className="leading-relaxed">
-                Tus ahorros acumulados generan rentabilidad mes a mes (cuentas remuneradas o letras), acelerando la fecha objetivo.
-              </p>
-            </div>
-            <div className="p-4 space-y-1">
-              <p className="font-semibold text-[#0A1628]">2. Aporte constante</p>
-              <p className="leading-relaxed">
-                Apartar una cantidad fija mensual es el motor principal para reunir la entrada y los gastos notariales sin sobresaltos.
-              </p>
-            </div>
-            <div className="p-4 space-y-1">
-              <p className="font-semibold text-[#0A1628]">3. Hitos intermedios</p>
-              <p className="leading-relaxed">
-                Divide tu objetivo en cuartos (25 %, 50 %, 75 %) para seguir tu disciplina financiera en el camino a la firma.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
 
       {!result.isValid && (
         <div
@@ -268,43 +223,40 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
 
         {/* Columna derecha: Resultados y gráfico */}
         <div className="lg:col-span-7 space-y-6">
-          <section className="ft-card-dark p-6 sm:p-8 space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 border-b border-white/10 pb-6">
+          <section className="ft-navy-card p-6 sm:p-8 space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 border-b border-white/12 pb-6">
               <div>
-                <p className="text-xs text-slate-300">
+                <p className="text-xs text-[#34D399] font-semibold">
                   Tiempo estimado para alcanzar {formatEUR(inputs.targetAmount)}
                 </p>
-                <div className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight">
+                <div className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
                   {result.targetAlreadyReached
                     ? 'Objetivo cubierto'
                     : result.monthsToTarget !== null
                       ? formatMonthsDuration(result.monthsToTarget)
                       : 'No alcanzable'}
                 </div>
-                <p className="mt-1 text-xs text-[#6FE3B9] font-medium">
+                <p className="mt-1 text-xs text-[#34D399] font-semibold">
                   {result.estimatedCompletionLabel}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-slate-300">
+                <p className="text-xs text-white/70">
                   Ahorro mensual necesario para tu fecha objetivo
                 </p>
-                <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tabular-nums">
+                <div className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
                   {formatEUR(result.requiredMonthlySavingsForDate, 0)}
-                  <span className="text-sm font-sans font-normal text-slate-300">
-                    {' '}
-                    / mes
-                  </span>
+                  <span className="text-sm font-normal text-white/65"> / mes</span>
                 </div>
-                <p className="mt-1 text-xs text-slate-300">
+                <p className="mt-1 text-xs">
                   {result.monthlyDeltaForDate <= 0 ? (
-                    <span className="inline-flex items-center gap-1 text-[#6FE3B9]">
+                    <span className="inline-flex items-center gap-1 text-[#34D399] font-medium">
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                       Tu ritmo actual cubre la fecha objetivo
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-amber-300">
+                    <span className="inline-flex items-center gap-1 text-[#FBBF24] font-medium">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                       Faltan {formatEUR(result.monthlyDeltaForDate, 0)}/mes respecto a tu ritmo actual
                     </span>
@@ -313,24 +265,24 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-              <div className="rounded-lg bg-white/[0.05] border border-white/10 p-3.5">
-                <div className="text-slate-300">Ahorro proyectado en fecha elegida</div>
-                <div className="mt-1 font-mono text-base font-semibold tabular-nums">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
+              <div className="rounded-xl bg-white/8 border border-white/10 p-3.5">
+                <div className="text-white/65">Proyectado en fecha elegida</div>
+                <div className="mt-1 font-display text-base font-bold text-white tabular-nums">
                   {formatEUR(result.projectedBalanceAtSelectedDate)}
                 </div>
               </div>
-              <div className="rounded-lg bg-white/[0.05] border border-white/10 p-3.5">
-                <div className="text-slate-300">Aportaciones propias al objetivo</div>
-                <div className="mt-1 font-mono text-base font-semibold tabular-nums">
+              <div className="rounded-xl bg-white/8 border border-white/10 p-3.5">
+                <div className="text-white/65">Aportaciones propias</div>
+                <div className="mt-1 font-display text-base font-bold text-white tabular-nums">
                   {result.isReachable
                     ? formatEUR(result.projectedContributionsAtTarget)
                     : '—'}
                 </div>
               </div>
-              <div className="rounded-lg bg-white/[0.05] border border-white/10 p-3.5">
-                <div className="text-slate-300">Intereses compuestos generados</div>
-                <div className="mt-1 font-mono text-base font-semibold tabular-nums text-[#6FE3B9]">
+              <div className="rounded-xl bg-white/8 border border-white/10 p-3.5">
+                <div className="text-white/65">Intereses compuestos</div>
+                <div className="mt-1 font-display text-base font-bold tabular-nums text-[#34D399]">
                   {result.isReachable
                     ? `+${formatEUR(result.projectedInterestAtTarget)}`
                     : '—'}
@@ -431,7 +383,7 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
               onClick={() => onNavigate('resumen')}
               className="ft-btn-primary px-4 py-2.5 text-xs min-h-[40px]"
             >
-              04. Ver resumen unificado e informe
+              Ver mi resumen
             </button>
           </div>
         </div>

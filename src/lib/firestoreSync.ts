@@ -19,7 +19,13 @@ import {
   MAX_COMPARED_PROPERTIES,
   SavedScenarioRecord,
 } from '../utils/scenarios';
-import { clampNumber } from '../utils/finance';
+import {
+  ACTIVE_CLOUD_SYNC_LIMITS,
+  CloudSyncBlockedError,
+  type CloudSyncBlockedField,
+  type CloudSyncLimitSet,
+  validateScenarioForCloudSync,
+} from './cloudSyncLimits';
 
 const SYNC_META_STORAGE_KEY = 'finantool_cloud_sync_meta_v1';
 const DEFAULT_SEED_IDS = new Set([
@@ -41,26 +47,73 @@ export interface CloudUserProfile {
   entitlements?: Record<string, unknown>;
 }
 
+export interface BlockedScenarioSummary {
+  id: string;
+  name: string;
+  blockedFields: CloudSyncBlockedField[];
+}
+
+export interface SyncScenariosResult {
+  scenarios: SavedScenarioRecord[];
+  blockedItems: BlockedScenarioSummary[];
+}
+
 interface SyncMetaByUid {
   migratedOriginIds: string[];
+  dirtyOriginIds: string[];
+  blockedOriginIds: string[];
   lastSyncedAt: string;
 }
 
 function loadSyncMeta(uid: string): SyncMetaByUid {
   if (typeof window === 'undefined') {
-    return { migratedOriginIds: [], lastSyncedAt: '' };
+    return {
+      migratedOriginIds: [],
+      dirtyOriginIds: [],
+      blockedOriginIds: [],
+      lastSyncedAt: '',
+    };
   }
   try {
     const raw = window.localStorage.getItem(SYNC_META_STORAGE_KEY);
-    if (!raw) return { migratedOriginIds: [], lastSyncedAt: '' };
-    const parsed = JSON.parse(raw) as Record<string, SyncMetaByUid>;
-    const entry = parsed?.[uid];
-    if (!entry || !Array.isArray(entry.migratedOriginIds)) {
-      return { migratedOriginIds: [], lastSyncedAt: '' };
+    if (!raw) {
+      return {
+        migratedOriginIds: [],
+        dirtyOriginIds: [],
+        blockedOriginIds: [],
+        lastSyncedAt: '',
+      };
     }
-    return entry;
+    const parsed = JSON.parse(raw) as Record<string, Partial<SyncMetaByUid>>;
+    const entry = parsed?.[uid];
+    if (!entry || typeof entry !== 'object') {
+      return {
+        migratedOriginIds: [],
+        dirtyOriginIds: [],
+        blockedOriginIds: [],
+        lastSyncedAt: '',
+      };
+    }
+    return {
+      migratedOriginIds: Array.isArray(entry.migratedOriginIds)
+        ? entry.migratedOriginIds.filter((x): x is string => typeof x === 'string')
+        : [],
+      dirtyOriginIds: Array.isArray(entry.dirtyOriginIds)
+        ? entry.dirtyOriginIds.filter((x): x is string => typeof x === 'string')
+        : [],
+      blockedOriginIds: Array.isArray(entry.blockedOriginIds)
+        ? entry.blockedOriginIds.filter((x): x is string => typeof x === 'string')
+        : [],
+      lastSyncedAt:
+        typeof entry.lastSyncedAt === 'string' ? entry.lastSyncedAt : '',
+    };
   } catch {
-    return { migratedOriginIds: [], lastSyncedAt: '' };
+    return {
+      migratedOriginIds: [],
+      dirtyOriginIds: [],
+      blockedOriginIds: [],
+      lastSyncedAt: '',
+    };
   }
 }
 
@@ -74,6 +127,49 @@ function saveSyncMeta(uid: string, meta: SyncMetaByUid): void {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+export function markScenarioDirtyOrBlocked(
+  uid: string,
+  scenarioId: string,
+  blocked: boolean
+): void {
+  if (!uid || !scenarioId) return;
+  const meta = loadSyncMeta(uid);
+  const cleanId = sanitizeFirestoreId(scenarioId);
+  const dirty = new Set(meta.dirtyOriginIds);
+  dirty.add(scenarioId);
+  dirty.add(cleanId);
+  meta.dirtyOriginIds = Array.from(dirty);
+
+  const blockedSet = new Set(meta.blockedOriginIds);
+  if (blocked) {
+    blockedSet.add(scenarioId);
+    blockedSet.add(cleanId);
+  } else {
+    blockedSet.delete(scenarioId);
+    blockedSet.delete(cleanId);
+  }
+  meta.blockedOriginIds = Array.from(blockedSet);
+  saveSyncMeta(uid, meta);
+}
+
+export function markScenarioSynced(uid: string, scenarioId: string): void {
+  if (!uid || !scenarioId) return;
+  const meta = loadSyncMeta(uid);
+  const cleanId = sanitizeFirestoreId(scenarioId);
+  const migrated = new Set(meta.migratedOriginIds);
+  migrated.add(scenarioId);
+  migrated.add(cleanId);
+  meta.migratedOriginIds = Array.from(migrated);
+  meta.dirtyOriginIds = meta.dirtyOriginIds.filter(
+    (id) => id !== scenarioId && id !== cleanId
+  );
+  meta.blockedOriginIds = meta.blockedOriginIds.filter(
+    (id) => id !== scenarioId && id !== cleanId
+  );
+  meta.lastSyncedAt = new Date().toISOString();
+  saveSyncMeta(uid, meta);
 }
 
 export function sanitizeFirestoreId(rawId: string): string {
@@ -195,12 +291,175 @@ export async function ensureUserProfileDocument(
   return task;
 }
 
-export async function syncAndLoadScenariosFromCloud(
+export interface MergeScenariosInput {
+  cloudScenarios: (SavedScenarioRecord & { localOriginId?: string | null })[];
+  localScenarios: SavedScenarioRecord[];
+  migratedOriginIds: string[];
+  dirtyOriginIds: string[];
+  blockedOriginIds: string[];
+  limits?: CloudSyncLimitSet;
+}
+
+export interface MergeScenariosOutput {
+  merged: SavedScenarioRecord[];
+  toUpload: Array<{ record: SavedScenarioRecord; cleanId: string; isUpdate: boolean }>;
+  blockedItems: BlockedScenarioSummary[];
+  migratedOriginIds: string[];
+  blockedOriginIds: string[];
+}
+
+/**
+ * Fusión pura sin recortes silenciosos:
+ * - Nunca modifica un valor local del usuario para adaptarlo a límites de Firestore.
+ * - Si un escenario local incumple los límites de nube, se conserva íntegro y se marca bloqueado.
+ * - Un documento en la nube jamás sobrescribe un escenario local dirty o bloqueado.
+ */
+export function mergeScenariosForCloudSync({
+  cloudScenarios,
+  localScenarios,
+  migratedOriginIds,
+  dirtyOriginIds,
+  blockedOriginIds,
+  limits = ACTIVE_CLOUD_SYNC_LIMITS,
+}: MergeScenariosInput): MergeScenariosOutput {
+  const migratedSet = new Set(migratedOriginIds);
+  const dirtySet = new Set(dirtyOriginIds);
+  const blockedSet = new Set(blockedOriginIds);
+
+  const cloudById = new Map(cloudScenarios.map((c) => [c.id, c]));
+  const cloudByOrigin = new Map<string, (typeof cloudScenarios)[number]>();
+  for (const c of cloudScenarios) {
+    if (c.localOriginId) {
+      cloudByOrigin.set(c.localOriginId, c);
+    }
+  }
+
+  const mergedById = new Map<string, SavedScenarioRecord>();
+  for (const c of cloudScenarios) {
+    mergedById.set(c.id, {
+      id: c.id,
+      input: c.input,
+      inComparator: c.inComparator,
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
+    });
+  }
+
+  const toUpload: Array<{
+    record: SavedScenarioRecord;
+    cleanId: string;
+    isUpdate: boolean;
+  }> = [];
+  const blockedItems: BlockedScenarioSummary[] = [];
+  const nextBlockedSet = new Set<string>();
+
+  for (const localRec of localScenarios) {
+    const cleanId = sanitizeFirestoreId(localRec.id);
+    const originKey = localRec.id;
+    const matchedCloud =
+      cloudById.get(cleanId) ?? cloudByOrigin.get(originKey);
+    const isDirtyOrBlocked =
+      dirtySet.has(originKey) ||
+      dirtySet.has(cleanId) ||
+      blockedSet.has(originKey) ||
+      blockedSet.has(cleanId);
+
+    // Si existe en nube y el local NO está dirty ni bloqueado, manda la nube (excepto si el local tiene valores fuera de límite)
+    const validation = validateScenarioForCloudSync(localRec, limits);
+
+    if (matchedCloud) {
+      if (isDirtyOrBlocked) {
+        if (!validation.ok) {
+          // Proteger íntegramente el valor local aunque la nube tenga una copia previa más pequeña
+          mergedById.set(matchedCloud.id, { ...localRec, id: matchedCloud.id });
+          blockedItems.push({
+            id: localRec.id,
+            name: localRec.input.name || 'Escenario sin título',
+            blockedFields: validation.blockedFields,
+          });
+          nextBlockedSet.add(originKey);
+          nextBlockedSet.add(matchedCloud.id);
+        } else {
+          mergedById.set(matchedCloud.id, { ...localRec, id: matchedCloud.id });
+          toUpload.push({
+            record: localRec,
+            cleanId: matchedCloud.id,
+            isUpdate: true,
+          });
+        }
+      }
+      migratedSet.add(originKey);
+      continue;
+    }
+
+    // No existe en nube
+    const isUnmodifiedDefault =
+      DEFAULT_SEED_IDS.has(originKey) &&
+      localRec.createdAt === localRec.updatedAt;
+    if (cloudScenarios.length > 0 && isUnmodifiedDefault) {
+      migratedSet.add(originKey);
+      continue;
+    }
+
+    // Si ya se migró antes y se borró en otro dispositivo (sin cambios locales pendientes), no resucitar
+    if (migratedSet.has(originKey) && !isDirtyOrBlocked) {
+      continue;
+    }
+
+    if (!validation.ok) {
+      // Conservar íntegro en local, no subir, no recortar
+      mergedById.set(cleanId, localRec);
+      blockedItems.push({
+        id: localRec.id,
+        name: localRec.input.name || 'Escenario sin título',
+        blockedFields: validation.blockedFields,
+      });
+      nextBlockedSet.add(originKey);
+      nextBlockedSet.add(cleanId);
+      continue;
+    }
+
+    mergedById.set(cleanId, { ...localRec, id: cleanId });
+    toUpload.push({ record: localRec, cleanId, isUpdate: false });
+    migratedSet.add(originKey);
+  }
+
+  let activeCount = 0;
+  const merged: SavedScenarioRecord[] = Array.from(mergedById.values())
+    .sort(
+      (a, b) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+    )
+    .map((item) => {
+      let active = item.inComparator;
+      if (active) {
+        if (activeCount < MAX_COMPARED_PROPERTIES) {
+          activeCount++;
+        } else {
+          active = false;
+        }
+      }
+      return {
+        ...item,
+        inComparator: active,
+      };
+    });
+
+  return {
+    merged,
+    toUpload,
+    blockedItems,
+    migratedOriginIds: Array.from(migratedSet),
+    blockedOriginIds: Array.from(nextBlockedSet),
+  };
+}
+
+export async function syncAndLoadScenariosWithMeta(
   user: User,
   localScenarios: SavedScenarioRecord[]
-): Promise<SavedScenarioRecord[]> {
+): Promise<SyncScenariosResult> {
   if (!user.emailVerified) {
-    return localScenarios;
+    return { scenarios: localScenarios, blockedItems: [] };
   }
 
   const colPath = `users/${user.uid}/scenarios`;
@@ -218,7 +477,6 @@ export async function syncAndLoadScenariosFromCloud(
   }
 
   try {
-
     const nowIso = new Date().toISOString();
     const cloudList: (SavedScenarioRecord & { localOriginId?: string | null })[] =
       snapshot.docs.map((d) => {
@@ -227,11 +485,11 @@ export async function syncAndLoadScenariosFromCloud(
           id: d.id,
           input: {
             name: String(data.name || 'Escenario sin título'),
-            propertyPrice: Number(data.propertyPrice) || 200000,
-            downPaymentAvailable: Number(data.downPaymentAvailable) || 0,
-            expenseRatePercent: Number(data.expenseRatePercent) || 0,
-            annualInterestRate: Number(data.annualInterestRate) || 0,
-            durationYears: Math.round(Number(data.durationYears) || 25),
+            propertyPrice: Number(data.propertyPrice),
+            downPaymentAvailable: Number(data.downPaymentAvailable),
+            expenseRatePercent: Number(data.expenseRatePercent),
+            annualInterestRate: Number(data.annualInterestRate),
+            durationYears: Math.round(Number(data.durationYears)),
           },
           inComparator: Boolean(data.inComparator),
           createdAt: timestampToIso(data.createdAt, nowIso),
@@ -242,86 +500,62 @@ export async function syncAndLoadScenariosFromCloud(
       });
 
     const syncMeta = loadSyncMeta(user.uid);
-    const migratedSet = new Set(syncMeta.migratedOriginIds);
-
-    const cloudById = new Map(cloudList.map((c) => [c.id, c]));
-    const cloudByOrigin = new Map<string, (typeof cloudList)[number]>();
-    for (const c of cloudList) {
-      if (c.localOriginId) {
-        cloudByOrigin.set(c.localOriginId, c);
-      }
-    }
+    const {
+      merged,
+      toUpload,
+      blockedItems,
+      migratedOriginIds,
+      blockedOriginIds,
+    } = mergeScenariosForCloudSync({
+      cloudScenarios: cloudList,
+      localScenarios,
+      migratedOriginIds: syncMeta.migratedOriginIds,
+      dirtyOriginIds: syncMeta.dirtyOriginIds,
+      blockedOriginIds: syncMeta.blockedOriginIds,
+    });
 
     const batch = writeBatch(db);
     let batchCount = 0;
+    const syncedOriginIds = new Set(migratedOriginIds);
+    const uploadedIds = new Set<string>();
 
-    // Deduplicate and migrate only non-migrated / modified local scenarios
-    for (const localRec of localScenarios) {
-      const cleanId = sanitizeFirestoreId(localRec.id);
-      const originKey = localRec.id;
-
-      const matchedCloud =
-        cloudById.get(cleanId) ?? cloudByOrigin.get(originKey);
-
-      if (matchedCloud) {
-        migratedSet.add(originKey);
-        continue;
-      }
-
-      // Skip unmodified default example rows if the cloud account already has scenarios
-      const isUnmodifiedDefault =
-        DEFAULT_SEED_IDS.has(originKey) &&
-        localRec.createdAt === localRec.updatedAt;
-      if (cloudList.length > 0 && isUnmodifiedDefault) {
-        migratedSet.add(originKey);
-        continue;
-      }
-
-      // If this localOriginId was already migrated before and deleted in cloud on another device, do not resurrect
-      if (migratedSet.has(originKey)) {
-        continue;
-      }
-
-      const safePrice = clampNumber(localRec.input.propertyPrice || 1000, 1, 10000000);
-      const safeDown = clampNumber(localRec.input.downPaymentAvailable || 0, 0, safePrice);
-      const safeExpense = clampNumber(localRec.input.expenseRatePercent || 0, 0, 30);
-      const safeRate = clampNumber(localRec.input.annualInterestRate || 0, 0, 25);
-      const safeYears = clampNumber(Math.round(localRec.input.durationYears || 25), 1, 40);
-      const safeName = (localRec.input.name || 'Escenario').trim().slice(0, 120) || 'Escenario';
-
-      const docRef = doc(db, 'users', user.uid, 'scenarios', cleanId);
-      batch.set(docRef, {
-        id: cleanId,
-        uid: user.uid,
-        name: safeName,
-        propertyPrice: safePrice,
-        downPaymentAvailable: safeDown,
-        expenseRatePercent: safeExpense,
-        annualInterestRate: safeRate,
-        durationYears: safeYears,
-        inComparator: Boolean(localRec.inComparator),
-        localOriginId: originKey.slice(0, 128),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      batchCount++;
-      migratedSet.add(originKey);
-
-      cloudList.push({
-        id: cleanId,
-        input: {
+    for (const item of toUpload) {
+      const safeName =
+        (item.record.input.name || 'Escenario').trim().slice(0, 120) ||
+        'Escenario';
+      const docRef = doc(db, 'users', user.uid, 'scenarios', item.cleanId);
+      if (item.isUpdate) {
+        batch.update(docRef, {
           name: safeName,
-          propertyPrice: safePrice,
-          downPaymentAvailable: safeDown,
-          expenseRatePercent: safeExpense,
-          annualInterestRate: safeRate,
-          durationYears: safeYears,
-        },
-        inComparator: Boolean(localRec.inComparator),
-        createdAt: localRec.createdAt,
-        updatedAt: localRec.updatedAt,
-        localOriginId: originKey,
-      });
+          propertyPrice: item.record.input.propertyPrice,
+          downPaymentAvailable: item.record.input.downPaymentAvailable,
+          expenseRatePercent: item.record.input.expenseRatePercent,
+          annualInterestRate: item.record.input.annualInterestRate,
+          durationYears: item.record.input.durationYears,
+          inComparator: Boolean(item.record.inComparator),
+          localOriginId: item.record.id.slice(0, 128),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(docRef, {
+          id: item.cleanId,
+          uid: user.uid,
+          name: safeName,
+          propertyPrice: item.record.input.propertyPrice,
+          downPaymentAvailable: item.record.input.downPaymentAvailable,
+          expenseRatePercent: item.record.input.expenseRatePercent,
+          annualInterestRate: item.record.input.annualInterestRate,
+          durationYears: item.record.input.durationYears,
+          inComparator: Boolean(item.record.inComparator),
+          localOriginId: item.record.id.slice(0, 128),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      batchCount++;
+      uploadedIds.add(item.record.id);
+      uploadedIds.add(item.cleanId);
+      syncedOriginIds.add(item.record.id);
     }
 
     if (batchCount > 0) {
@@ -329,39 +563,26 @@ export async function syncAndLoadScenariosFromCloud(
     }
 
     saveSyncMeta(user.uid, {
-      migratedOriginIds: Array.from(migratedSet),
+      migratedOriginIds: Array.from(syncedOriginIds),
+      dirtyOriginIds: syncMeta.dirtyOriginIds.filter(
+        (id) => !uploadedIds.has(id)
+      ),
+      blockedOriginIds,
       lastSyncedAt: new Date().toISOString(),
     });
 
-    // Enforce max 5 active in comparator deterministically
-    let activeCount = 0;
-    const normalized: SavedScenarioRecord[] = cloudList
-      .sort(
-        (a, b) =>
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-      )
-      .map((item) => {
-        let active = item.inComparator;
-        if (active) {
-          if (activeCount < MAX_COMPARED_PROPERTIES) {
-            activeCount++;
-          } else {
-            active = false;
-          }
-        }
-        return {
-          id: item.id,
-          input: item.input,
-          inComparator: active,
-          createdAt: item.createdAt,
-          updatedAt: item.updatedAt,
-        };
-      });
-
-    return normalized;
+    return { scenarios: merged, blockedItems };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, colPath);
   }
+}
+
+export async function syncAndLoadScenariosFromCloud(
+  user: User,
+  localScenarios: SavedScenarioRecord[]
+): Promise<SavedScenarioRecord[]> {
+  const result = await syncAndLoadScenariosWithMeta(user, localScenarios);
+  return result.scenarios;
 }
 
 export async function upsertScenarioInCloud(
@@ -371,16 +592,24 @@ export async function upsertScenarioInCloud(
 ): Promise<void> {
   if (!user.emailVerified) return;
 
+  const validation = validateScenarioForCloudSync(
+    record,
+    ACTIVE_CLOUD_SYNC_LIMITS
+  );
+  if (!validation.ok) {
+    markScenarioDirtyOrBlocked(user.uid, record.id, true);
+    throw new CloudSyncBlockedError(
+      'scenario',
+      record.id,
+      validation.blockedFields
+    );
+  }
+
   const cleanId = sanitizeFirestoreId(record.id);
   const docPath = `users/${user.uid}/scenarios/${cleanId}`;
   const docRef = doc(db, 'users', user.uid, 'scenarios', cleanId);
-
-  const safePrice = clampNumber(record.input.propertyPrice || 1000, 1, 10000000);
-  const safeDown = clampNumber(record.input.downPaymentAvailable || 0, 0, safePrice);
-  const safeExpense = clampNumber(record.input.expenseRatePercent || 0, 0, 30);
-  const safeRate = clampNumber(record.input.annualInterestRate || 0, 0, 25);
-  const safeYears = clampNumber(Math.round(record.input.durationYears || 25), 1, 40);
-  const safeName = (record.input.name || 'Escenario').trim().slice(0, 120) || 'Escenario';
+  const safeName =
+    (record.input.name || 'Escenario').trim().slice(0, 120) || 'Escenario';
 
   try {
     const snap = isNew ? null : await getDoc(docRef);
@@ -389,11 +618,11 @@ export async function upsertScenarioInCloud(
         id: cleanId,
         uid: user.uid,
         name: safeName,
-        propertyPrice: safePrice,
-        downPaymentAvailable: safeDown,
-        expenseRatePercent: safeExpense,
-        annualInterestRate: safeRate,
-        durationYears: safeYears,
+        propertyPrice: record.input.propertyPrice,
+        downPaymentAvailable: record.input.downPaymentAvailable,
+        expenseRatePercent: record.input.expenseRatePercent,
+        annualInterestRate: record.input.annualInterestRate,
+        durationYears: record.input.durationYears,
         inComparator: Boolean(record.inComparator),
         localOriginId: record.id.slice(0, 128),
         createdAt: serverTimestamp(),
@@ -402,24 +631,20 @@ export async function upsertScenarioInCloud(
     } else {
       await updateDoc(docRef, {
         name: safeName,
-        propertyPrice: safePrice,
-        downPaymentAvailable: safeDown,
-        expenseRatePercent: safeExpense,
-        annualInterestRate: safeRate,
-        durationYears: safeYears,
+        propertyPrice: record.input.propertyPrice,
+        downPaymentAvailable: record.input.downPaymentAvailable,
+        expenseRatePercent: record.input.expenseRatePercent,
+        annualInterestRate: record.input.annualInterestRate,
+        durationYears: record.input.durationYears,
         inComparator: Boolean(record.inComparator),
         localOriginId: record.id.slice(0, 128),
         updatedAt: serverTimestamp(),
       });
     }
 
-    const meta = loadSyncMeta(user.uid);
-    if (!meta.migratedOriginIds.includes(record.id)) {
-      meta.migratedOriginIds.push(record.id);
-      meta.lastSyncedAt = new Date().toISOString();
-      saveSyncMeta(user.uid, meta);
-    }
+    markScenarioSynced(user.uid, record.id);
   } catch (error) {
+    markScenarioDirtyOrBlocked(user.uid, record.id, false);
     handleFirestoreError(
       error,
       isNew ? OperationType.CREATE : OperationType.UPDATE,

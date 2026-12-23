@@ -11,6 +11,11 @@ import {
   loadHomebuyerWorkspaceFromCloud,
   saveHomebuyerWorkspaceToCloud,
 } from '../lib/homebuyerKitSync';
+import {
+  type CloudSyncBlockedField,
+  isCloudSyncBlockedError,
+  validateHomebuyerWorkspaceForCloudSync,
+} from '../lib/cloudSyncLimits';
 
 const STORAGE_PREFIX = 'finantool_homebuyer_workspace_v2_';
 
@@ -62,9 +67,11 @@ export function useHomebuyerWorkspace() {
   const [workspace, setWorkspace] = useState<HomebuyerWorkspaceState>(() =>
     readLocal(uid)
   );
-  const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'synced' | 'error'>(
-    'idle'
-  );
+  const [syncState, setSyncState] = useState<
+    'idle' | 'syncing' | 'synced' | 'blocked' | 'error'
+  >('idle');
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [blockedFields, setBlockedFields] = useState<CloudSyncBlockedField[]>([]);
   const saveTimerRef = useRef<number | null>(null);
   const hydratedUidRef = useRef<string | null>(null);
 
@@ -74,15 +81,27 @@ export function useHomebuyerWorkspace() {
 
     if (!canCloudSync || !uid) {
       hydratedUidRef.current = uid;
+      setSyncError(null);
+      setBlockedFields([]);
       return;
     }
 
     let cancelled = false;
     setSyncState('syncing');
+    setSyncError(null);
     void loadHomebuyerWorkspaceFromCloud(uid)
       .then((remote) => {
         if (cancelled) return;
         hydratedUidRef.current = uid;
+        const localValidation = validateHomebuyerWorkspaceForCloudSync(local);
+        if (!localValidation.ok) {
+          // Proteger los valores locales íntegros si exceden los límites actuales de la nube
+          setWorkspace(local);
+          setBlockedFields(localValidation.blockedFields);
+          setSyncState('blocked');
+          setSyncError(localValidation.blockedFields[0]?.reason ?? null);
+          return;
+        }
         if (remote) {
           const remoteTs = Date.parse(remote.updatedAt) || 0;
           const localTs = Date.parse(local.updatedAt) || 0;
@@ -94,6 +113,7 @@ export function useHomebuyerWorkspace() {
             // ignore
           }
         }
+        setBlockedFields([]);
         setSyncState('synced');
       })
       .catch(() => {
@@ -129,8 +149,21 @@ export function useHomebuyerWorkspace() {
           setSyncState('syncing');
           saveTimerRef.current = window.setTimeout(() => {
             void saveHomebuyerWorkspaceToCloud(uid, next)
-              .then(() => setSyncState('synced'))
-              .catch(() => setSyncState('error'));
+              .then(() => {
+                setBlockedFields([]);
+                setSyncError(null);
+                setSyncState('synced');
+              })
+              .catch((error) => {
+                if (isCloudSyncBlockedError(error)) {
+                  setBlockedFields(error.blockedFields);
+                  setSyncError(error.message);
+                  setSyncState('blocked');
+                  return;
+                }
+                setSyncError('No se pudo sincronizar con la nube; tus cambios siguen guardados en local.');
+                setSyncState('error');
+              });
           }, 700);
         }
         return next;
@@ -261,6 +294,8 @@ export function useHomebuyerWorkspace() {
   return {
     workspace,
     syncState,
+    syncError,
+    blockedFields,
     canCloudSync,
     updateBuyer,
     updateActiveProperty,

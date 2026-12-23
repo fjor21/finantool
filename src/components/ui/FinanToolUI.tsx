@@ -16,8 +16,8 @@ interface BrandMarkProps {
 }
 
 /**
- * Geometric European fintech monogram for FinanTool:
- * Architectural precision bars + clean ascending roofline stroke.
+ * Refined geometric monogram for FinanTool:
+ * Emerald-accent roofline + ledger columns on slate or white.
  */
 export const BrandMark: React.FC<BrandMarkProps> = ({
   size = 'md',
@@ -27,9 +27,9 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
 }) => {
   const boxClass =
     size === 'sm'
-      ? 'h-6 w-6 rounded-md'
+      ? 'h-6 w-6 rounded-lg'
       : size === 'lg'
-        ? 'h-9 w-9 rounded-lg'
+        ? 'h-9 w-9 rounded-xl'
         : 'h-7 w-7 rounded-lg';
 
   const svgClass =
@@ -48,8 +48,8 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
         aria-hidden="true"
         className={`${boxClass} inline-flex items-center justify-center shrink-0 ${
           inverted
-            ? 'bg-white text-[#0C192C]'
-            : 'bg-[#0C192C] text-white ring-1 ring-inset ring-white/10'
+            ? 'bg-white text-[#0F172A]'
+            : 'bg-gradient-to-br from-[#0F172A] to-[#1E293B] text-white shadow-sm'
         }`}
       >
         <svg
@@ -58,7 +58,6 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
           className={svgClass}
           xmlns="http://www.w3.org/2000/svg"
         >
-          {/* Architectural roofline / precision equity curve */}
           <path
             d="M4.5 11.2L12 5.2L19.5 11.2"
             stroke="currentColor"
@@ -66,17 +65,16 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {/* Precision vertical ledger columns */}
-          <rect x="6.5" y="13.5" width="2.4" height="5.5" rx="0.7" fill="currentColor" fillOpacity="0.65" />
-          <rect x="10.8" y="11" width="2.4" height="8" rx="0.7" fill="currentColor" />
-          <rect x="15.1" y="12.2" width="2.4" height="6.8" rx="0.7" fill="#10B981" />
+          <rect x="6.5" y="13.5" width="2.4" height="5.5" rx="0.8" fill="currentColor" fillOpacity="0.55" />
+          <rect x="10.8" y="11" width="2.4" height="8" rx="0.8" fill="currentColor" />
+          <rect x="15.1" y="12.2" width="2.4" height="6.8" rx="0.8" fill="#34D399" />
         </svg>
       </span>
       {showWordmark && (
         <span className="flex flex-col leading-none min-w-0">
           <span
-            className={`font-display ${titleClass} font-bold tracking-[-0.025em] whitespace-nowrap ${
-              inverted ? 'text-white' : 'text-[#0C192C]'
+            className={`font-display ${titleClass} font-bold tracking-[-0.03em] whitespace-nowrap ${
+              inverted ? 'text-white' : 'text-[#0F172A]'
             }`}
           >
             FinanTool
@@ -84,7 +82,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
           {subtitle && (
             <span
               className={`mt-0.5 text-[10px] font-medium tracking-[0.02em] ${
-                inverted ? 'text-slate-300' : 'text-[#667085]'
+                inverted ? 'text-slate-300' : 'text-[#64748B]'
               }`}
             >
               {subtitle}
@@ -112,15 +110,15 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   className = '',
 }) => (
   <header
-    className={`flex flex-col md:flex-row md:items-end justify-between gap-5 border-b border-[#EAECEF] pb-6 ${className}`}
+    className={`flex flex-col md:flex-row md:items-end justify-between gap-5 pb-2 ${className}`}
   >
-    <div className="space-y-2 max-w-2xl">
+    <div className="space-y-1.5 max-w-2xl">
       {kicker && <p className="ft-kicker">{kicker}</p>}
-      <h1 className="font-display text-2xl sm:text-[32px] font-bold tracking-[-0.03em] text-[#0A1628] leading-[1.12] text-balance">
+      <h1 className="font-display text-2xl sm:text-[32px] font-bold tracking-[-0.035em] text-[#0F172A] leading-[1.12] text-balance">
         {title}
       </h1>
       {description && (
-        <p className="text-sm sm:text-[15px] text-[#475467] leading-relaxed">{description}</p>
+        <p className="text-sm sm:text-[15px] text-[#475569] leading-relaxed">{description}</p>
       )}
     </div>
     {actions && (
@@ -146,34 +144,34 @@ const STATUS_STYLES: Record<
   { box: string; icon: string; title: string; close: string }
 > = {
   info: {
-    box: 'border-[#E4E7EC] bg-[#F7F8FA] text-[#344054]',
-    icon: 'text-[#0C192C]',
-    title: 'text-[#0C192C]',
-    close: 'text-[#667085] hover:bg-[#E4E7EC]/60 hover:text-[#0C192C]',
+    box: 'border-[#E6ECE9] bg-[#F4F7F6] text-[#334155]',
+    icon: 'text-[#0F172A]',
+    title: 'text-[#0F172A]',
+    close: 'text-[#64748B] hover:bg-[#E6ECE9] hover:text-[#0F172A]',
   },
   success: {
-    box: 'border-[#BCE3D6] bg-[#ECF7F3] text-[#0B3B2C]',
-    icon: 'text-[#0C7A59]',
-    title: 'text-[#0C192C]',
-    close: 'text-[#0C7A59] hover:bg-[#D5EFE6]',
+    box: 'border-[#CBECE0] bg-[#ECFDF5] text-[#064E3B]',
+    icon: 'text-[#0D9468]',
+    title: 'text-[#064E3B]',
+    close: 'text-[#0D9468] hover:bg-[#D1FAE5]',
   },
   warning: {
-    box: 'border-[#F5D6A7] bg-[#FFFAEB] text-[#7A2E0E]',
-    icon: 'text-[#B54708]',
-    title: 'text-[#0C192C]',
-    close: 'text-[#B54708] hover:bg-[#FEF0C7]',
+    box: 'border-[#F5D6A7] bg-[#FFFBEB] text-[#78350F]',
+    icon: 'text-[#B45309]',
+    title: 'text-[#78350F]',
+    close: 'text-[#B45309] hover:bg-[#FEF3C7]',
   },
   error: {
-    box: 'border-[#F4C7C3] bg-[#FEF3F2] text-[#7A271A]',
-    icon: 'text-[#B42318]',
-    title: 'text-[#0C192C]',
-    close: 'text-[#B42318] hover:bg-[#FEE4E2]',
+    box: 'border-[#FECACA] bg-[#FEF2F2] text-[#7F1D1D]',
+    icon: 'text-[#DC2626]',
+    title: 'text-[#7F1D1D]',
+    close: 'text-[#DC2626] hover:bg-[#FEE2E2]',
   },
   loading: {
-    box: 'border-[#E4E7EC] bg-white text-[#475467]',
-    icon: 'text-[#0C7A59]',
-    title: 'text-[#0C192C]',
-    close: 'text-[#667085] hover:bg-[#F2F4F7]',
+    box: 'border-[#E6ECE9] bg-white text-[#475569]',
+    icon: 'text-[#0D9468]',
+    title: 'text-[#0F172A]',
+    close: 'text-[#64748B] hover:bg-[#F3F6F5]',
   },
 };
 

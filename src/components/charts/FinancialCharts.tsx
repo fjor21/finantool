@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AmortizationYearPoint,
   SavingsSeriesPoint,
@@ -6,92 +6,200 @@ import {
   formatEUR,
 } from '../../utils/finance';
 
+function buildSmoothCurve(points: Array<{ x: number; y: number }>): string {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 1; i < points.length; i += 1) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const cx = (prev.x + curr.x) / 2;
+    d += ` C ${cx.toFixed(1)} ${prev.y.toFixed(1)}, ${cx.toFixed(1)} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+  }
+  return d;
+}
+
 interface AmortizationChartProps {
   schedule: AmortizationYearPoint[];
+  stressSchedule?: AmortizationYearPoint[];
 }
 
 export const AmortizationChart: React.FC<AmortizationChartProps> = ({
   schedule,
+  stressSchedule,
 }) => {
-  const [hoveredYear, setHoveredYear] = useState<number | null>(null);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  if (!schedule.length) return null;
+  const model = useMemo(() => {
+    if (!schedule.length) return null;
 
-  const width = 640;
-  const height = 220;
-  const padLeft = 56;
-  const padRight = 16;
-  const padTop = 16;
-  const padBottom = 28;
-  const plotW = width - padLeft - padRight;
-  const plotH = height - padTop - padBottom;
+    const width = 660;
+    const height = 250;
+    const padLeft = 60;
+    const padRight = 18;
+    const padTop = 18;
+    const padBottom = 32;
+    const plotW = width - padLeft - padRight;
+    const plotH = height - padTop - padBottom;
 
-  const maxAnnualTotal = Math.max(
-    1,
-    ...schedule.map((d) => d.principalPaid + d.interestPaid)
-  );
-  const barGap = schedule.length > 25 ? 2 : 4;
-  const barWidth = Math.max(
-    4,
-    (plotW - barGap * (schedule.length - 1)) / schedule.length
-  );
+    // Build cumulative series so curves read clearly like Aleta/Monexa area charts
+    let cumPrincipal = 0;
+    let cumInterest = 0;
+    let cumStressInterest = 0;
 
-  const activePoint =
-    hoveredYear !== null
-      ? schedule.find((s) => s.year === hoveredYear) ?? null
-      : null;
+    const series = schedule.map((point, idx) => {
+      cumPrincipal += point.principalPaid;
+      cumInterest += point.interestPaid;
+      const stressPt = stressSchedule?.[idx];
+      cumStressInterest += stressPt ? stressPt.interestPaid : point.interestPaid;
+      return {
+        year: point.year,
+        principalAnnual: point.principalPaid,
+        interestAnnual: point.interestPaid,
+        cumPrincipal,
+        cumInterest,
+        cumStressInterest,
+        remainingBalance: point.remainingBalance,
+      };
+    });
+
+    const maxVal = Math.max(
+      1,
+      ...series.map((s) =>
+        Math.max(s.cumPrincipal, s.cumInterest, stressSchedule ? s.cumStressInterest : 0)
+      )
+    ) * 1.08;
+
+    const xForIdx = (i: number) =>
+      series.length <= 1 ? padLeft : padLeft + (i / (series.length - 1)) * plotW;
+    const yForVal = (v: number) => padTop + plotH - (v / maxVal) * plotH;
+
+    const principalPts = series.map((s, i) => ({ x: xForIdx(i), y: yForVal(s.cumPrincipal) }));
+    const interestPts = series.map((s, i) => ({ x: xForIdx(i), y: yForVal(s.cumInterest) }));
+    const stressPts = series.map((s, i) => ({ x: xForIdx(i), y: yForVal(s.cumStressInterest) }));
+
+    const baseLineY = (padTop + plotH).toFixed(1);
+    const principalPath = buildSmoothCurve(principalPts);
+    const interestPath = buildSmoothCurve(interestPts);
+    const stressPath = buildSmoothCurve(stressPts);
+    const principalArea = `${principalPath} L ${principalPts[principalPts.length - 1].x.toFixed(1)} ${baseLineY} L ${principalPts[0].x.toFixed(1)} ${baseLineY} Z`;
+    const interestArea = `${interestPath} L ${interestPts[interestPts.length - 1].x.toFixed(1)} ${baseLineY} L ${interestPts[0].x.toFixed(1)} ${baseLineY} Z`;
+
+    return {
+      width,
+      height,
+      padLeft,
+      padRight,
+      padTop,
+      padBottom,
+      plotW,
+      plotH,
+      maxVal,
+      series,
+      xForIdx,
+      yForVal,
+      principalPath,
+      interestPath,
+      stressPath,
+      principalArea,
+      interestArea,
+    };
+  }, [schedule, stressSchedule]);
+
+  if (!model) return null;
+
+  const activeIndex =
+    hoveredIdx !== null
+      ? Math.max(0, Math.min(model.series.length - 1, hoveredIdx))
+      : Math.floor(model.series.length / 2);
+  const active = model.series[activeIndex];
+
+  const handlePointer = (svgEl: SVGSVGElement, clientX: number) => {
+    const rect = svgEl.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const relX = ((clientX - rect.left) / rect.width) * model.width;
+    const clampedX = Math.max(model.padLeft, Math.min(model.width - model.padRight, relX));
+    const ratio = (clampedX - model.padLeft) / model.plotW;
+    const idx = Math.round(ratio * (model.series.length - 1));
+    setHoveredIdx(Math.max(0, Math.min(model.series.length - 1, idx)));
+  };
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] px-3.5 py-2 text-xs text-[#475467]">
-        <div className="flex items-center gap-4">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-[#64748B]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2 w-2 rounded-xs bg-[#0C192C]" />
+            <span className="inline-block h-2 w-2 rounded-full bg-[#0D9468]" />
             Capital amortizado
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2 w-2 rounded-xs bg-[#0C7A59]/55" />
-            Intereses
+            <span className="inline-block h-2 w-2 rounded-full bg-[#64748B]" />
+            Intereses acumulados
           </span>
+          {stressSchedule && stressSchedule.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#D97706]" />
+              Intereses si +2 % TIN
+            </span>
+          )}
         </div>
-        {activePoint ? (
-          <div className="font-mono tabular-nums text-[#0C192C] font-medium">
-            Año {activePoint.year}: {formatEUR(activePoint.principalPaid)} capital ·{' '}
-            {formatEUR(activePoint.interestPaid)} intereses
-          </div>
-        ) : (
-          <div className="text-[#667085]">
-            Pasa el cursor o toca una barra para ver el detalle anual
-          </div>
-        )}
+        <div className="tabular-nums text-[#475569] text-xs flex flex-wrap items-center gap-x-1.5">
+          <span>Año {active.year}:</span>
+          <strong className="font-semibold text-[#0D9468]">
+            {formatCompactEUR(active.cumPrincipal)}
+          </strong>
+          <span>cap.</span>
+          <span aria-hidden="true">·</span>
+          <strong className="font-semibold text-[#0F172A]">
+            {formatCompactEUR(active.cumInterest)}
+          </strong>
+          <span>int.</span>
+        </div>
       </div>
 
       <div className="w-full overflow-hidden">
         <svg
-          viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto select-none"
+          viewBox={`0 0 ${model.width} ${model.height}`}
+          className="w-full h-auto cursor-crosshair select-none touch-pan-y"
+          onMouseMove={(e) => handlePointer(e.currentTarget, e.clientX)}
+          onTouchStart={(e) => {
+            if (e.touches.length > 0) handlePointer(e.currentTarget, e.touches[0].clientX);
+          }}
+          onTouchMove={(e) => {
+            if (e.touches.length > 0) handlePointer(e.currentTarget, e.touches[0].clientX);
+          }}
+          onMouseLeave={() => setHoveredIdx(null)}
           role="img"
-          aria-label="Gráfico anual de amortización de capital e intereses"
+          aria-label="Curva acumulada de capital amortizado, intereses y escenario de estrés"
         >
-          {[0, 0.5, 1].map((tick) => {
-            const y = padTop + plotH * (1 - tick);
-            const val = maxAnnualTotal * tick;
+          <defs>
+            <linearGradient id="amortPrincipalFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#0D9468" stopOpacity="0.26" />
+              <stop offset="100%" stopColor="#0D9468" stopOpacity="0.02" />
+            </linearGradient>
+            <linearGradient id="amortInterestFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#64748B" stopOpacity="0.14" />
+              <stop offset="100%" stopColor="#64748B" stopOpacity="0.01" />
+            </linearGradient>
+          </defs>
+
+          {[0, 0.25, 0.5, 0.75, 1].map((tick) => {
+            const y = model.padTop + model.plotH * (1 - tick);
+            const val = model.maxVal * tick;
             return (
               <g key={tick}>
                 <line
-                  x1={padLeft}
-                  x2={width - padRight}
+                  x1={model.padLeft}
+                  x2={model.width - model.padRight}
                   y1={y}
                   y2={y}
-                  stroke="#EAECF0"
-                  strokeWidth={tick === 0 ? 1 : 0.75}
-                  strokeDasharray={tick === 0 ? undefined : '2 3'}
+                  stroke="#EEF3F1"
                 />
                 <text
-                  x={padLeft - 8}
+                  x={model.padLeft - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="fill-[#98A2B3] text-[10px] font-mono"
+                  className="fill-[#94A3B8] text-[10px]"
                 >
                   {formatCompactEUR(val)}
                 </text>
@@ -99,59 +207,106 @@ export const AmortizationChart: React.FC<AmortizationChartProps> = ({
             );
           })}
 
-          {schedule.map((point, idx) => {
-            const x = padLeft + idx * (barWidth + barGap);
-            const totalH =
-              ((point.principalPaid + point.interestPaid) / maxAnnualTotal) *
-              plotH;
-            const principalH = (point.principalPaid / maxAnnualTotal) * plotH;
-            const interestH = Math.max(0, totalH - principalH);
-            const yPrincipal = padTop + plotH - principalH;
-            const yInterest = yPrincipal - interestH;
-            const isHovered = hoveredYear === point.year;
+          <path d={model.interestArea} fill="url(#amortInterestFill)" />
+          <path d={model.principalArea} fill="url(#amortPrincipalFill)" />
 
-            return (
-              <g
-                key={point.year}
-                onMouseEnter={() => setHoveredYear(point.year)}
-                onMouseLeave={() => setHoveredYear(null)}
-                onClick={() =>
-                  setHoveredYear(isHovered ? null : point.year)
-                }
-                className="cursor-pointer"
-              >
-                <rect
-                  x={x}
-                  y={yInterest}
-                  width={barWidth}
-                  height={interestH}
-                  rx={1.5}
-                  fill={isHovered ? '#0C7A59' : 'rgba(12, 122, 89, 0.48)'}
-                />
-                <rect
-                  x={x}
-                  y={yPrincipal}
-                  width={barWidth}
-                  height={principalH}
-                  rx={1.5}
-                  fill={isHovered ? '#16263E' : '#0C192C'}
-                />
-                {(point.year === 1 ||
-                  point.year === schedule.length ||
-                  (point.year % 5 === 0 && schedule.length - point.year >= 2)) && (
-                  <text
-                    x={x + barWidth / 2}
-                    y={height - 8}
-                    textAnchor="middle"
-                    className="fill-[#667085] text-[10px] font-mono"
-                  >
-                    {point.year}
-                  </text>
-                )}
-              </g>
-            );
-          })}
+          {stressSchedule && stressSchedule.length > 0 && (
+            <path
+              d={model.stressPath}
+              fill="none"
+              stroke="#D97706"
+              strokeWidth={1.75}
+              strokeDasharray="4 4"
+              strokeLinecap="round"
+            />
+          )}
+
+          <path
+            d={model.interestPath}
+            fill="none"
+            stroke="#475569"
+            strokeWidth={2}
+            strokeLinecap="round"
+          />
+          <path
+            d={model.principalPath}
+            fill="none"
+            stroke="#0D9468"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+          />
+
+          <line
+            x1={model.xForIdx(activeIndex)}
+            x2={model.xForIdx(activeIndex)}
+            y1={model.padTop}
+            y2={model.padTop + model.plotH}
+            stroke="#94A3B8"
+            strokeWidth={1}
+            strokeDasharray="2 3"
+            opacity={0.7}
+          />
+          <circle
+            cx={model.xForIdx(activeIndex)}
+            cy={model.yForVal(active.cumPrincipal)}
+            r={4.5}
+            fill="#0D9468"
+            stroke="#FFFFFF"
+            strokeWidth={2}
+          />
+          <circle
+            cx={model.xForIdx(activeIndex)}
+            cy={model.yForVal(active.cumInterest)}
+            r={4}
+            fill="#475569"
+            stroke="#FFFFFF"
+            strokeWidth={2}
+          />
+
+          {model.series
+            .filter(
+              (s, i) =>
+                i === 0 ||
+                i === model.series.length - 1 ||
+                (s.year % 5 === 0 && model.series.length - s.year >= 3)
+            )
+            .map((s) => {
+              const i = model.series.findIndex((item) => item.year === s.year);
+              return (
+                <text
+                  key={s.year}
+                  x={model.xForIdx(i)}
+                  y={model.height - 8}
+                  textAnchor="middle"
+                  className="fill-[#64748B] text-[10px]"
+                >
+                  Año {s.year}
+                </text>
+              );
+            })}
         </svg>
+      </div>
+
+      {/* Micro-resumen del año enfocado */}
+      <div className="grid grid-cols-3 gap-3 rounded-xl bg-[#F6F9F8] px-4 py-3 text-xs">
+        <div>
+          <span className="text-[#64748B] block">Capital del año {active.year}</span>
+          <strong className="font-display text-[#0F172A] tabular-nums">
+            {formatEUR(active.principalAnnual)}
+          </strong>
+        </div>
+        <div>
+          <span className="text-[#64748B] block">Intereses del año {active.year}</span>
+          <strong className="font-display text-[#0F172A] tabular-nums">
+            {formatEUR(active.interestAnnual)}
+          </strong>
+        </div>
+        <div>
+          <span className="text-[#64748B] block">Deuda pendiente</span>
+          <strong className="font-display text-[#0D9468] tabular-nums">
+            {formatEUR(active.remainingBalance)}
+          </strong>
+        </div>
       </div>
     </div>
   );
@@ -192,13 +347,12 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
   const xForMonth = (m: number) => padLeft + (m / maxMonth) * plotW;
   const yForVal = (v: number) => padTop + plotH - (v / maxVal) * plotH;
 
-  const totalPath = series
-    .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xForMonth(pt.month).toFixed(1)} ${yForVal(pt.totalBalance).toFixed(1)}`)
-    .join(' ');
-
-  const contributedPath = series
-    .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xForMonth(pt.month).toFixed(1)} ${yForVal(pt.totalContributed).toFixed(1)}`)
-    .join(' ');
+  const totalPath = buildSmoothCurve(
+    series.map((pt) => ({ x: xForMonth(pt.month), y: yForVal(pt.totalBalance) }))
+  );
+  const contributedPath = buildSmoothCurve(
+    series.map((pt) => ({ x: xForMonth(pt.month), y: yForVal(pt.totalContributed) }))
+  );
 
   const areaPath = `${totalPath} L ${xForMonth(series[series.length - 1].month).toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${xForMonth(0).toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`;
 
@@ -211,10 +365,7 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
   const activeIndex = hoveredIdx !== null ? hoveredIdx : series.length - 1;
   const activePoint = series[activeIndex] ?? series[series.length - 1];
 
-  const updateHoverFromClientX = (
-    svgEl: SVGSVGElement,
-    clientX: number
-  ) => {
+  const updateHoverFromClientX = (svgEl: SVGSVGElement, clientX: number) => {
     const rect = svgEl.getBoundingClientRect();
     if (rect.width <= 0) return;
     const relX = ((clientX - rect.left) / rect.width) * width;
@@ -225,59 +376,52 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
     setHoveredIdx(idx === -1 ? series.length - 1 : idx);
   };
 
-  const handlePointerMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    updateHoverFromClientX(e.currentTarget, e.clientX);
-  };
-
-  const handleTouchMove = (e: React.TouchEvent<SVGSVGElement>) => {
-    if (e.touches.length > 0) {
-      updateHoverFromClientX(e.currentTarget, e.touches[0].clientX);
-    }
-  };
-
   const yTicks = [0, 0.25, 0.5, 0.75, 1];
   const xLabelStep = Math.max(1, Math.floor(maxMonth / 5));
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#F7F8FA] border border-[#E4E7EC] px-4 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-4 text-[#475467]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F6F9F8] px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-[#52606D]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2 w-2 rounded-xs bg-[#0C7A59]" />
+            <span className="inline-block h-2 w-2 rounded-full bg-[#0D9468]" />
             Saldo proyectado
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-3.5 bg-[#0C192C]" />
+            <span className="inline-block h-0.5 w-3.5 bg-[#475569]" />
             Aportaciones propias
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#B54708]" />
+            <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#D97706]" />
             Objetivo ({formatEUR(targetAmount)})
           </span>
         </div>
-        <div className="font-mono tabular-nums text-[#0C192C]">
+        <div className="font-display tabular-nums text-[#0F172A]">
           Mes {activePoint.month} ({activePoint.label}):{' '}
-          <span className="font-semibold text-[#0C7A59]">
+          <span className="font-bold text-[#0D9468]">
             {formatEUR(activePoint.totalBalance)}
-          </span>{' '}
-          · Intereses: {formatEUR(activePoint.interestEarned)}
+          </span>
         </div>
       </div>
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="w-full h-auto cursor-crosshair select-none touch-pan-y"
-        onMouseMove={handlePointerMove}
-        onTouchStart={handleTouchMove}
-        onTouchMove={handleTouchMove}
+        onMouseMove={(e) => updateHoverFromClientX(e.currentTarget, e.clientX)}
+        onTouchStart={(e) => {
+          if (e.touches.length > 0) updateHoverFromClientX(e.currentTarget, e.touches[0].clientX);
+        }}
+        onTouchMove={(e) => {
+          if (e.touches.length > 0) updateHoverFromClientX(e.currentTarget, e.touches[0].clientX);
+        }}
         onMouseLeave={() => setHoveredIdx(null)}
         role="img"
         aria-label="Evolución del ahorro acumulado frente al objetivo"
       >
         <defs>
           <linearGradient id="savingsAreaFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0C7A59" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#0C7A59" stopOpacity="0.01" />
+            <stop offset="0%" stopColor="#0D9468" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#0D9468" stopOpacity="0.01" />
           </linearGradient>
         </defs>
 
@@ -291,15 +435,13 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
                 x2={width - padRight}
                 y1={y}
                 y2={y}
-                stroke="#EAECF0"
-                strokeWidth={tick === 0 ? 1 : 0.75}
-                strokeDasharray={tick === 0 ? undefined : '2 3'}
+                stroke="#EEF3F1"
               />
               <text
                 x={padLeft - 8}
                 y={y + 3.5}
                 textAnchor="end"
-                className="fill-[#98A2B3] text-[10px] font-mono"
+                className="fill-[#94A3B8] text-[10px]"
               >
                 {formatCompactEUR(val)}
               </text>
@@ -307,27 +449,25 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
           );
         })}
 
-        {/* Línea objetivo */}
         {targetAmount > 0 && targetY >= padTop && targetY <= padTop + plotH && (
           <line
             x1={padLeft}
             x2={width - padRight}
             y1={targetY}
             y2={targetY}
-            stroke="#B54708"
-            strokeWidth={1.25}
+            stroke="#D97706"
+            strokeWidth={1.5}
             strokeDasharray="4 4"
           />
         )}
 
-        {/* Fecha objetivo seleccionada */}
         {selectedX !== null && (
           <line
             x1={selectedX}
             x2={selectedX}
             y1={padTop}
             y2={padTop + plotH}
-            stroke="#98A2B3"
+            stroke="#94A3B8"
             strokeWidth={1}
             strokeDasharray="2 3"
           />
@@ -337,46 +477,43 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
         <path
           d={contributedPath}
           fill="none"
-          stroke="#0C192C"
+          stroke="#475569"
           strokeWidth={1.5}
           strokeDasharray="4 3"
         />
         <path
           d={totalPath}
           fill="none"
-          stroke="#0C7A59"
-          strokeWidth={2.25}
+          stroke="#0D9468"
+          strokeWidth={2.5}
           strokeLinecap="round"
-          strokeLinejoin="round"
         />
 
-        {/* Marcador activo */}
         <line
           x1={xForMonth(activePoint.month)}
           x2={xForMonth(activePoint.month)}
           y1={padTop}
           y2={padTop + plotH}
-          stroke="#D0D5DD"
+          stroke="#CBD5E1"
           strokeWidth={1}
         />
         <circle
           cx={xForMonth(activePoint.month)}
           cy={yForVal(activePoint.totalBalance)}
-          r={4}
-          fill="#0C7A59"
+          r={4.5}
+          fill="#0D9468"
           stroke="#FFFFFF"
           strokeWidth={2}
         />
         <circle
           cx={xForMonth(activePoint.month)}
           cy={yForVal(activePoint.totalContributed)}
-          r={3}
-          fill="#0C192C"
+          r={3.5}
+          fill="#475569"
           stroke="#FFFFFF"
           strokeWidth={1.5}
         />
 
-        {/* Etiquetas eje X */}
         {series
           .filter(
             (pt) =>
@@ -391,7 +528,7 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
               x={xForMonth(pt.month)}
               y={height - 10}
               textAnchor="middle"
-              className="fill-[#667085] text-[10px] font-mono"
+              className="fill-[#64748B] text-[10px]"
             >
               M{pt.month}
             </text>
@@ -413,9 +550,9 @@ interface PurchaseCostsBreakdownChartProps {
 }
 
 const SEGMENT_BAR_COLORS: Record<CostBreakdownSegment['tone'], string> = {
-  navy: 'bg-[#0C192C]',
-  emerald: 'bg-[#0C7A59]',
-  slate: 'bg-[#667085]',
+  navy: 'bg-[#0F172A]',
+  emerald: 'bg-[#0D9468]',
+  slate: 'bg-[#64748B]',
   muted: 'bg-[#CBD5E1]',
 };
 
@@ -433,7 +570,7 @@ export const PurchaseCostsBreakdownChart: React.FC<PurchaseCostsBreakdownChartPr
   return (
     <div className="space-y-4">
       <div
-        className="h-2.5 w-full overflow-hidden rounded-full bg-[#EAECF0] flex"
+        className="h-2.5 w-full overflow-hidden rounded-full bg-[#EEF3F1] flex"
         role="img"
         aria-label="Distribución proporcional de impuestos y gastos de compraventa"
       >
@@ -455,18 +592,18 @@ export const PurchaseCostsBreakdownChart: React.FC<PurchaseCostsBreakdownChartPr
           return (
             <div key={seg.label} className="space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="inline-flex items-center gap-2 text-[#344054] font-medium">
+                <span className="inline-flex items-center gap-2 text-[#334155] font-medium">
                   <span
-                    className={`inline-block h-2 w-2 rounded-xs shrink-0 ${SEGMENT_BAR_COLORS[seg.tone]}`}
+                    className={`inline-block h-2 w-2 rounded-full shrink-0 ${SEGMENT_BAR_COLORS[seg.tone]}`}
                   />
                   {seg.label}
                 </span>
-                <span className="font-mono tabular-nums text-[#0C192C] whitespace-nowrap">
+                <span className="font-display font-semibold tabular-nums text-[#0F172A] whitespace-nowrap">
                   {formatEUR(seg.amount)}{' '}
-                  <span className="text-[#98A2B3]">({pct.toFixed(1)} %)</span>
+                  <span className="text-[#94A3B8] font-normal">({pct.toFixed(1)} %)</span>
                 </span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-[#EAECF0] overflow-hidden">
+              <div className="h-1.5 w-full rounded-full bg-[#EEF3F1] overflow-hidden">
                 <div
                   className={`h-full rounded-full ${SEGMENT_BAR_COLORS[seg.tone]}`}
                   style={{ width: `${Math.min(100, Math.max(2, pct))}%` }}
@@ -479,4 +616,3 @@ export const PurchaseCostsBreakdownChart: React.FC<PurchaseCostsBreakdownChartPr
     </div>
   );
 };
-

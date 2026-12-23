@@ -230,12 +230,16 @@ export const ALL_SEO_ROUTES: SeoRouteKey[] = Object.keys(
   ROUTE_SEO_META
 ) as SeoRouteKey[];
 
-const PATH_TO_ROUTE: Record<string, SeoRouteKey> = Object.values(
-  ROUTE_SEO_META
-).reduce<Record<string, SeoRouteKey>>((acc, item) => {
-  acc[item.path] = item.route;
-  return acc;
-}, {});
+const PATH_TO_ROUTE: Record<string, SeoRouteKey> = {
+  ...Object.values(ROUTE_SEO_META).reduce<Record<string, SeoRouteKey>>(
+    (acc, item) => {
+      acc[item.path] = item.route;
+      return acc;
+    },
+    {}
+  ),
+  '/resumen': 'resumen',
+};
 
 const LEGACY_HASH_TO_ROUTE: Record<string, SeoRouteKey> = {
   inicio: 'inicio',

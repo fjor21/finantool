@@ -115,7 +115,7 @@
         },
         "propertyPrice": {
           "type": "number",
-          "description": "Precio de compra de la vivienda en EUR (> 0 y <= 10.000.000)."
+          "description": "Precio de compra de la vivienda en EUR (> 0 y <= 100.000.000 en reglas preparadas; 10.000.000 actualmente desplegado)."
         },
         "downPaymentAvailable": {
           "type": "number",
@@ -250,19 +250,19 @@
         },
         "monthlyNetHouseholdIncome": {
           "type": "number",
-          "description": "Ingresos netos mensuales del hogar en EUR (> 0 y <= 1.000.000)."
+          "description": "Ingresos netos mensuales del hogar en EUR (> 0 y <= 5.000.000 en reglas preparadas; 1.000.000 desplegado)."
         },
         "currentSavings": {
           "type": "number",
-          "description": "Ahorros actuales disponibles en EUR (0 - 50.000.000)."
+          "description": "Ahorros actuales disponibles en EUR (0 - 250.000.000 en reglas preparadas; 50.000.000 desplegado)."
         },
         "monthlyHabitualExpenses": {
           "type": "number",
-          "description": "Gastos mensuales habituales en EUR (0 - 1.000.000)."
+          "description": "Gastos mensuales habituales en EUR (0 - 5.000.000 en reglas preparadas; 1.000.000 desplegado)."
         },
         "plannedMonthlySavings": {
           "type": "number",
-          "description": "Ahorro mensual previsto en EUR (0 - 1.000.000)."
+          "description": "Ahorro mensual previsto en EUR (0 - 5.000.000 en reglas preparadas; 1.000.000 desplegado)."
         },
         "buyersCount": {
           "type": "integer",
@@ -276,7 +276,7 @@
         },
         "targetPropertyPrice": {
           "type": "number",
-          "description": "Precio aproximado objetivo de la vivienda en EUR (10.000 - 10.000.000)."
+          "description": "Precio aproximado objetivo de la vivienda en EUR (10.000 - 100.000.000 en reglas preparadas; 10.000.000 desplegado)."
         },
         "propertyType": {
           "type": "string",
@@ -318,23 +318,23 @@
         },
         "notaryFee": {
           "type": "number",
-          "description": "Gasto estimado de notaría en EUR (0 - 200.000)."
+          "description": "Gasto estimado de notaría en EUR (0 - 1.000.000 en reglas preparadas; 200.000 desplegado)."
         },
         "registryFee": {
           "type": "number",
-          "description": "Gasto estimado de registro en EUR (0 - 200.000)."
+          "description": "Gasto estimado de registro en EUR (0 - 1.000.000 en reglas preparadas; 200.000 desplegado)."
         },
         "agencyFee": {
           "type": "number",
-          "description": "Gasto estimado de gestoría en EUR (0 - 200.000)."
+          "description": "Gasto estimado de gestoría en EUR (0 - 1.000.000 en reglas preparadas; 200.000 desplegado)."
         },
         "appraisalFee": {
           "type": "number",
-          "description": "Gasto estimado de tasación en EUR (0 - 200.000)."
+          "description": "Gasto estimado de tasación en EUR (0 - 1.000.000 en reglas preparadas; 200.000 desplegado)."
         },
         "otherFees": {
           "type": "number",
-          "description": "Otros gastos estimados de compraventa en EUR (0 - 200.000)."
+          "description": "Otros gastos estimados de compraventa en EUR (0 - 1.000.000 en reglas preparadas; 200.000 desplegado)."
         },
         "completedTaskIds": {
           "type": "array",
@@ -411,7 +411,7 @@
         },
         "amountEur": {
           "type": "number",
-          "description": "Ahorro acumulado registrado en EUR (0 - 50.000.000)."
+          "description": "Ahorro acumulado registrado en EUR (0 - 250.000.000 en reglas preparadas; 50.000.000 desplegado)."
         },
         "note": {
           "type": "string",
