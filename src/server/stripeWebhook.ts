@@ -536,6 +536,8 @@ export async function processStripeWebhookEvent(
         }
 
         const subId = extractId(session.subscription);
+        const resolvedCustomerId =
+          customerId ?? extractCustomerId(prefetchedSubscription?.customer);
         const existingKit = Boolean(userSnap.data.hasPurchasedKit);
         const subStatus: ServerSubscriptionStatus = prefetchedSubscription
           ? normalizeStripeSubscriptionStatus(prefetchedSubscription.status)
@@ -547,7 +549,7 @@ export async function processStripeWebhookEvent(
         const nextPlan: ServerPlanId = isSubActive ? 'premium' : 'free';
 
         await ctx.updateUserProfile(userSnap.uid, {
-          ...buildModeCustomerPatch(customerId, userSnap.data, expectedMode),
+          ...buildModeCustomerPatch(resolvedCustomerId, userSnap.data, expectedMode),
           stripeSubscriptionId:
             subId ?? userSnap.data.stripeSubscriptionId ?? null,
           subscriptionStatus: subStatus,
@@ -826,6 +828,7 @@ export async function processStripeWebhookEvent(
 
         const existingPlan = getCurrentPlanFromUser(userSnap.data);
         await ctx.updateUserProfile(userSnap.uid, {
+          ...buildModeCustomerPatch(customerId, userSnap.data, expectedMode),
           hasPurchasedKit: false,
           lastKitEventAt: event.created,
           entitlements: computeEntitlementFlags(existingPlan, false),

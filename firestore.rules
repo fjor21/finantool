@@ -123,6 +123,96 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPersonalFinanceWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'profile',
+          'transactions',
+          'goals',
+          'snapshots',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'profile',
+          'transactions',
+          'goals',
+          'snapshots',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.profile is map
+        && data.profile.size() <= 40
+        && data.transactions is list
+        && data.transactions.size() <= 500
+        && data.goals is list
+        && data.goals.size() <= 30
+        && data.snapshots is list
+        && data.snapshots.size() <= 120
+        && data.clientUpdatedAt is string
+        && data.clientUpdatedAt.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHomebuyerWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'buyer',
+          'activeProperty',
+          'savedProperties',
+          'bankOffers',
+          'completedTaskIds',
+          'stageNotes',
+          'earlyRepaymentAmount',
+          'earlyRepaymentAtYear',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'buyer',
+          'activeProperty',
+          'savedProperties',
+          'bankOffers',
+          'completedTaskIds',
+          'stageNotes',
+          'earlyRepaymentAmount',
+          'earlyRepaymentAtYear',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.buyer is map
+        && data.buyer.size() <= 20
+        && data.activeProperty is map
+        && data.activeProperty.size() <= 30
+        && data.savedProperties is list
+        && data.savedProperties.size() <= 12
+        && data.bankOffers is list
+        && data.bankOffers.size() <= 8
+        && data.completedTaskIds is list
+        && data.completedTaskIds.size() <= 60
+        && data.stageNotes is map
+        && data.stageNotes.size() <= 20
+        && data.earlyRepaymentAmount is number
+        && data.earlyRepaymentAmount >= 0
+        && data.earlyRepaymentAmount <= 10000000
+        && data.earlyRepaymentAtYear is number
+        && data.earlyRepaymentAtYear >= 1
+        && data.earlyRepaymentAtYear <= 40
+        && data.clientUpdatedAt is string
+        && data.clientUpdatedAt.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
     function isValidPurchasePlan(data, userId, planId) {
       return data.keys().hasAll([
           'id',
@@ -456,6 +546,82 @@ service cloud.firestore {
           && incoming().uid == existing().uid
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['checkedIds', 'updatedAt'])
+          && hasServerPurchasedKit(userId);
+
+        allow delete: if false;
+      }
+
+      match /personalFinance/{docId} {
+        allow get: if isValidId(userId)
+          && docId == 'workspace'
+          && isOwner(userId)
+          && isVerifiedUser()
+          && hasActiveServerPremium(userId);
+        allow list: if false;
+
+        allow create: if isValidId(userId)
+          && docId == 'workspace'
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidPersonalFinanceWorkspace(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && hasActiveServerPremium(userId);
+
+        allow update: if isValidId(userId)
+          && docId == 'workspace'
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidPersonalFinanceWorkspace(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'profile',
+            'transactions',
+            'goals',
+            'snapshots',
+            'clientUpdatedAt',
+            'updatedAt'
+          ])
+          && hasActiveServerPremium(userId);
+
+        allow delete: if false;
+      }
+
+      match /homebuyerWorkspace/{docId} {
+        allow get: if isValidId(userId)
+          && docId == 'default'
+          && isOwner(userId)
+          && isVerifiedUser()
+          && hasServerPurchasedKit(userId);
+        allow list: if false;
+
+        allow create: if isValidId(userId)
+          && docId == 'default'
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidHomebuyerWorkspace(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && hasServerPurchasedKit(userId);
+
+        allow update: if isValidId(userId)
+          && docId == 'default'
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidHomebuyerWorkspace(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'buyer',
+            'activeProperty',
+            'savedProperties',
+            'bankOffers',
+            'completedTaskIds',
+            'stageNotes',
+            'earlyRepaymentAmount',
+            'earlyRepaymentAtYear',
+            'clientUpdatedAt',
+            'updatedAt'
+          ])
           && hasServerPurchasedKit(userId);
 
         allow delete: if false;

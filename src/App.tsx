@@ -31,6 +31,7 @@ import { ComparatorPage } from './pages/ComparatorPage';
 import { HomebuyerKitPage } from './pages/HomebuyerKitPage';
 import { PurchasePlanPage } from './pages/PurchasePlanPage';
 import { PricingPage } from './pages/PricingPage';
+import { PremiumFinancePage } from './pages/PremiumFinancePage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsOfUsePage } from './pages/TermsOfUsePage';
 
@@ -38,6 +39,7 @@ const SIDEBAR_STORAGE_KEY = 'finantool_sidebar_collapsed_v1';
 
 const VALID_ROUTES = new Set<AppRoute>([
   'inicio',
+  'finanzas',
   'plan',
   'resumen',
   'hipoteca',
@@ -391,6 +393,13 @@ function AppShell() {
               onDownloadPdf={handleDownloadPdf}
               user={user}
               onOpenAuth={openAuthModal}
+            />
+          )}
+          {route === 'finanzas' && (
+            <PremiumFinancePage
+              onNavigate={navigateTo}
+              onOpenAuth={openAuthModal}
+              onRequireAuth={handleRequireAuthForProduct}
             />
           )}
           {route === 'plan' && (

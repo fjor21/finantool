@@ -13,6 +13,7 @@ import {
   ReceiptText,
   Scale,
   User as UserIcon,
+  Wallet,
   X,
 } from 'lucide-react';
 import { AppRoute } from '../utils/finance';
@@ -29,26 +30,28 @@ export interface SidebarNavItem {
 
 export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
   { route: 'inicio', label: 'Inicio', icon: LayoutDashboard, group: 'primary' },
+  { route: 'finanzas', label: 'Finanzas Premium', icon: Wallet, group: 'primary' },
   { route: 'hipoteca', label: 'Hipoteca', icon: Home, group: 'primary' },
   { route: 'gastos', label: 'Gastos', icon: ReceiptText, group: 'primary' },
   { route: 'ahorro', label: 'Ahorro', icon: PiggyBank, group: 'primary' },
   { route: 'resumen', label: 'Informes', icon: FileBarChart2, group: 'primary' },
-  { route: 'precios', label: 'Premium', icon: BadgeCheck, group: 'primary' },
+  { route: 'precios', label: 'Planes y precios', icon: BadgeCheck, group: 'primary' },
   { route: 'plan', label: 'Mi plan', icon: Compass, group: 'tools' },
   { route: 'comparador', label: 'Comparador', icon: Scale, group: 'tools' },
-  { route: 'kit', label: 'Kit de compra', icon: FolderCheck, group: 'tools' },
+  { route: 'kit', label: 'Homebuyer Kit', icon: FolderCheck, group: 'tools' },
 ];
 
 export const ROUTE_TITLES: Record<AppRoute, { title: string; section: string }> = {
   inicio: { title: 'Panel financiero', section: 'Inicio' },
+  finanzas: { title: 'Suite Finanzas Premium', section: 'Finanzas Premium' },
   hipoteca: { title: 'Calculadora hipotecaria', section: 'Hipoteca' },
   gastos: { title: 'Gastos de compraventa', section: 'Gastos' },
   ahorro: { title: 'Simulador de ahorro', section: 'Ahorro' },
   resumen: { title: 'Informes y resumen', section: 'Informes' },
-  precios: { title: 'Planes y facturación', section: 'Premium' },
+  precios: { title: 'Planes y facturación', section: 'Planes y precios' },
   plan: { title: 'Mi plan de compra', section: 'Herramientas' },
   comparador: { title: 'Comparador de viviendas', section: 'Herramientas' },
-  kit: { title: 'Kit de compra', section: 'Herramientas' },
+  kit: { title: 'Homebuyer Kit', section: 'Herramientas' },
   privacidad: { title: 'Política de privacidad', section: 'Legal' },
   terminos: { title: 'Términos de uso', section: 'Legal' },
 };

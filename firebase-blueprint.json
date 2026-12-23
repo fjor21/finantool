@@ -423,6 +423,52 @@
         }
       },
       "required": ["id", "uid", "planId", "monthLabel", "amountEur", "note", "recordedAt"]
+    },
+    "PersonalFinanceWorkspace": {
+      "title": "PersonalFinanceWorkspace",
+      "description": "Espacio privado de finanzas personales del usuario Premium (perfil real, movimientos, objetivos y snapshots).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "profile": { "type": "object" },
+        "transactions": { "type": "array", "maxItems": 500 },
+        "goals": { "type": "array", "maxItems": 30 },
+        "snapshots": { "type": "array", "maxItems": 120 },
+        "clientUpdatedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "profile", "transactions", "goals", "snapshots", "clientUpdatedAt", "updatedAt"]
+    },
+    "HomebuyerWorkspace": {
+      "title": "HomebuyerWorkspace",
+      "description": "Espacio privado del Homebuyer Kit (inmueble activo, comparador, ofertas bancarias, checklist de 9 etapas y notas).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyer": { "type": "object" },
+        "activeProperty": { "type": "object" },
+        "savedProperties": { "type": "array", "maxItems": 12 },
+        "bankOffers": { "type": "array", "maxItems": 8 },
+        "completedTaskIds": { "type": "array", "maxItems": 60 },
+        "stageNotes": { "type": "object" },
+        "earlyRepaymentAmount": { "type": "number" },
+        "earlyRepaymentAtYear": { "type": "number" },
+        "clientUpdatedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "buyer",
+        "activeProperty",
+        "savedProperties",
+        "bankOffers",
+        "completedTaskIds",
+        "stageNotes",
+        "earlyRepaymentAmount",
+        "earlyRepaymentAtYear",
+        "clientUpdatedAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -437,6 +483,14 @@
     "/users/{userId}/kitProgress/{progressId}": {
       "schema": { "$ref": "#/entities/KitProgress" },
       "description": "Progreso guardado de checklists del Kit de Compra."
+    },
+    "/users/{userId}/personalFinance/{docId}": {
+      "schema": { "$ref": "#/entities/PersonalFinanceWorkspace" },
+      "description": "Espacio sincronizado de Finanzas Personales Premium (documento 'workspace')."
+    },
+    "/users/{userId}/homebuyerWorkspace/{docId}": {
+      "schema": { "$ref": "#/entities/HomebuyerWorkspace" },
+      "description": "Espacio sincronizado del Homebuyer Kit (documento 'default')."
     },
     "/users/{userId}/purchasePlans/{planId}": {
       "schema": { "$ref": "#/entities/PurchasePlan" },

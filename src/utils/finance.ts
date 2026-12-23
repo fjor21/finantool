@@ -1,5 +1,6 @@
 export type AppRoute =
   | 'inicio'
+  | 'finanzas'
   | 'plan'
   | 'resumen'
   | 'hipoteca'

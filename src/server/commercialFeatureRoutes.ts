@@ -11,6 +11,14 @@ import {
   readUserEntitlementsFromFirestore,
   type ServerAccountEntitlements,
 } from './firebaseAdmin.ts';
+import {
+  KIT_DOCUMENT_DEFAULT_DAILY_LIMIT,
+  KitDocumentQuotaTracker,
+  KitDocumentValidationError,
+  analyzeKitDocumentWithGemini,
+  validateAndNormalizeKitDocumentInput,
+  type KitDocumentAnalyzeFn,
+} from './kitDocumentAnalyzer.ts';
 
 export interface KitChecklistItem {
   id: string;
@@ -1107,6 +1115,9 @@ function buildScenariosCsvServer(records: SavedScenarioPayload[]): string {
 export interface KitRouterDeps {
   verifyToken?: VerifyIdTokenFn;
   readEntitlements?: (uid: string) => Promise<ServerAccountEntitlements>;
+  analyzeDocumentFn?: KitDocumentAnalyzeFn;
+  documentDailyLimit?: number;
+  nowMs?: () => number;
 }
 
 export interface ComparatorRouterDeps {
@@ -1119,6 +1130,12 @@ export function createKitRouter(deps: KitRouterDeps = {}): Router {
   const authMiddleware = createFirebaseAuthMiddleware(deps.verifyToken);
   const readEntitlements =
     deps.readEntitlements ?? readUserEntitlementsFromFirestore;
+  const analyzeDocumentFn =
+    deps.analyzeDocumentFn ?? analyzeKitDocumentWithGemini;
+  const documentDailyLimit =
+    deps.documentDailyLimit ?? KIT_DOCUMENT_DEFAULT_DAILY_LIMIT;
+  const nowMs = deps.nowMs ?? (() => Date.now());
+  const quotaTracker = new KitDocumentQuotaTracker();
 
   router.get(
     '/content',
@@ -1244,6 +1261,77 @@ export function createKitRouter(deps: KitRouterDeps = {}): Router {
         res.status(500).json({
           error: 'No se pudo generar la descarga del Kit de compra.',
           code: 'KIT_DOWNLOAD_ERROR',
+        });
+      }
+    }
+  );
+
+  router.post(
+    '/analyze-document',
+    express.json({ limit: '6mb' }),
+    authMiddleware,
+    requireEmailVerified,
+    async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+      const uid = req.auth?.uid;
+      if (!uid) {
+        res.status(401).json({ error: 'Autenticación requerida.', code: 'AUTH_REQUIRED' });
+        return;
+      }
+
+      try {
+        const account = await readEntitlements(uid);
+        if (!account.entitlements.homebuyerKit) {
+          res.status(403).json({
+            error:
+              'El analizador documental con IA forma parte exclusiva del Homebuyer Kit (29 € pago único). La suscripción Premium no incluye este producto independiente.',
+            code: 'KIT_PURCHASE_REQUIRED',
+          });
+          return;
+        }
+
+        const normalizedInput = validateAndNormalizeKitDocumentInput(req.body);
+        const quota = quotaTracker.checkAndConsume(uid, documentDailyLimit, nowMs());
+        if (!quota.allowed) {
+          res.status(429).json({
+            error: quota.message,
+            code: quota.code,
+            quota: {
+              usedToday: quota.used,
+              dailyLimit: quota.limit,
+              remainingToday: Math.max(0, quota.limit - quota.used),
+            },
+          });
+          return;
+        }
+
+        const analysis = await analyzeDocumentFn(normalizedInput);
+        res.status(200).json({
+          analysis,
+          quota: {
+            usedToday: quota.used,
+            dailyLimit: quota.limit,
+            remainingToday: Math.max(0, quota.limit - quota.used),
+          },
+        });
+      } catch (error) {
+        if (error instanceof KitDocumentValidationError) {
+          res.status(error.httpStatus).json({
+            error: error.message,
+            code: error.code,
+          });
+          return;
+        }
+        const fsErr = classifyFirestoreServerError(error);
+        if (fsErr.isPermissionOrAdcError) {
+          res.status(503).json({
+            error: 'El backend no dispone de permisos IAM suficientes sobre Firestore.',
+            code: fsErr.code,
+          });
+          return;
+        }
+        res.status(500).json({
+          error: 'No se pudo completar el análisis del documento.',
+          code: 'KIT_DOCUMENT_ANALYZE_ERROR',
         });
       }
     }

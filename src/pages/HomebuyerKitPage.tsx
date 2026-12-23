@@ -1,46 +1,58 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { type User } from 'firebase/auth';
 import {
   AlertCircle,
-  ArrowRight,
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
   CheckSquare,
   Cloud,
   CloudOff,
-  Download,
+  FileCheck2,
   FileDown,
+  FileSearch,
   FileSpreadsheet,
   FileText,
+  Home,
   Loader2,
-  RefreshCw,
-  RotateCcw,
+  Plus,
+  Scale,
+  ShieldCheck,
   Square,
+  Trash2,
+  Upload,
 } from 'lucide-react';
 import {
-  saveKitProgressInCloud,
-  syncKitProgressFromCloud,
-} from '../lib/firestoreSync';
-import {
   BillingApiError,
+  analyzeKitDocument,
   downloadProtectedKitFile,
-  fetchProtectedKitContent,
-  type KitChecklistSectionDto,
+  type KitDocumentAnalysisDto,
+  type KitDocumentTypeDto,
 } from '../lib/billingApi';
 import { FinanToolPersistedState } from '../hooks/useFinanToolState';
+import { useHomebuyerWorkspace } from '../hooks/useHomebuyerWorkspace';
 import {
+  AUTONOMOUS_COMMUNITIES,
   AppRoute,
-  calculateMortgageAffordability,
-  calculatePurchaseCosts,
-  calculateSavingsSimulation,
+  AutonomousCommunity,
   formatEUR,
-  formatMonthsDuration,
-  formatNumberES,
   formatPercentES,
 } from '../utils/finance';
+import { SavedScenarioRecord } from '../utils/scenarios';
 import {
-  MAX_COMPARED_PROPERTIES,
-  SavedScenarioRecord,
-  calculatePropertyScenario,
-} from '../utils/scenarios';
+  HOMEBUYER_9_STAGES,
+  TOTAL_9_STAGE_TASKS,
+  analyzePropertyPurchase,
+  evaluatePurchaseViability,
+  simulateAdvancedMortgage,
+  simulateEarlyRepayment,
+  simulateRateStressTest,
+  type BankMortgageOffer,
+  type BuyerProfileType,
+  type MortgageModality,
+  type PropertyCondition,
+} from '../utils/homebuyerKitEngine';
+import { exportHomebuyerFinalReportPdf } from '../utils/homebuyerReportPdf';
 
 interface HomebuyerKitPageProps {
   state: FinanToolPersistedState;
@@ -52,342 +64,278 @@ interface HomebuyerKitPageProps {
   onOpenAuth?: () => void;
 }
 
-const KIT_CHECKLIST_STORAGE_KEY = 'finantool_kit_checklists_v1';
+type KitTab =
+  | 'analyzer'
+  | 'mortgage'
+  | 'comparator'
+  | 'checklist'
+  | 'documents'
+  | 'report';
 
-function loadCheckedIds(): Record<string, boolean> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(KIT_CHECKLIST_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
+const TAB_ITEMS: Array<{ id: KitTab; label: string }> = [
+  { id: 'analyzer', label: 'Analizador y Viabilidad' },
+  { id: 'mortgage', label: 'Simulador Hipotecario' },
+  { id: 'comparator', label: 'Comparador de Viviendas' },
+  { id: 'checklist', label: 'Checklist 9 Etapas' },
+  { id: 'documents', label: 'Analizador Documental IA' },
+  { id: 'report', label: 'Informe Final y Descargas' },
+];
 
-function computeComparisonRows(comparedScenarios: SavedScenarioRecord[]) {
-  const filled = comparedScenarios
-    .slice(0, MAX_COMPARED_PROPERTIES)
-    .map((rec) => {
-      const calc = calculatePropertyScenario(rec.input);
-      return {
-        label: rec.input.name,
-        propertyPrice: rec.input.propertyPrice as number | null,
-        downPayment: rec.input.downPaymentAvailable as number | null,
-        expenses: calc.estimatedExpenses as number | null,
-        loanAmount: calc.loanAmount as number | null,
-        monthlyPayment: calc.monthlyPayment as number | null,
-        totalCost: calc.totalEstimatedCost as number | null,
-        isBlank: false,
-      };
-    });
-
-  while (filled.length < MAX_COMPARED_PROPERTIES) {
-    filled.push({
-      label: `Vivienda ${filled.length + 1} (por rellenar)`,
-      propertyPrice: null,
-      downPayment: null,
-      expenses: null,
-      loanAmount: null,
-      monthlyPayment: null,
-      totalCost: null,
-      isBlank: true,
-    });
-  }
-
-  return filled;
-}
-
-function computePurchaseBudgetRows(state: FinanToolPersistedState) {
-  const costs = calculatePurchaseCosts(state.purchaseCosts);
-  const mortgageForBudget = calculateMortgageAffordability({
-    ...state.mortgage,
-    propertyPrice: state.purchaseCosts.propertyPrice,
-  });
-  const totalCashForBudget =
-    mortgageForBudget.requiredDownPayment + costs.totalPurchaseCosts;
-
-  return [
-    {
-      concept: 'Precio de compraventa de la vivienda',
-      category: 'Inmueble' as const,
-      estimatedEur: state.purchaseCosts.propertyPrice,
-      notes: `${
-        state.purchaseCosts.propertyType === 'second-hand'
-          ? 'Segunda mano'
-          : 'Obra nueva'
-      } · ${state.purchaseCosts.community}`,
-    },
-    {
-      concept: costs.primaryTaxLabel,
-      category: 'Impuestos' as const,
-      estimatedEur: costs.primaryTaxAmount,
-      notes:
-        'Supuesto fiscal configurable según comunidad autónoma y bonificaciones.',
-    },
-    ...(costs.secondaryTaxLabel
-      ? [
-          {
-            concept: costs.secondaryTaxLabel,
-            category: 'Impuestos' as const,
-            estimatedEur: costs.secondaryTaxAmount,
-            notes: 'Aplicable en obra nueva sobre escritura.',
-          },
-        ]
-      : []),
-    {
-      concept: 'Notaría',
-      category: 'Aranceles y gestión' as const,
-      estimatedEur: state.purchaseCosts.notaryFee,
-      notes: 'Arancel orientativo de escritura de compraventa.',
-    },
-    {
-      concept: 'Registro de la Propiedad',
-      category: 'Aranceles y gestión' as const,
-      estimatedEur: state.purchaseCosts.registryFee,
-      notes: 'Inscripción de titularidad.',
-    },
-    {
-      concept: 'Tasación homologada',
-      category: 'Aranceles y gestión' as const,
-      estimatedEur: state.purchaseCosts.appraisalFee,
-      notes: 'Exigida por la entidad si solicitas hipoteca.',
-    },
-    {
-      concept: 'Gestoría y tramitación',
-      category: 'Aranceles y gestión' as const,
-      estimatedEur: state.purchaseCosts.agencyFee,
-      notes: 'Liquidación de impuestos e inscripción.',
-    },
-    {
-      concept: 'Otros gastos iniciales (mudanza / altas / pequeños ajustes)',
-      category: 'Aranceles y gestión' as const,
-      estimatedEur: state.purchaseCosts.otherFees,
-      notes: 'Partida editable para no quedar sin margen.',
-    },
-    {
-      concept: `Financiación hipotecaria estimada (${formatPercentES(
-        state.mortgage.financingPercentage,
-        state.mortgage.financingPercentage % 1 === 0 ? 0 : 2
-      )})`,
-      category: 'Financiación' as const,
-      estimatedEur: mortgageForBudget.loanAmount,
-      notes: `Cuota orientativa sobre este importe (${formatNumberES(
-        state.mortgage.annualInterestRate,
-        2
-      )} %, ${state.mortgage.durationYears} años): ${formatNumberES(
-        mortgageForBudget.monthlyPayment,
-        2
-      )} EUR/mes`,
-    },
-    {
-      concept: 'Entrada + Gastos totales (Liquidez necesaria)',
-      category: 'Resumen liquidez' as const,
-      estimatedEur: totalCashForBudget,
-      notes: 'Importe que debes aportar con ahorro propio antes de firmar.',
-    },
-  ];
-}
-
-function computeSavingsPlan(state: FinanToolPersistedState) {
-  const mortgage = calculateMortgageAffordability(state.mortgage);
-  const targetCash = Math.max(
-    state.savings.targetAmount,
-    mortgage.totalCashNeeded
-  );
-  const savings = calculateSavingsSimulation({
-    ...state.savings,
-    targetAmount: targetCash,
-  });
-  const current = state.savings.currentSavings;
-  const remaining = Math.max(0, targetCash - current);
-
-  const milestones = [25, 50, 75, 100].map((pct) => {
-    const amount = (targetCash * pct) / 100;
-    return {
-      percent: pct,
-      label:
-        pct === 100
-          ? '100 % · Liquidez completa (entrada + impuestos + gastos)'
-          : `${pct} % del objetivo de compra`,
-      targetBalanceEur: amount,
-      status: current >= amount ? ('Alcanzado' as const) : ('Pendiente' as const),
-    };
-  });
-
-  return {
-    targetCashNeededEur: targetCash,
-    currentSavingsEur: current,
-    remainingToSaveEur: remaining,
-    monthlySavingsEur: state.savings.monthlySavings,
-    requiredMonthlyForDateEur: savings.requiredMonthlySavingsForDate,
-    targetDate: state.savings.targetDate,
-    estimatedCompletionLabel: savings.estimatedCompletionLabel,
-    monthsToTarget: savings.monthsToTarget,
-    milestones,
-  };
+function numInput(val: string, fallback = 0): number {
+  const n = Number(val.replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
 export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
   state,
   comparedScenarios,
-  onNavigate,
   user = null,
-  authReady = true,
-  hasKitEntitlement = false,
   onOpenAuth,
 }) => {
-  const [checkedIds, setCheckedIds] =
-    useState<Record<string, boolean>>(loadCheckedIds);
-  const [sections, setSections] = useState<KitChecklistSectionDto[]>([]);
-  const [practicalRules, setPracticalRules] = useState<string[]>([]);
-  const [contentLoading, setContentLoading] = useState(true);
-  const [contentError, setContentError] = useState<string | null>(null);
-  const [downloadingFormat, setDownloadingFormat] = useState<
-    'pdf' | 'csv' | 'txt' | null
-  >(null);
+  const {
+    workspace,
+    syncState,
+    canCloudSync,
+    updateBuyer,
+    updateActiveProperty,
+    saveCurrentPropertyToComparator,
+    removeSavedProperty,
+    loadPropertyIntoAnalyzer,
+    addBankOffer,
+    removeBankOffer,
+    toggleStageTask,
+    updateStageNote,
+    updateEarlyRepayment,
+  } = useHomebuyerWorkspace();
+
+  const [activeTab, setActiveTab] = useState<KitTab>('analyzer');
+  const [savedBanner, setSavedBanner] = useState<string | null>(null);
+
+  // New bank offer form state
+  const [newOfferName, setNewOfferName] = useState('');
+  const [newOfferModality, setNewOfferModality] = useState<MortgageModality>('fixed');
+  const [newOfferFixedRate, setNewOfferFixedRate] = useState('2.85');
+  const [newOfferEuribor, setNewOfferEuribor] = useState('2.60');
+  const [newOfferSpread, setNewOfferSpread] = useState('0.55');
+  const [newOfferMixedYears, setNewOfferMixedYears] = useState('5');
+  const [newOfferYears, setNewOfferYears] = useState('30');
+  const [newOfferOpeningFee, setNewOfferOpeningFee] = useState('0');
+  const [newOfferLinkedCost, setNewOfferLinkedCost] = useState('350');
+
+  // Document analyzer state
+  const [docTypeHint, setDocTypeHint] = useState<KitDocumentTypeDto>('contrato_arras');
+  const [docPastedText, setDocPastedText] = useState('');
+  const [docFileName, setDocFileName] = useState<string | null>(null);
+  const [docMimeType, setDocMimeType] = useState<string | null>(null);
+  const [docFileBase64, setDocFileBase64] = useState<string | null>(null);
+  const [docConsent, setDocConsent] = useState(false);
+  const [docLoading, setDocLoading] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
+  const [docResult, setDocResult] = useState<KitDocumentAnalysisDto | null>(null);
+  const [docQuota, setDocQuota] = useState<{
+    usedToday: number;
+    dailyLimit: number;
+    remainingToday: number;
+  } | null>(null);
+
+  // Downloads state
+  const [downloadingFormat, setDownloadingFormat] = useState<'pdf' | 'csv' | 'txt' | null>(
+    null
+  );
   const [downloadNotice, setDownloadNotice] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
-  const [kitSyncStatus, setKitSyncStatus] = useState<
-    'local' | 'unverified' | 'syncing' | 'synced' | 'error'
-  >('local');
 
-  const checkedIdsRef = useRef<Record<string, boolean>>(checkedIds);
-  checkedIdsRef.current = checkedIds;
-  const lastKitSyncKeyRef = useRef<string | null>(null);
-
-  const loadProtectedContent = useCallback(async () => {
-    if (!user || !user.emailVerified || !hasKitEntitlement) {
-      setSections([]);
-      setPracticalRules([]);
-      setContentLoading(false);
-      return;
-    }
-
-    setContentLoading(true);
-    setContentError(null);
-    try {
-      const data = await fetchProtectedKitContent(user);
-      setSections(data.sections);
-      setPracticalRules(data.practicalRules);
-    } catch (error) {
-      const msg =
-        error instanceof BillingApiError
-          ? error.message
-          : 'No se pudo descargar el contenido del Kit desde el servidor.';
-      setContentError(msg);
-    } finally {
-      setContentLoading(false);
-    }
-  }, [user, hasKitEntitlement]);
-
-  useEffect(() => {
-    void loadProtectedContent();
-  }, [loadProtectedContent]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        KIT_CHECKLIST_STORAGE_KEY,
-        JSON.stringify(checkedIds)
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [checkedIds]);
-
-  useEffect(() => {
-    if (!authReady) return;
-    if (!user) {
-      lastKitSyncKeyRef.current = null;
-      setKitSyncStatus('local');
-      return;
-    }
-    if (!user.emailVerified) {
-      lastKitSyncKeyRef.current = null;
-      setKitSyncStatus('unverified');
-      return;
-    }
-    if (!hasKitEntitlement) {
-      lastKitSyncKeyRef.current = null;
-      setKitSyncStatus('local');
-      return;
-    }
-
-    const sessionKey = `${user.uid}:verified:kit`;
-    if (lastKitSyncKeyRef.current === sessionKey) return;
-
-    let cancelled = false;
-    lastKitSyncKeyRef.current = sessionKey;
-    setKitSyncStatus('syncing');
-
-    syncKitProgressFromCloud(user, checkedIdsRef.current)
-      .then((merged) => {
-        if (cancelled) return;
-        setCheckedIds(merged);
-        setKitSyncStatus('synced');
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        console.warn('Error sincronizando checklists del Kit:', error);
-        setKitSyncStatus('error');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, user?.uid, user?.emailVerified, authReady, hasKitEntitlement]);
-
-  const persistKitToCloud = (nextChecked: Record<string, boolean>) => {
-    if (!user || !user.emailVerified || !hasKitEntitlement) return;
-    setKitSyncStatus('syncing');
-    saveKitProgressInCloud(user, nextChecked)
-      .then(() => setKitSyncStatus('synced'))
-      .catch((error) => {
-        console.warn('Error guardando checklists en Firestore:', error);
-        setKitSyncStatus('error');
-      });
-  };
-
-  const toggleItem = (id: string) => {
-    const next = { ...checkedIdsRef.current, [id]: !checkedIdsRef.current[id] };
-    setCheckedIds(next);
-    persistKitToCloud(next);
-  };
-
-  const handleResetChecklist = () => {
-    setCheckedIds({});
-    persistKitToCloud({});
-  };
-
-  const totalChecklistItems = useMemo(
-    () => sections.reduce((acc, sec) => acc + sec.items.length, 0),
-    [sections]
+  // Derived deterministic calculations
+  const analysis = useMemo(
+    () => analyzePropertyPurchase(workspace.activeProperty, workspace.buyer),
+    [workspace.activeProperty, workspace.buyer]
   );
-  const completedChecklistItems = useMemo(
+
+  const viability = useMemo(
+    () => evaluatePurchaseViability(analysis, workspace.buyer),
+    [analysis, workspace.buyer]
+  );
+
+  const activeAnnualRate =
+    workspace.activeProperty.mortgageModality === 'variable'
+      ? workspace.activeProperty.euriborPercent +
+        workspace.activeProperty.variableSpreadPercent
+      : workspace.activeProperty.fixedRatePercent;
+
+  const stressScenarios = useMemo(
     () =>
-      sections.reduce(
-        (acc, sec) =>
-          acc + sec.items.filter((item) => Boolean(checkedIds[item.id])).length,
-        0
-      ),
-    [sections, checkedIds]
+      simulateRateStressTest({
+        loanAmount: analysis.loanAmount,
+        baseAnnualRatePercent: activeAnnualRate,
+        durationYears: workspace.activeProperty.durationYears,
+        monthlyNetIncome: workspace.buyer.monthlyNetHouseholdIncome,
+        otherMonthlyDebts: workspace.buyer.otherMonthlyDebts,
+      }),
+    [
+      analysis.loanAmount,
+      activeAnnualRate,
+      workspace.activeProperty.durationYears,
+      workspace.buyer.monthlyNetHouseholdIncome,
+      workspace.buyer.otherMonthlyDebts,
+    ]
   );
 
-  const comparisonRows = useMemo(
-    () => computeComparisonRows(comparedScenarios),
-    [comparedScenarios]
+  const earlyRepayment = useMemo(
+    () =>
+      simulateEarlyRepayment({
+        loanAmount: analysis.loanAmount,
+        annualRatePercent: activeAnnualRate,
+        durationYears: workspace.activeProperty.durationYears,
+        lumpSum: workspace.earlyRepaymentAmount,
+        atYear: workspace.earlyRepaymentAtYear,
+      }),
+    [
+      analysis.loanAmount,
+      activeAnnualRate,
+      workspace.activeProperty.durationYears,
+      workspace.earlyRepaymentAmount,
+      workspace.earlyRepaymentAtYear,
+    ]
   );
-  const budgetRows = useMemo(
-    () => computePurchaseBudgetRows(state),
-    [state]
-  );
-  const savingsPlan = useMemo(() => computeSavingsPlan(state), [state]);
 
-  const handleDownload = async (format: 'pdf' | 'csv' | 'txt') => {
+  const bankOfferSimulations = useMemo(
+    () =>
+      workspace.bankOffers.map((offer) => ({
+        offer,
+        result: simulateAdvancedMortgage({
+          loanAmount: analysis.loanAmount,
+          modality: offer.modality,
+          fixedRatePercent: offer.fixedRatePercent,
+          euriborPercent: offer.euriborPercent,
+          variableSpreadPercent: offer.variableSpreadPercent,
+          mixedFixedYears: offer.mixedFixedYears,
+          durationYears: offer.durationYears,
+          openingFeePercent: offer.openingFeePercent,
+          annualLinkedProductsCostEur: offer.annualLinkedProductsCostEur,
+        }),
+      })),
+    [workspace.bankOffers, analysis.loanAmount]
+  );
+
+  const comparedPropertiesAnalysis = useMemo(
+    () =>
+      workspace.savedProperties.map((prop) => {
+        const res = analyzePropertyPurchase(prop, workspace.buyer);
+        const viab = evaluatePurchaseViability(res, workspace.buyer);
+        return { prop, res, viab };
+      }),
+    [workspace.savedProperties, workspace.buyer]
+  );
+
+  const completedTasksCount = workspace.completedTaskIds.length;
+  const checklistPct = Math.round(
+    (completedTasksCount / Math.max(1, TOTAL_9_STAGE_TASKS)) * 100
+  );
+
+  const handleSaveToComparator = () => {
+    saveCurrentPropertyToComparator();
+    setSavedBanner('Vivienda guardada en tu Comparador del Homebuyer Kit.');
+    window.setTimeout(() => setSavedBanner(null), 3500);
+  };
+
+  const handleAddBankOffer = (e: React.FormEvent) => {
+    e.preventDefault();
+    const label =
+      newOfferName.trim() || `Oferta Banco ${workspace.bankOffers.length + 1}`;
+    const offer: Omit<BankMortgageOffer, 'id'> = {
+      bankName: label,
+      modality: newOfferModality,
+      fixedRatePercent: numInput(newOfferFixedRate, 2.9),
+      euriborPercent: numInput(newOfferEuribor, 2.6),
+      variableSpreadPercent: numInput(newOfferSpread, 0.6),
+      mixedFixedYears: Math.max(1, Math.round(numInput(newOfferMixedYears, 5))),
+      durationYears: Math.max(5, Math.min(40, Math.round(numInput(newOfferYears, 30)))),
+      openingFeePercent: numInput(newOfferOpeningFee, 0),
+      annualLinkedProductsCostEur: numInput(newOfferLinkedCost, 0),
+      earlyRepaymentFeePercent: 0.25,
+    };
+    addBankOffer(offer);
+    setNewOfferName('');
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    setDocError(null);
+    if (!file) {
+      setDocFileName(null);
+      setDocMimeType(null);
+      setDocFileBase64(null);
+      return;
+    }
+    const allowed = [
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'text/plain',
+    ];
+    if (!allowed.includes(file.type)) {
+      setDocError('Formato no admitido. Sube un archivo PDF, JPG, PNG, WEBP o TXT.');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setDocError('El archivo supera el límite de 4 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const base64 = result.includes(',') ? result.split(',').pop() || '' : result;
+      setDocFileName(file.name);
+      setDocMimeType(file.type);
+      setDocFileBase64(base64);
+    };
+    reader.onerror = () => {
+      setDocError('No se pudo leer el archivo seleccionado.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAnalyzeDocument = async () => {
+    setDocError(null);
+    if (!docConsent) {
+      setDocError(
+        'Debes marcar la casilla de consentimiento antes de enviar un documento al analizador.'
+      );
+      return;
+    }
+    if (!docPastedText.trim() && !docFileBase64) {
+      setDocError(
+        'Adjunta un documento (PDF/imagen/TXT) o pega el texto de las cláusulas a revisar.'
+      );
+      return;
+    }
+    setDocLoading(true);
+    try {
+      const resp = await analyzeKitDocument(user, {
+        consentAccepted: true,
+        documentTypeHint: docTypeHint,
+        fileName: docFileName ?? undefined,
+        mimeType: docMimeType ?? undefined,
+        fileBase64: docFileBase64 ?? undefined,
+        pastedText: docPastedText.trim() || undefined,
+      });
+      setDocResult(resp.analysis);
+      setDocQuota(resp.quota);
+    } catch (err) {
+      setDocError(
+        err instanceof BillingApiError
+          ? err.message
+          : 'No se pudo completar el análisis documental.'
+      );
+    } finally {
+      setDocLoading(false);
+    }
+  };
+
+  const handleServerDownload = async (format: 'pdf' | 'csv' | 'txt') => {
     if (downloadingFormat) return;
     setDownloadNotice(null);
     setDownloadingFormat(format);
@@ -396,11 +344,11 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
       setDownloadNotice({
         type: 'success',
         text:
-          format === 'pdf'
-            ? 'Kit completo descargado en PDF con los 7 módulos y tus datos actuales.'
-            : format === 'csv'
-              ? 'Plantillas de comparación, presupuesto y plan de ahorro descargadas en CSV para Excel.'
-              : 'Resumen completo de checklists y plantillas descargado en texto plano (.txt).',
+          format === 'csv'
+            ? 'Plantillas de compraventa descargadas en formato Excel (CSV).'
+            : format === 'txt'
+              ? 'Checklists descargados en texto plano (.txt).'
+              : 'Resumen clásico del Kit descargado en PDF.',
       });
     } catch (error) {
       setDownloadNotice({
@@ -408,543 +356,1525 @@ export const HomebuyerKitPage: React.FC<HomebuyerKitPageProps> = ({
         text:
           error instanceof BillingApiError
             ? error.message
-            : 'No se pudo descargar el archivo del Kit desde el servidor.',
+            : 'No se pudo descargar el archivo desde el servidor.',
       });
     } finally {
       setDownloadingFormat(null);
     }
   };
 
-  const signingSection = sections[3];
-
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 space-y-10">
-      {/* Cabecera */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-slate-200 pb-6">
-        <div className="space-y-2 max-w-2xl">
-          <p className="text-xs font-medium text-[#0E7C5B]">
-            Kit de Compra de Vivienda (29 € pago único) · Adquirido
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32] text-balance">
-            Paquete completo de checklists, plantillas y plan de compra
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 pb-6">
+        <div className="space-y-1.5 max-w-3xl">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#0E7C5B]">
+            <span>Homebuyer Kit (29 € pago único) · Licencia activa</span>
+            <span className="text-slate-300">|</span>
+            <span className="inline-flex items-center gap-1.5 text-slate-600">
+              {canCloudSync && (syncState === 'synced' || syncState === 'syncing') ? (
+                <Cloud className="h-3.5 w-3.5 text-[#0E7C5B]" />
+              ) : (
+                <CloudOff className="h-3.5 w-3.5 text-slate-400" />
+              )}
+              {canCloudSync
+                ? syncState === 'syncing'
+                  ? 'Guardando en tu cuenta...'
+                  : syncState === 'error'
+                    ? 'Guardado local (error de sincronización)'
+                    : 'Sincronizado en la nube'
+                : 'Guardado local automático'}
+            </span>
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1B32]">
+            Suite Integral de Compra de Vivienda
           </h1>
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Incluye las 7 herramientas operativas desde la preparación financiera hasta la firma en
-            notaría, pre-rellenadas con tus simulaciones actuales y descargables al instante.
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Analiza inmuebles con impuestos autonómicos configurables, compara ofertas bancarias y
+            escenarios de estrés, gestiona las 9 etapas de compra, revisa contratos con IA y genera
+            tu Informe Final ejecutivo en PDF.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
-            disabled={downloadingFormat !== null || contentLoading || Boolean(contentError)}
-            onClick={() => void handleDownload('pdf')}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0E7C5B] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0B664B] disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[42px]"
+            onClick={() => exportHomebuyerFinalReportPdf(workspace)}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#0B1B32] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#162D4C] transition-colors min-h-[40px]"
           >
-            {downloadingFormat === 'pdf' ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <FileDown className="h-4 w-4" />
-            )}
-            Descargar Kit PDF completo
+            <FileDown className="h-4 w-4" />
+            Informe Final PDF (10 secciones)
           </button>
-          <button
-            type="button"
-            disabled={downloadingFormat !== null || contentLoading || Boolean(contentError)}
-            onClick={() => void handleDownload('csv')}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[42px]"
-          >
-            {downloadingFormat === 'csv' ? (
-              <Loader2 className="h-4 w-4 animate-spin text-[#0E7C5B]" />
-            ) : (
-              <FileSpreadsheet className="h-4 w-4 text-[#0E7C5B]" />
-            )}
-            Plantillas Excel (CSV)
-          </button>
-          <button
-            type="button"
-            disabled={downloadingFormat !== null || contentLoading || Boolean(contentError)}
-            onClick={() => void handleDownload('txt')}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap min-h-[42px]"
-          >
-            {downloadingFormat === 'txt' ? (
-              <Loader2 className="h-4 w-4 animate-spin text-slate-600" />
-            ) : (
-              <FileText className="h-4 w-4 text-slate-600" />
-            )}
-            Checklists (.txt)
-          </button>
+          {onOpenAuth && (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 transition-colors min-h-[40px]"
+            >
+              Mi cuenta
+            </button>
+          )}
         </div>
       </div>
 
-      {downloadNotice && (
-        <div
-          role={downloadNotice.type === 'error' ? 'alert' : 'status'}
-          className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-4 text-xs sm:text-sm ${
-            downloadNotice.type === 'error'
-              ? 'border-red-200 bg-red-50 text-red-900'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-950'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {downloadNotice.type === 'error' ? (
-              <AlertCircle className="h-4 w-4 text-red-700 shrink-0" />
-            ) : (
-              <Download className="h-4 w-4 text-[#0E7C5B] shrink-0" />
-            )}
-            <span>{downloadNotice.text}</span>
+      {/* Executive KPI Bar */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="text-xs text-slate-500">Liquidez inicial necesaria</div>
+          <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-[#0B1B32] tabular-nums">
+            {formatEUR(analysis.totalCashNeeded)}
           </div>
-          <button
-            type="button"
-            onClick={() => setDownloadNotice(null)}
-            className="text-xs font-medium underline shrink-0"
+          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+            {analysis.cashGap > 0
+              ? `Faltan ${formatEUR(analysis.cashGap)}`
+              : `Sobran ${formatEUR(analysis.remainingLiquidityAfterPurchase)}`}
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="text-xs text-slate-500">Cuota hipoteca + vivienda</div>
+          <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-[#0B1B32] tabular-nums">
+            {formatEUR(analysis.totalMonthlyHousingOutflow, 0)}/mes
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+            Hipoteca {formatEUR(analysis.initialMonthlyMortgagePayment, 0)} + mant.{' '}
+            {formatEUR(analysis.estimatedMonthlyMaintenance, 0)}
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="text-xs text-slate-500">Esfuerzo total (DTI)</div>
+          <div
+            className={`mt-1 font-mono text-lg sm:text-xl font-bold tabular-nums ${
+              analysis.dtiTotalDebtPercent <= 32
+                ? 'text-[#0E7C5B]'
+                : analysis.dtiTotalDebtPercent <= 38
+                  ? 'text-amber-700'
+                  : 'text-red-700'
+            }`}
           >
-            Cerrar
-          </button>
+            {formatPercentES(analysis.dtiTotalDebtPercent, 1)}
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+            Máx. recomendado: {formatEUR(viability.recommendedMaxPropertyPrice)}
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="text-xs text-slate-500">Checklist 9 etapas</div>
+          <div className="mt-1 font-mono text-lg sm:text-xl font-bold text-[#0B1B32] tabular-nums">
+            {completedTasksCount}/{TOTAL_9_STAGE_TASKS} ({checklistPct} %)
+          </div>
+          <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full bg-[#0E7C5B] transition-all"
+              style={{ width: `${checklistPct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <nav
+        aria-label="Módulos del Homebuyer Kit"
+        className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 pb-px"
+      >
+        {TAB_ITEMS.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
+                active
+                  ? 'border-[#0B1B32] text-[#0B1B32]'
+                  : 'border-transparent text-slate-500 hover:text-[#0B1B32]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {savedBanner && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs sm:text-sm text-emerald-950 flex items-center gap-2"
+        >
+          <CheckCircle2 className="h-4 w-4 text-[#0E7C5B] shrink-0" />
+          <span>{savedBanner}</span>
         </div>
       )}
 
-      {contentError && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-amber-200 bg-amber-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-amber-950"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertCircle className="h-5 w-5 text-amber-800 shrink-0 mt-0.5" />
-            <span>{contentError}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => void loadProtectedContent()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1B32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] shrink-0"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Reintentar carga
-          </button>
-        </div>
-      )}
-
-      {contentLoading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 flex items-center gap-3 text-sm text-slate-600">
-          <Loader2 className="h-5 w-5 animate-spin text-[#0E7C5B]" />
-          <span>Cargando módulos protegidos del Kit de Compra...</span>
-        </div>
-      ) : (
-        <>
-          {/* Barra de progreso de checklists */}
-          <section className="rounded-2xl bg-[#0B1B32] text-white p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="text-xs text-slate-300">
-                  Progreso en tus checklists interactivos (
-                  {kitSyncStatus === 'synced'
-                    ? 'sincronizado con tu cuenta y copia local'
-                    : kitSyncStatus === 'syncing'
-                      ? 'sincronizando con tu cuenta...'
-                      : 'guardado local automático'}
-                  )
-                </div>
-                <div className="font-display text-lg font-bold">
-                  {completedChecklistItems} de {totalChecklistItems} comprobaciones marcadas
+      {/* TAB 1: ANALYZER & VIABILITY */}
+      {activeTab === 'analyzer' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 space-y-6">
+            {/* Buyer financial profile */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="font-display text-base font-bold text-[#0B1B32]">
+                    1. Tu perfil financiero como comprador
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Datos reales del hogar para calcular viabilidad, colchón y precio máximo.
+                  </p>
                 </div>
               </div>
-              <div className="flex items-center gap-4">
-                <div className="w-40 h-2 rounded-full bg-white/15 overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-400 transition-all duration-300"
-                    style={{
-                      width: `${
-                        totalChecklistItems > 0
-                          ? Math.round((completedChecklistItems / totalChecklistItems) * 100)
-                          : 0
-                      }%`,
-                    }}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Perfil de compra</span>
+                  <select
+                    value={workspace.buyer.buyerProfile}
+                    onChange={(e) =>
+                      updateBuyer({ buyerProfile: e.target.value as BuyerProfileType })
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1B32]"
+                  >
+                    <option value="primera_vivienda">Primera vivienda habitual</option>
+                    <option value="joven_menor_35">Joven menor de 35 años</option>
+                    <option value="familia_numerosa">Familia numerosa</option>
+                    <option value="inversion_segunda">Segunda residencia / inversión</option>
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">
+                    Ingresos netos mensuales del hogar (€)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={50}
+                    value={workspace.buyer.monthlyNetHouseholdIncome}
+                    onChange={(e) =>
+                      updateBuyer({ monthlyNetHouseholdIncome: numInput(e.target.value, 0) })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
                   />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">
+                    Ahorro líquido disponible total (€)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={500}
+                    value={workspace.buyer.availableSavings}
+                    onChange={(e) =>
+                      updateBuyer({ availableSavings: numInput(e.target.value, 0) })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">
+                    Otras cuotas mensuales de deuda (€)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={25}
+                    value={workspace.buyer.otherMonthlyDebts}
+                    onChange={(e) =>
+                      updateBuyer({ otherMonthlyDebts: numInput(e.target.value, 0) })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                  />
+                </label>
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="font-medium text-slate-700">
+                    Gastos mensuales habituales de vida (sin hipoteca) (€)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={50}
+                    value={workspace.buyer.monthlyLivingExpenses}
+                    onChange={(e) =>
+                      updateBuyer({ monthlyLivingExpenses: numInput(e.target.value, 0) })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                  />
+                </label>
+              </div>
+            </section>
+
+            {/* Property details */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="font-display text-base font-bold text-[#0B1B32]">
+                    2. Datos del inmueble y gastos reales
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Impuestos autonómicos orientativos editables + reforma, agencia y mantenimiento.
+                  </p>
                 </div>
                 <button
                   type="button"
-                  onClick={handleResetChecklist}
-                  className="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white whitespace-nowrap"
+                  onClick={handleSaveToComparator}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B664B] shrink-0"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reiniciar
+                  <Plus className="h-3.5 w-3.5" />
+                  Guardar en comparador
                 </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="font-medium text-slate-700">Nombre identificador del inmueble</span>
+                  <input
+                    type="text"
+                    value={workspace.activeProperty.name}
+                    onChange={(e) => updateActiveProperty({ name: e.target.value })}
+                    placeholder="Ej.: Piso 3 hab. Calle Mayor"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#0B1B32]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Comunidad Autónoma</span>
+                  <select
+                    value={workspace.activeProperty.community}
+                    onChange={(e) =>
+                      updateActiveProperty({
+                        community: e.target.value as AutonomousCommunity,
+                        taxOverrides: undefined,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1B32]"
+                  >
+                    {AUTONOMOUS_COMMUNITIES.map((ccaa) => (
+                      <option key={ccaa} value={ccaa}>
+                        {ccaa}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Tipo de vivienda</span>
+                  <select
+                    value={workspace.activeProperty.propertyType}
+                    onChange={(e) =>
+                      updateActiveProperty({
+                        propertyType: e.target.value === 'new' ? 'new' : 'second-hand',
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1B32]"
+                  >
+                    <option value="second-hand">Segunda mano (ITP)</option>
+                    <option value="new">Obra nueva (IVA + AJD)</option>
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Precio de compraventa (€)</span>
+                  <input
+                    type="number"
+                    min={1000}
+                    step={1000}
+                    value={workspace.activeProperty.price}
+                    onChange={(e) =>
+                      updateActiveProperty({ price: numInput(e.target.value, 0) })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Superficie (m²)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={workspace.activeProperty.areaSqm}
+                    onChange={(e) =>
+                      updateActiveProperty({ areaSqm: numInput(e.target.value, 1) })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Estado del inmueble</span>
+                  <select
+                    value={workspace.activeProperty.condition}
+                    onChange={(e) =>
+                      updateActiveProperty({
+                        condition: e.target.value as PropertyCondition,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1B32]"
+                  >
+                    <option value="buen_estado">Buen estado / listo para entrar</option>
+                    <option value="obra_nueva">Obra nueva</option>
+                    <option value="a_reformar">A reformar</option>
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Financiación deseada (% LTV)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={workspace.activeProperty.desiredFinancingPercent}
+                    onChange={(e) =>
+                      updateActiveProperty({
+                        desiredFinancingPercent: Math.min(100, numInput(e.target.value, 80)),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Presupuesto de reforma (€)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={500}
+                    value={workspace.activeProperty.renovationBudget}
+                    onChange={(e) =>
+                      updateActiveProperty({ renovationBudget: numInput(e.target.value, 0) })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">
+                    Honorarios agencia comprador (€)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={250}
+                    value={workspace.activeProperty.realEstateCommissionEur}
+                    onChange={(e) =>
+                      updateActiveProperty({
+                        realEstateCommissionEur: numInput(e.target.value, 0),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Comunidad mensual (€)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={workspace.activeProperty.monthlyCommunityFee}
+                    onChange={(e) =>
+                      updateActiveProperty({
+                        monthlyCommunityFee: numInput(e.target.value, 0),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">IBI anual (€)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={workspace.activeProperty.annualIbiEur}
+                    onChange={(e) =>
+                      updateActiveProperty({ annualIbiEur: numInput(e.target.value, 0) })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums text-[#0B1B32]"
+                  />
+                </label>
+              </div>
+
+              {/* Tax transparency disclaimer */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 leading-relaxed">
+                <strong className="text-[#0B1B32]">Transparencia fiscal:</strong> Los tipos
+                autonómicos de ITP/IVA/AJD aplicados son valores generales de referencia
+                orientativos y pueden variar según bonificaciones por edad, familia numerosa o
+                normativa autonómica vigente. Confirma siempre el tipo exacto con tu gestoría o
+                consejería de Hacienda.
+              </div>
+            </section>
+          </div>
+
+          {/* Right Column: Viability Verdict + Closing Costs Breakdown */}
+          <div className="lg:col-span-5 space-y-6">
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Diagnóstico de viabilidad
+                  </div>
+                  <h2 className="mt-1 font-display text-lg font-bold text-[#0B1B32]">
+                    {viability.verdictTitle}
+                  </h2>
+                </div>
+                <span
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold shrink-0 ${
+                    viability.verdict === 'viable'
+                      ? 'bg-emerald-50 text-[#0E7C5B] border border-emerald-200'
+                      : viability.verdict === 'tight'
+                        ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                        : 'bg-red-50 text-red-800 border border-red-200'
+                  }`}
+                >
+                  {viability.verdict === 'viable'
+                    ? 'Viable'
+                    : viability.verdict === 'tight'
+                      ? 'Ajustada'
+                      : 'Riesgo alto'}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {viability.verdictSummary}
+              </p>
+
+              <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                {viability.criteria.map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-xl border border-slate-200 p-3 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#0B1B32]">{c.label}</span>
+                      <span
+                        className={`font-mono font-semibold tabular-nums ${
+                          c.status === 'ok'
+                            ? 'text-[#0E7C5B]'
+                            : c.status === 'warning'
+                              ? 'text-amber-700'
+                              : 'text-red-700'
+                        }`}
+                      >
+                        {c.metric}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">{c.explanation}</p>
+                  </div>
+                ))}
+              </div>
+
+              {viability.risks.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-950">
+                    <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
+                    Riesgos detectados
+                  </div>
+                  <ul className="list-disc pl-4 space-y-1 text-xs text-amber-900">
+                    {viability.risks.map((risk) => (
+                      <li key={risk}>{risk}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+
+            {/* Closing costs breakdown */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
+              <h3 className="font-display text-base font-bold text-[#0B1B32]">
+                Desglose completo de liquidez y cierre
+              </h3>
+              <div className="divide-y divide-slate-100 text-xs sm:text-sm">
+                <div className="py-2 flex justify-between">
+                  <span className="text-slate-600">Precio por m²</span>
+                  <span className="font-mono font-semibold tabular-nums text-[#0B1B32]">
+                    {formatEUR(analysis.pricePerSqm)}/m²
+                  </span>
+                </div>
+                <div className="py-2 flex justify-between">
+                  <span className="text-slate-600">
+                    Entrada ({formatPercentES(100 - analysis.ltvPercent, 0)})
+                  </span>
+                  <span className="font-mono tabular-nums text-[#0B1B32]">
+                    {formatEUR(analysis.downPayment)}
+                  </span>
+                </div>
+                <div className="py-2 flex justify-between">
+                  <span className="text-slate-600">{analysis.closingCosts.primaryTaxLabel}</span>
+                  <span className="font-mono tabular-nums text-[#0B1B32]">
+                    {formatEUR(analysis.closingCosts.primaryTaxAmount)}
+                  </span>
+                </div>
+                {analysis.closingCosts.secondaryTaxLabel && (
+                  <div className="py-2 flex justify-between">
+                    <span className="text-slate-600">
+                      {analysis.closingCosts.secondaryTaxLabel}
+                    </span>
+                    <span className="font-mono tabular-nums text-[#0B1B32]">
+                      {formatEUR(analysis.closingCosts.secondaryTaxAmount)}
+                    </span>
+                  </div>
+                )}
+                <div className="py-2 flex justify-between">
+                  <span className="text-slate-600">Notaría, registro, gestoría y tasación</span>
+                  <span className="font-mono tabular-nums text-[#0B1B32]">
+                    {formatEUR(
+                      analysis.closingCosts.notaryFee +
+                        analysis.closingCosts.registryFee +
+                        analysis.closingCosts.agencyFee +
+                        analysis.closingCosts.appraisalFee
+                    )}
+                  </span>
+                </div>
+                {workspace.activeProperty.renovationBudget > 0 && (
+                  <div className="py-2 flex justify-between">
+                    <span className="text-slate-600">Reforma prevista</span>
+                    <span className="font-mono tabular-nums text-[#0B1B32]">
+                      {formatEUR(workspace.activeProperty.renovationBudget)}
+                    </span>
+                  </div>
+                )}
+                {workspace.activeProperty.realEstateCommissionEur > 0 && (
+                  <div className="py-2 flex justify-between">
+                    <span className="text-slate-600">Honorarios agencia</span>
+                    <span className="font-mono tabular-nums text-[#0B1B32]">
+                      {formatEUR(workspace.activeProperty.realEstateCommissionEur)}
+                    </span>
+                  </div>
+                )}
+                <div className="py-2.5 flex justify-between font-semibold text-[#0B1B32]">
+                  <span>Total liquidez inicial necesaria</span>
+                  <span className="font-mono tabular-nums">
+                    {formatEUR(analysis.totalCashNeeded)}
+                  </span>
+                </div>
+                <div className="py-2 flex justify-between text-xs text-slate-500">
+                  <span>Coste total integral (con intereses)</span>
+                  <span className="font-mono tabular-nums">
+                    {formatEUR(analysis.totalOperationCost)}
+                  </span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: ADVANCED MORTGAGE SIMULATOR */}
+      {activeTab === 'mortgage' && (
+        <div className="space-y-6">
+          {/* Active mortgage modality settings */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="font-display text-base font-bold text-[#0B1B32]">
+                  Hipoteca activa sobre {formatEUR(analysis.loanAmount)} ({analysis.ltvPercent}% LTV)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Configura modalidad fija, mixta o variable para recalcular cuota, estrés y
+                  amortización anticipada.
+                </p>
+              </div>
+              <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
+                {(['fixed', 'mixed', 'variable'] as MortgageModality[]).map((mod) => (
+                  <button
+                    key={mod}
+                    type="button"
+                    onClick={() => updateActiveProperty({ mortgageModality: mod })}
+                    className={`px-3 py-1.5 rounded-md font-semibold transition-colors ${
+                      workspace.activeProperty.mortgageModality === mod
+                        ? 'bg-[#0B1B32] text-white'
+                        : 'text-slate-600 hover:text-[#0B1B32]'
+                    }`}
+                  >
+                    {mod === 'fixed' ? 'Fija' : mod === 'mixed' ? 'Mixta' : 'Variable'}
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="border-t border-white/10 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-300">
-              <div className="flex items-center gap-2">
-                {kitSyncStatus === 'synced' || kitSyncStatus === 'syncing' ? (
-                  <Cloud className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                ) : (
-                  <CloudOff className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                )}
-                <span>
-                  {kitSyncStatus === 'synced' &&
-                    'Progreso conservado en tu cuenta de FinanTool.'}
-                  {kitSyncStatus === 'syncing' && 'Guardando progreso en la nube...'}
-                  {kitSyncStatus === 'unverified' &&
-                    'Verifica tu correo para conservar el progreso en la nube.'}
-                  {kitSyncStatus === 'error' &&
-                    'No se pudo sincronizar con la nube; el progreso sigue guardado en este navegador.'}
-                  {kitSyncStatus === 'local' &&
-                    'Copia local activa en este navegador.'}
-                </span>
-              </div>
-              {onOpenAuth && (
-                <button
-                  type="button"
-                  onClick={onOpenAuth}
-                  className="self-start sm:self-auto font-semibold text-emerald-300 hover:text-emerald-200 underline whitespace-nowrap shrink-0"
-                >
-                  Mi cuenta
-                </button>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+              <label className="space-y-1">
+                <span className="font-medium text-slate-700">Plazo (años)</span>
+                <input
+                  type="number"
+                  min={5}
+                  max={40}
+                  value={workspace.activeProperty.durationYears}
+                  onChange={(e) =>
+                    updateActiveProperty({
+                      durationYears: Math.max(5, Math.min(40, numInput(e.target.value, 30))),
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                />
+              </label>
+              {workspace.activeProperty.mortgageModality !== 'variable' && (
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Tipo fijo TIN (%)</span>
+                  <input
+                    type="number"
+                    step={0.05}
+                    min={0}
+                    value={workspace.activeProperty.fixedRatePercent}
+                    onChange={(e) =>
+                      updateActiveProperty({ fixedRatePercent: numInput(e.target.value, 3) })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                  />
+                </label>
+              )}
+              {workspace.activeProperty.mortgageModality === 'mixed' && (
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Años tramo fijo</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={25}
+                    value={workspace.activeProperty.mixedFixedYears}
+                    onChange={(e) =>
+                      updateActiveProperty({ mixedFixedYears: numInput(e.target.value, 5) })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                  />
+                </label>
+              )}
+              {workspace.activeProperty.mortgageModality !== 'fixed' && (
+                <>
+                  <label className="space-y-1">
+                    <span className="font-medium text-slate-700">Euríbor supuesto (%)</span>
+                    <input
+                      type="number"
+                      step={0.05}
+                      min={0}
+                      value={workspace.activeProperty.euriborPercent}
+                      onChange={(e) =>
+                        updateActiveProperty({ euriborPercent: numInput(e.target.value, 2.6) })
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-slate-700">Diferencial banco (%)</span>
+                    <input
+                      type="number"
+                      step={0.05}
+                      min={0}
+                      value={workspace.activeProperty.variableSpreadPercent}
+                      onChange={(e) =>
+                        updateActiveProperty({
+                          variableSpreadPercent: numInput(e.target.value, 0.65),
+                        })
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                    />
+                  </label>
+                </>
               )}
             </div>
           </section>
 
-          {/* Checklists 01, 02 y 03 */}
-          {sections.length >= 3 && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {sections.slice(0, 3).map((section) => {
-                const doneCount = section.items.filter((i) => checkedIds[i.id]).length;
-                return (
-                  <section
-                    key={section.id}
-                    className="rounded-2xl border border-slate-200 bg-white p-6 flex flex-col justify-between space-y-5"
-                  >
-                    <div className="space-y-4">
-                      <div className="border-b border-slate-100 pb-3 space-y-1">
-                        <div className="flex items-center justify-between text-xs font-mono text-[#0E7C5B]">
-                          <span>MÓDULO {section.number}</span>
-                          <span>
-                            {doneCount}/{section.items.length}
-                          </span>
-                        </div>
-                        <h2 className="font-display text-lg font-bold text-[#0B1B32]">
-                          {section.title}
-                        </h2>
-                        <p className="text-xs text-slate-500 leading-relaxed">
-                          {section.subtitle}
-                        </p>
-                      </div>
-
-                      <ul className="space-y-3">
-                        {section.items.map((item) => {
-                          const checked = Boolean(checkedIds[item.id]);
-                          return (
-                            <li key={item.id}>
-                              <button
-                                type="button"
-                                onClick={() => toggleItem(item.id)}
-                                aria-pressed={checked}
-                                className="w-full text-left flex items-start gap-2.5 group"
-                              >
-                                {checked ? (
-                                  <CheckSquare className="h-4 w-4 text-[#0E7C5B] shrink-0 mt-0.5" />
-                                ) : (
-                                  <Square className="h-4 w-4 text-slate-400 group-hover:text-[#0B1B32] shrink-0 mt-0.5" />
-                                )}
-                                <div className="space-y-0.5">
-                                  <div
-                                    className={`text-xs sm:text-sm font-medium leading-snug ${
-                                      checked
-                                        ? 'line-through text-slate-400'
-                                        : 'text-[#0B1B32]'
-                                    }`}
-                                  >
-                                    {item.title}
-                                  </div>
-                                  <p className="text-xs text-slate-500 leading-relaxed">
-                                    {item.detail}
-                                  </p>
-                                </div>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-          )}
-
-          {/* MÓDULO 04: Plantilla de comparación de inmuebles */}
+          {/* Bank offers comparison */}
           <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-            <div className="px-6 py-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-mono text-[#0E7C5B]">MÓDULO 04</p>
-                <h2 className="font-display text-lg font-bold text-[#0B1B32]">
-                  Plantilla de comparación de inmuebles
-                </h2>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Se rellena automáticamente con tus viviendas guardadas y deja huecos editables en
-                  CSV/PDF para completar hasta 5 opciones en visita.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('comparador')}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E7C5B] hover:underline shrink-0"
-              >
-                Ver comparador
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+            <div className="p-6 border-b border-slate-200">
+              <h2 className="font-display text-base font-bold text-[#0B1B32]">
+                Comparador de ofertas bancarias reales (con vinculaciones y apertura)
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Compara el coste total pagado al banco incluyendo seguros/productos bonificados.
+              </p>
             </div>
-
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                    <th className="py-3 px-5">Inmueble / Escenario</th>
-                    <th className="py-3 px-4">Precio</th>
-                    <th className="py-3 px-4">Entrada</th>
-                    <th className="py-3 px-4">Gastos</th>
-                    <th className="py-3 px-4">Hipoteca</th>
-                    <th className="py-3 px-4">Cuota/mes</th>
-                    <th className="py-3 px-4">Coste total</th>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                    <th className="py-3 px-4">Entidad / Oferta</th>
+                    <th className="py-3 px-4">Modalidad</th>
+                    <th className="py-3 px-4">Cuota inicial</th>
+                    <th className="py-3 px-4">Cuota tramo var.</th>
+                    <th className="py-3 px-4">Intereses totales</th>
+                    <th className="py-3 px-4">Total pagado al banco</th>
+                    <th className="py-3 px-4 text-right">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {comparisonRows.map((row) => (
-                    <tr key={row.label} className={row.isBlank ? 'text-slate-400' : ''}>
-                      <td className="py-3 px-5 font-medium text-[#0B1B32]">
-                        {row.label}
+                  {bankOfferSimulations.map(({ offer, result }) => (
+                    <tr key={offer.id}>
+                      <td className="py-3 px-4 font-semibold text-[#0B1B32]">
+                        {offer.bankName}
+                        <div className="text-[11px] font-normal text-slate-500">
+                          {offer.durationYears} años · Vinc. {formatEUR(offer.annualLinkedProductsCostEur)}/año
+                        </div>
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums">
-                        {row.propertyPrice !== null ? formatEUR(row.propertyPrice) : '—'}
+                      <td className="py-3 px-4 text-slate-600">
+                        {offer.modality === 'fixed'
+                          ? `Fija ${formatPercentES(offer.fixedRatePercent, 2)}`
+                          : offer.modality === 'mixed'
+                            ? `Mixta ${offer.mixedFixedYears}a (${formatPercentES(offer.fixedRatePercent, 2)})`
+                            : `Variable E+${formatPercentES(offer.variableSpreadPercent, 2)}`}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums">
-                        {row.downPayment !== null ? formatEUR(row.downPayment) : '—'}
+                      <td className="py-3 px-4 font-mono font-semibold tabular-nums text-[#0E7C5B]">
+                        {formatEUR(result.initialMonthlyPayment, 2)}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums">
-                        {row.expenses !== null ? formatEUR(row.expenses) : '—'}
+                      <td className="py-3 px-4 font-mono tabular-nums text-slate-700">
+                        {formatEUR(result.subsequentMonthlyPayment, 2)}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums">
-                        {row.loanAmount !== null ? formatEUR(row.loanAmount) : '—'}
+                      <td className="py-3 px-4 font-mono tabular-nums text-slate-700">
+                        {formatEUR(result.totalInterest)}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums font-semibold text-[#0E7C5B]">
-                        {row.monthlyPayment !== null
-                          ? `${formatEUR(row.monthlyPayment, 2)}/mes`
-                          : '—'}
+                      <td className="py-3 px-4 font-mono font-semibold tabular-nums text-[#0B1B32]">
+                        {formatEUR(result.totalPaidToBank)}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums font-semibold text-[#0B1B32]">
-                        {row.totalCost !== null ? formatEUR(row.totalCost) : '—'}
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => removeBankOffer(offer.id)}
+                          className="text-slate-400 hover:text-red-600 p-1"
+                          aria-label={`Eliminar ${offer.bankName}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+
+            <form
+              onSubmit={handleAddBankOffer}
+              className="p-5 bg-slate-50 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-6 gap-3 items-end text-xs"
+            >
+              <label className="col-span-2 sm:col-span-2 space-y-1">
+                <span className="font-medium text-slate-700">Nombre banco / oferta</span>
+                <input
+                  type="text"
+                  value={newOfferName}
+                  onChange={(e) => setNewOfferName(e.target.value)}
+                  placeholder="Ej.: Banco X Fija Bonificada"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-medium text-slate-700">Modalidad</span>
+                <select
+                  value={newOfferModality}
+                  onChange={(e) => setNewOfferModality(e.target.value as MortgageModality)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                >
+                  <option value="fixed">Fija</option>
+                  <option value="mixed">Mixta</option>
+                  <option value="variable">Variable</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-medium text-slate-700">
+                  {newOfferModality === 'variable' ? 'Diferencial %' : 'TIN Fijo %'}
+                </span>
+                <input
+                  type="number"
+                  step="0.05"
+                  value={newOfferModality === 'variable' ? newOfferSpread : newOfferFixedRate}
+                  onChange={(e) =>
+                    newOfferModality === 'variable'
+                      ? setNewOfferSpread(e.target.value)
+                      : setNewOfferFixedRate(e.target.value)
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-medium text-slate-700">Vinculaciones €/año</span>
+                <input
+                  type="number"
+                  step="50"
+                  value={newOfferLinkedCost}
+                  onChange={(e) => setNewOfferLinkedCost(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono"
+                />
+              </label>
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0B1B32] px-3 py-2 text-xs font-semibold text-white hover:bg-[#162D4C] h-[34px]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Añadir
+              </button>
+              <input type="hidden" value={newOfferEuribor} onChange={() => {}} />
+              <input type="hidden" value={newOfferMixedYears} onChange={() => {}} />
+              <input type="hidden" value={newOfferYears} onChange={() => {}} />
+              <input type="hidden" value={newOfferOpeningFee} onChange={() => {}} />
+            </form>
           </section>
 
-          {/* MÓDULO 05 y MÓDULO 06 */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <section className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white overflow-hidden">
-              <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-mono text-[#0E7C5B]">MÓDULO 05</p>
-                  <h2 className="font-display text-lg font-bold text-[#0B1B32]">
-                    Plantilla de presupuesto de compraventa
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('gastos')}
-                  className="text-xs font-semibold text-[#0E7C5B] hover:underline shrink-0"
-                >
-                  Ajustar gastos
-                </button>
+          {/* Stress Test + Early Repayment side by side */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#0B1B32]">
+                  Test de estrés de tipos (+1 %, +2 %, +3 %)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Impacto real en cuota mensual y esfuerzo DTI si suben los tipos de interés.
+                </p>
               </div>
-              <div className="divide-y divide-slate-100">
-                {budgetRows.map((row) => (
+              <div className="divide-y divide-slate-100 text-xs">
+                {stressScenarios.map((s) => (
                   <div
-                    key={row.concept}
-                    className={`px-6 py-3 flex items-baseline justify-between gap-4 ${
-                      row.category === 'Resumen liquidez' ? 'bg-slate-50 font-semibold' : ''
-                    }`}
+                    key={s.label}
+                    className="py-2.5 flex items-center justify-between gap-3"
                   >
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm text-[#0B1B32]">
-                        {row.concept}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {row.notes}
+                    <div>
+                      <div className="font-semibold text-[#0B1B32]">{s.label}</div>
+                      <div className="text-slate-500">
+                        TIN aplicado: {formatPercentES(s.appliedRatePercent, 2)} · DTI{' '}
+                        {formatPercentES(s.stressedDtiPercent, 1)}
                       </div>
                     </div>
-                    <div className="font-mono text-xs sm:text-sm tabular-nums text-[#0B1B32] whitespace-nowrap shrink-0">
-                      {formatEUR(row.estimatedEur)}
+                    <div className="text-right font-mono tabular-nums">
+                      <div className="font-bold text-[#0B1B32]">
+                        {formatEUR(s.monthlyPayment, 2)}/mes
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {s.deltaMonthlyEur > 0
+                          ? `+${formatEUR(s.deltaMonthlyEur, 0)}/mes`
+                          : 'Referencia'}
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
             </section>
 
-            <section className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 flex flex-col justify-between space-y-5">
-              <div className="space-y-4">
-                <div className="border-b border-slate-100 pb-3 flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-mono text-[#0E7C5B]">MÓDULO 06</p>
-                    <h2 className="font-display text-lg font-bold text-[#0B1B32]">
-                      Plan de ahorro para la entrada
-                    </h2>
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#0B1B32]">
+                  Amortización anticipada: reducir cuota vs reducir plazo
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Compara el ahorro real de intereses y tiempo según la estrategia elegida.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">Capital a amortizar (€)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={workspace.earlyRepaymentAmount}
+                    onChange={(e) =>
+                      updateEarlyRepayment(
+                        numInput(e.target.value, 0),
+                        workspace.earlyRepaymentAtYear
+                      )
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-medium text-slate-700">En el año</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={Math.max(1, workspace.activeProperty.durationYears - 1)}
+                    value={workspace.earlyRepaymentAtYear}
+                    onChange={(e) =>
+                      updateEarlyRepayment(
+                        workspace.earlyRepaymentAmount,
+                        Math.max(1, numInput(e.target.value, 5))
+                      )
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono tabular-nums"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1">
+                  <div className="text-xs font-semibold text-[#0B1B32]">Reducir cuota</div>
+                  <div className="font-mono text-base font-bold text-[#0E7C5B] tabular-nums">
+                    Ahorras {formatEUR(earlyRepayment.reducePayment.interestSaved)}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('ahorro')}
-                    className="text-xs font-semibold text-[#0E7C5B] hover:underline shrink-0"
-                  >
-                    Ajustar ahorro
-                  </button>
+                  <div className="text-[11px] text-slate-600 tabular-nums">
+                    Nueva cuota: {formatEUR(earlyRepayment.reducePayment.newMonthlyPayment, 2)}/mes
+                    (-{formatEUR(earlyRepayment.reducePayment.monthlySavings, 0)}/mes)
+                  </div>
                 </div>
-
-                <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs">
-                  <div>
-                    <div className="text-slate-500">Liquidez objetivo</div>
-                    <div className="font-mono font-bold text-[#0B1B32] tabular-nums mt-0.5">
-                      {formatEUR(savingsPlan.targetCashNeededEur)}
-                    </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-1">
+                  <div className="text-xs font-semibold text-[#0B1B32]">Reducir plazo</div>
+                  <div className="font-mono text-base font-bold text-[#0E7C5B] tabular-nums">
+                    Ahorras {formatEUR(earlyRepayment.reduceTerm.interestSaved)}
                   </div>
-                  <div>
-                    <div className="text-slate-500">Pendiente por reunir</div>
-                    <div className="font-mono font-bold text-[#0E7C5B] tabular-nums mt-0.5">
-                      {formatEUR(savingsPlan.remainingToSaveEur)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500">Horizonte estimado</div>
-                    <div className="font-semibold text-[#0B1B32] mt-0.5">
-                      {savingsPlan.monthsToTarget !== null
-                        ? formatMonthsDuration(savingsPlan.monthsToTarget)
-                        : savingsPlan.estimatedCompletionLabel}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500">
-                      Meta {savingsPlan.targetDate}
-                    </div>
-                    <div className="font-mono font-semibold text-[#0B1B32] tabular-nums mt-0.5">
-                      {formatEUR(savingsPlan.requiredMonthlyForDateEur, 0)}/mes
-                    </div>
+                  <div className="text-[11px] text-slate-600 tabular-nums">
+                    Eliminas {earlyRepayment.reduceTerm.monthsEliminated} meses (
+                    {earlyRepayment.reduceTerm.yearsEliminated.toFixed(1)} años)
                   </div>
                 </div>
-
-                <div className="space-y-2.5">
-                  <div className="text-xs font-semibold text-[#0B1B32]">
-                    Hitos de acumulación (
-                    {formatPercentES(
-                      savingsPlan.targetCashNeededEur > 0
-                        ? Math.min(
-                            100,
-                            (savingsPlan.currentSavingsEur /
-                              savingsPlan.targetCashNeededEur) *
-                              100
-                          )
-                        : 0,
-                      0
-                    )}{' '}
-                    cubierto)
-                  </div>
-                  {savingsPlan.milestones.map((ms) => (
-                    <div
-                      key={ms.percent}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2 text-xs"
-                    >
-                      <div>
-                        <div className="font-medium text-[#0B1B32]">{ms.label}</div>
-                        <div
-                          className={
-                            ms.status === 'Alcanzado'
-                              ? 'text-[#0E7C5B] font-semibold'
-                              : 'text-slate-500'
-                          }
-                        >
-                          {ms.status}
-                        </div>
-                      </div>
-                      <div className="font-mono font-semibold tabular-nums text-[#0B1B32] shrink-0">
-                        {formatEUR(ms.targetBalanceEur)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {practicalRules.length > 0 && (
-                  <ul className="space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600 list-disc pl-4">
-                    {practicalRules.map((rule) => (
-                      <li key={rule}>{rule}</li>
-                    ))}
-                  </ul>
-                )}
               </div>
             </section>
           </div>
+        </div>
+      )}
 
-          {/* MÓDULO 07: Lista de comprobaciones antes de firmar */}
-          {signingSection && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
-                <div>
-                  <p className="text-xs font-mono text-[#0E7C5B]">
-                    MÓDULO {signingSection.number}
-                  </p>
-                  <h2 className="font-display text-xl font-bold text-[#0B1B32]">
-                    {signingSection.title}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                    {signingSection.subtitle}
-                  </p>
-                </div>
-                <div className="font-mono text-xs font-semibold text-[#0E7C5B] shrink-0">
-                  {
-                    signingSection.items.filter((i) => checkedIds[i.id])
-                      .length
-                  }
-                  /{signingSection.items.length} completadas
-                </div>
-              </div>
+      {/* TAB 3: MULTI-PROPERTY COMPARATOR */}
+      {activeTab === 'comparator' && (
+        <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          <div className="p-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#0B1B32]">
+                Comparador multi-vivienda del Homebuyer Kit
+              </h2>
+              <p className="text-xs text-slate-500">
+                Compara €/m², liquidez restante tras firmar, mantenimiento mensual y coste total.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveToComparator}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B664B] shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Añadir vivienda activa actual
+            </button>
+          </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {signingSection.items.map((item) => {
-                  const checked = Boolean(checkedIds[item.id]);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => toggleItem(item.id)}
-                      aria-pressed={checked}
-                      className={`text-left rounded-xl border p-4 flex items-start gap-3 transition-colors ${
-                        checked
-                          ? 'border-emerald-200 bg-emerald-50/40'
-                          : 'border-slate-200 bg-white hover:bg-slate-50/70'
-                      }`}
-                    >
-                      {checked ? (
-                        <CheckSquare className="h-4 w-4 text-[#0E7C5B] shrink-0 mt-0.5" />
-                      ) : (
-                        <Square className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
-                      )}
-                      <div className="space-y-1">
-                        <div
-                          className={`text-sm font-semibold ${
-                            checked ? 'line-through text-slate-400' : 'text-[#0B1B32]'
+          {comparedPropertiesAnalysis.length === 0 ? (
+            <div className="p-10 text-center space-y-2">
+              <Building2 className="h-8 w-8 text-slate-300 mx-auto" />
+              <p className="text-sm font-medium text-[#0B1B32]">
+                Aún no has guardado viviendas en este comparador
+              </p>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Configura cada opción en «Analizador y Viabilidad» y pulsa «Guardar en comparador»
+                para evaluar todas tus candidatas lado a lado.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                    <th className="py-3 px-4">Vivienda</th>
+                    <th className="py-3 px-3">Precio (€/m²)</th>
+                    <th className="py-3 px-3">Liquidez inicial</th>
+                    <th className="py-3 px-3">Liquidez rest.</th>
+                    <th className="py-3 px-3">Cuota + Mant.</th>
+                    <th className="py-3 px-3">DTI</th>
+                    <th className="py-3 px-3">Coste integral</th>
+                    <th className="py-3 px-4 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {comparedPropertiesAnalysis.map(({ prop, res, viab }) => (
+                    <tr key={prop.id}>
+                      <td className="py-3 px-4">
+                        <div className="font-semibold text-[#0B1B32]">{prop.name}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {prop.community} · {prop.areaSqm} m² ·{' '}
+                          {viab.verdict === 'viable'
+                            ? 'Viable'
+                            : viab.verdict === 'tight'
+                              ? 'Ajustada'
+                              : 'Riesgo alto'}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 font-mono tabular-nums">
+                        <div className="font-semibold text-[#0B1B32]">{formatEUR(prop.price)}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {formatEUR(res.pricePerSqm)}/m²
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 font-mono tabular-nums">
+                        {formatEUR(res.totalCashNeeded)}
+                      </td>
+                      <td
+                        className={`py-3 px-3 font-mono tabular-nums font-semibold ${
+                          res.remainingLiquidityAfterPurchase >= 0
+                            ? 'text-[#0E7C5B]'
+                            : 'text-red-700'
+                        }`}
+                      >
+                        {formatEUR(res.remainingLiquidityAfterPurchase)}
+                      </td>
+                      <td className="py-3 px-3 font-mono tabular-nums">
+                        {formatEUR(res.totalMonthlyHousingOutflow, 0)}/mes
+                      </td>
+                      <td className="py-3 px-3 font-mono tabular-nums">
+                        {formatPercentES(res.dtiTotalDebtPercent, 1)}
+                      </td>
+                      <td className="py-3 px-3 font-mono tabular-nums font-semibold text-[#0B1B32]">
+                        {formatEUR(res.totalOperationCost)}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            loadPropertyIntoAnalyzer(prop);
+                            setActiveTab('analyzer');
+                          }}
+                          className="text-xs font-semibold text-[#0E7C5B] hover:underline"
+                        >
+                          Cargar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeSavedProperty(prop.id)}
+                          className="text-slate-400 hover:text-red-600 align-middle"
+                          aria-label={`Eliminar ${prop.name}`}
+                        >
+                          <Trash2 className="h-4 w-4 inline" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 4: INTERACTIVE 9-STAGE BUYING CHECKLIST */}
+      {activeTab === 'checklist' && (
+        <div className="space-y-4">
+          {HOMEBUYER_9_STAGES.map((stage) => {
+            const doneCount = stage.tasks.filter((t) =>
+              workspace.completedTaskIds.includes(t.id)
+            ).length;
+            return (
+              <section
+                key={stage.id}
+                className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div>
+                    <div className="text-xs font-mono font-semibold text-[#0E7C5B]">
+                      ETAPA 0{stage.number} DE 09
+                    </div>
+                    <h2 className="font-display text-base sm:text-lg font-bold text-[#0B1B32]">
+                      {stage.title}
+                    </h2>
+                    <p className="text-xs text-slate-600">{stage.subtitle}</p>
+                  </div>
+                  <div className="font-mono text-xs font-semibold text-[#0B1B32] shrink-0">
+                    {doneCount}/{stage.tasks.length} completadas
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                  <div className="lg:col-span-7 space-y-2.5">
+                    {stage.tasks.map((task) => {
+                      const checked = workspace.completedTaskIds.includes(task.id);
+                      return (
+                        <button
+                          key={task.id}
+                          type="button"
+                          onClick={() => toggleStageTask(task.id)}
+                          aria-pressed={checked}
+                          className={`w-full text-left rounded-xl border p-3.5 flex items-start gap-3 transition-colors ${
+                            checked
+                              ? 'border-emerald-200 bg-emerald-50/40'
+                              : 'border-slate-200 hover:bg-slate-50'
                           }`}
                         >
-                          {item.title}
-                        </div>
-                        <p className="text-xs text-slate-600 leading-relaxed">
-                          {item.detail}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
+                          {checked ? (
+                            <CheckSquare className="h-4 w-4 text-[#0E7C5B] shrink-0 mt-0.5" />
+                          ) : (
+                            <Square className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
+                          )}
+                          <div>
+                            <div
+                              className={`text-xs sm:text-sm font-semibold ${
+                                checked ? 'line-through text-slate-400' : 'text-[#0B1B32]'
+                              }`}
+                            >
+                              {task.label}
+                            </div>
+                            <p className="text-xs text-slate-500 mt-0.5">{task.detail}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="lg:col-span-5 space-y-3 text-xs">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
+                      <div className="font-semibold text-[#0B1B32]">Documentos necesarios</div>
+                      <ul className="list-disc pl-4 space-y-1 text-slate-600">
+                        {stage.documents.map((doc) => (
+                          <li key={doc}>{doc}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-1.5">
+                      <div className="font-semibold text-amber-950">Advertencias clave</div>
+                      <ul className="list-disc pl-4 space-y-1 text-amber-900">
+                        {stage.warnings.map((w) => (
+                          <li key={w}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <label className="block space-y-1">
+                      <span className="font-medium text-slate-700">
+                        Notas personales de esta etapa
+                      </span>
+                      <textarea
+                        rows={2}
+                        value={workspace.stageNotes[stage.id] ?? ''}
+                        onChange={(e) => updateStageNote(stage.id, e.target.value)}
+                        placeholder="Anota fechas, contactos de banco/notaría o acuerdos..."
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#0B1B32]"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {/* TAB 5: AI DOCUMENT ANALYZER */}
+      {activeTab === 'documents' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <section className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#0E7C5B]">
+                <FileSearch className="h-4 w-4" />
+                Exclusivo Homebuyer Kit · Procesamiento puntual sin almacenamiento
               </div>
-            </section>
-          )}
-        </>
+              <h2 className="font-display text-lg font-bold text-[#0B1B32]">
+                Analizador Documental con IA
+              </h2>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Sube una Nota Simple, borrador de arras, oferta hipotecaria, FEIN o provisión de
+                gastos (PDF, imagen o texto) para extraer datos clave, explicar cláusulas y listar
+                puntos concretos a revisar antes de firmar.
+              </p>
+            </div>
+
+            <label className="block space-y-1 text-xs">
+              <span className="font-medium text-slate-700">Tipo de documento</span>
+              <select
+                value={docTypeHint}
+                onChange={(e) => setDocTypeHint(e.target.value as KitDocumentTypeDto)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0B1B32]"
+              >
+                <option value="contrato_arras">Contrato de arras / reserva</option>
+                <option value="nota_simple">Nota Simple Registral</option>
+                <option value="oferta_hipotecaria">Oferta hipotecaria</option>
+                <option value="fein">FEIN / FiAE</option>
+                <option value="escritura_gastos">Borrador de escritura / provisión</option>
+                <option value="otro">Otro documento inmobiliario</option>
+              </select>
+            </label>
+
+            <div className="space-y-1.5 text-xs">
+              <span className="font-medium text-slate-700 block">
+                Subir archivo (PDF, JPG, PNG, WEBP o TXT · máx. 4 MB)
+              </span>
+              <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 cursor-pointer hover:bg-slate-100 transition-colors">
+                <Upload className="h-4 w-4 text-slate-500" />
+                <span className="text-slate-700 font-medium">
+                  {docFileName ? docFileName : 'Seleccionar documento desde tu dispositivo'}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,image/jpeg,image/png,image/webp,.txt"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </label>
+              {docFileName && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDocFileName(null);
+                    setDocMimeType(null);
+                    setDocFileBase64(null);
+                  }}
+                  className="text-[11px] text-slate-500 hover:text-red-600 underline"
+                >
+                  Quitar archivo adjunto
+                </button>
+              )}
+            </div>
+
+            <label className="block space-y-1 text-xs">
+              <span className="font-medium text-slate-700">
+                O pega el texto / cláusulas del documento
+              </span>
+              <textarea
+                rows={6}
+                value={docPastedText}
+                onChange={(e) => setDocPastedText(e.target.value)}
+                placeholder="Pega aquí las cláusulas de arras, condiciones de la FEIN o texto de la Nota Simple (puedes anonimizar nombres o DNI si lo prefieres)..."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#0B1B32]"
+              />
+            </label>
+
+            <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={docConsent}
+                onChange={(e) => setDocConsent(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300"
+              />
+              <span>
+                Confirmo que envío este documento voluntariamente para su análisis puntual mediante
+                IA (sin almacenamiento en servidor) y entiendo que el resultado es orientativo y no
+                sustituye asesoramiento jurídico o notarial.
+              </span>
+            </label>
+
+            {docError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900 flex items-start gap-2"
+              >
+                <AlertCircle className="h-4 w-4 text-red-700 shrink-0 mt-0.5" />
+                <span>{docError}</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={docLoading}
+              onClick={() => void handleAnalyzeDocument()}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0B1B32] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#162D4C] disabled:opacity-50"
+            >
+              {docLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileCheck2 className="h-4 w-4" />
+              )}
+              {docLoading ? 'Analizando documento...' : 'Analizar documento con IA'}
+            </button>
+
+            {docQuota && (
+              <p className="text-[11px] text-slate-500 text-center tabular-nums">
+                Uso diario del analizador: {docQuota.usedToday} / {docQuota.dailyLimit} documentos
+                hoy ({docQuota.remainingToday} restantes).
+              </p>
+            )}
+          </section>
+
+          <section className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
+            {!docResult ? (
+              <div className="h-full flex flex-col items-center justify-center text-center py-12 space-y-3">
+                <Scale className="h-9 w-9 text-slate-300" />
+                <h3 className="font-display text-base font-bold text-[#0B1B32]">
+                  Resultado estructurado de tu documento
+                </h3>
+                <p className="text-xs text-slate-500 max-w-md leading-relaxed">
+                  El analizador extrae únicamente datos presentes en tu archivo, explica cláusulas
+                  en lenguaje claro, señala posibles ausencias y prepara tu lista de preguntas para
+                  el banco, abogado o notario.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="border-b border-slate-100 pb-3 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-[#0E7C5B]">
+                      {docResult.documentTypeLabel}
+                    </div>
+                    <h3 className="font-display text-lg font-bold text-[#0B1B32]">
+                      Resumen y hallazgos del documento
+                    </h3>
+                  </div>
+                </div>
+
+                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  {docResult.documentSummary}
+                </p>
+
+                {docResult.extractedFacts.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Hechos extraídos del documento
+                    </h4>
+                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                      {docResult.extractedFacts.map((fact, idx) => (
+                        <div key={`${fact.label}-${idx}`} className="p-3 text-xs space-y-0.5">
+                          <div className="flex justify-between gap-3">
+                            <span className="font-semibold text-[#0B1B32]">{fact.label}</span>
+                            <span className="font-mono text-[#0E7C5B] font-semibold">
+                              {fact.value}
+                            </span>
+                          </div>
+                          {fact.evidence && (
+                            <p className="text-[11px] text-slate-500 italic">
+                              Evidencia: «{fact.evidence}»
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {docResult.keyClauses.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Cláusulas relevantes en lenguaje claro
+                    </h4>
+                    <div className="space-y-2">
+                      {docResult.keyClauses.map((clause, idx) => (
+                        <div
+                          key={`${clause.title}-${idx}`}
+                          className="rounded-xl border border-slate-200 p-3 text-xs space-y-1"
+                        >
+                          <div className="font-semibold text-[#0B1B32]">{clause.title}</div>
+                          <p className="text-slate-600 leading-relaxed">
+                            {clause.plainExplanation}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {docResult.reviewChecklist.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Puntos concretos a revisar con notario, abogado o banco
+                    </h4>
+                    <ul className="list-disc pl-5 space-y-1 text-xs text-slate-700">
+                      {docResult.reviewChecklist.map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {docResult.missingOrUnclear.length > 0 && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-1.5">
+                    <div className="text-xs font-semibold text-amber-950">
+                      Elementos ausentes o poco claros en el texto aportado
+                    </div>
+                    <ul className="list-disc pl-4 space-y-1 text-xs text-amber-900">
+                      {docResult.missingOrUnclear.map((m, idx) => (
+                        <li key={idx}>{m}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-[11px] text-slate-600 leading-relaxed flex items-start gap-2">
+                  <ShieldCheck className="h-4 w-4 text-[#0B1B32] shrink-0 mt-0.5" />
+                  <span>{docResult.legalBoundaryNotice}</span>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* TAB 6: FINAL PURCHASE REPORT PDF & DOWNLOADS */}
+      {activeTab === 'report' && (
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-[#0E7C5B]">
+                  Regenerable al instante desde tus datos reales
+                </div>
+                <h2 className="font-display text-xl font-bold text-[#0B1B32]">
+                  Informe Final de Compra de Vivienda (PDF Editorial · 10 secciones)
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
+                  Consolida en un documento limpio y profesional tu vivienda analizada, impuestos,
+                  financiación, comparativa bancaria, test de estrés, amortización anticipada,
+                  viabilidad, riesgos, viviendas guardadas y el progreso de tus 9 etapas.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => exportHomebuyerFinalReportPdf(workspace)}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0E7C5B] px-5 py-3 text-xs sm:text-sm font-semibold text-white hover:bg-[#0B664B] shrink-0"
+              >
+                <FileDown className="h-4 w-4" />
+                Descargar Informe Final PDF
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+              {[
+                '01. Resumen ejecutivo y veredicto',
+                '02. Vivienda y perfil comprador',
+                '03. Impuestos y gastos de cierre',
+                '04. Financiación y liquidez',
+                '05. Escenarios, ofertas y estrés',
+                '06. Viabilidad y precio máximo',
+                '07. Riesgos detectados',
+                '08. Comparativa de viviendas',
+                '09. Progreso checklist 9 etapas',
+                '10. Conclusiones y aviso legal',
+              ].map((sec) => (
+                <div
+                  key={sec}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 font-medium text-[#0B1B32]"
+                >
+                  {sec}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Classic server-protected exports (Excel CSV, TXT checklists, classic summary PDF) */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+            <div>
+              <h3 className="font-display text-base font-bold text-[#0B1B32]">
+                Plantillas editables y descargas adicionales del Kit
+              </h3>
+              <p className="text-xs text-slate-500">
+                Descarga tus hojas de trabajo en formato compatible con Excel o texto plano.
+              </p>
+            </div>
+
+            {downloadNotice && (
+              <div
+                role={downloadNotice.type === 'error' ? 'alert' : 'status'}
+                className={`rounded-xl border px-4 py-3 text-xs ${
+                  downloadNotice.type === 'error'
+                    ? 'border-red-200 bg-red-50 text-red-900'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                }`}
+              >
+                {downloadNotice.text}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={downloadingFormat !== null}
+                onClick={() => void handleServerDownload('csv')}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-50"
+              >
+                {downloadingFormat === 'csv' ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#0E7C5B]" />
+                ) : (
+                  <FileSpreadsheet className="h-4 w-4 text-[#0E7C5B]" />
+                )}
+                Plantillas Excel (CSV)
+              </button>
+              <button
+                type="button"
+                disabled={downloadingFormat !== null}
+                onClick={() => void handleServerDownload('txt')}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-50"
+              >
+                {downloadingFormat === 'txt' ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-slate-600" />
+                ) : (
+                  <FileText className="h-4 w-4 text-slate-600" />
+                )}
+                Checklists en texto (.txt)
+              </button>
+              <button
+                type="button"
+                disabled={downloadingFormat !== null}
+                onClick={() => void handleServerDownload('pdf')}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#0B1B32] hover:bg-slate-50 disabled:opacity-50"
+              >
+                {downloadingFormat === 'pdf' ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-slate-600" />
+                ) : (
+                  <Home className="h-4 w-4 text-slate-600" />
+                )}
+                Cuaderno clásico de checklists (PDF)
+              </button>
+            </div>
+          </section>
+        </div>
       )}
     </div>
   );

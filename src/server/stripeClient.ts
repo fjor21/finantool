@@ -43,6 +43,56 @@ export function readLegacyStripeCustomerId(
   return normalizeStripeCustomerId((profile as Record<string, unknown>).stripeCustomerId);
 }
 
+export function normalizeEmailForStripe(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().toLowerCase();
+  return trimmed.length > 0 && trimmed.includes('@') ? trimmed : null;
+}
+
+export type StripeCustomerMatchStrength = 'uid_match' | 'email_match' | null;
+
+export function matchStripeCustomerForUser(
+  customer: {
+    id?: string;
+    deleted?: boolean;
+    livemode?: boolean;
+    email?: string | null;
+    metadata?: Record<string, string> | null;
+  } | null | undefined,
+  params: {
+    uid: string;
+    email: string | null;
+    mode: StripeMode;
+  }
+): StripeCustomerMatchStrength {
+  if (!customer || typeof customer.id !== 'string' || !customer.id.trim()) {
+    return null;
+  }
+  if (customer.deleted === true) {
+    return null;
+  }
+  const expectedLivemode = params.mode === 'live';
+  if (typeof customer.livemode === 'boolean' && customer.livemode !== expectedLivemode) {
+    return null;
+  }
+
+  const metaUid =
+    typeof customer.metadata?.firebaseUid === 'string'
+      ? customer.metadata.firebaseUid.trim()
+      : '';
+  if (metaUid) {
+    return metaUid === params.uid ? 'uid_match' : null;
+  }
+
+  const expectedEmail = normalizeEmailForStripe(params.email);
+  const customerEmail = normalizeEmailForStripe(customer.email);
+  if (expectedEmail && customerEmail && expectedEmail === customerEmail) {
+    return 'email_match';
+  }
+
+  return null;
+}
+
 function redactStripeSecrets(text: string): string {
   return text
     .replace(/\b(?:sk|rk|pk)_(?:live|test)_[a-zA-Z0-9_]+\b/gi, '[REDACTED_STRIPE_KEY]')

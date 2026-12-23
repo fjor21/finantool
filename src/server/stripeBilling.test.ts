@@ -96,6 +96,26 @@ class InMemoryBillingStore implements StripeUserStore, StripeWebhookStore {
     return stripeCustomerId;
   }
 
+  async replaceStripeCustomerId(
+    uid: string,
+    stripeCustomerId: string,
+    email: string | null,
+    mode: StripeMode
+  ): Promise<string> {
+    const existing = this.users.get(uid);
+    const modeField = getStripeCustomerFieldForMode(mode);
+    this.users.set(uid, {
+      plan: 'free',
+      subscriptionStatus: 'none',
+      hasPurchasedKit: false,
+      ...(existing ?? {}),
+      uid,
+      email: existing?.email ?? email ?? '',
+      [modeField]: stripeCustomerId,
+    });
+    return stripeCustomerId;
+  }
+
   async runTransaction<T>(
     fn: (ctx: WebhookTransactionContext) => Promise<T>
   ): Promise<T> {
@@ -2220,7 +2240,7 @@ async function run() {
           return { id: `cus_test_iso_${createdTestKeys.length}` };
         },
         async retrieve(id: string) {
-          if (id === 'cus_legacy_test_999') {
+          if (id === 'cus_legacy_test_999' || id.startsWith('cus_test_iso_')) {
             return { id, deleted: false, livemode: false };
           }
           const err = new Error(`No such customer: '${id}'`) as Error & {
@@ -2261,7 +2281,7 @@ async function run() {
           return { id: `cus_live_iso_${createdLiveKeys.length}` };
         },
         async retrieve(id: string) {
-          if (id === 'cus_legacy_live_888') {
+          if (id === 'cus_legacy_live_888' || id.startsWith('cus_live_iso_')) {
             return { id, deleted: false, livemode: true };
           }
           const err = new Error(
@@ -2650,6 +2670,344 @@ async function run() {
     } finally {
       await new Promise<void>((r) => dualTestServer.close(() => r()));
       await new Promise<void>((r) => dualLiveServer.close(() => r()));
+    }
+  }
+
+  // 14. LIVE Customer Recovery, Stale Customer Self-Healing & Full LIVE Subscription Lifecycle
+  {
+    const recStore = new InMemoryBillingStore();
+    recStore.seedUser('uid_rec_sub', {
+      email: 'rec_sub@finantool.es',
+      plan: 'premium',
+      subscriptionStatus: 'active',
+      stripeSubscriptionId: 'sub_live_recover_1',
+      // stripeCustomerIdLive deliberately missing!
+    });
+    recStore.seedUser('uid_rec_email', {
+      email: 'rec_email@finantool.es',
+      plan: 'premium',
+      subscriptionStatus: 'active',
+      // Both stripeCustomerIdLive and stripeSubscriptionId missing!
+    });
+    recStore.seedUser('uid_rec_stale', {
+      email: 'rec_stale@finantool.es',
+      stripeCustomerIdLive: 'cus_live_deleted_999',
+      plan: 'premium',
+      subscriptionStatus: 'active',
+    });
+    recStore.seedUser('uid_rec_test_only_active', {
+      email: 'test_only_active@finantool.es',
+      stripeCustomerIdTest: 'cus_test_old_1',
+      plan: 'premium',
+      subscriptionStatus: 'active',
+    });
+    recStore.seedUser('uid_rec_none', {
+      email: 'none@finantool.es',
+      plan: 'free',
+      subscriptionStatus: 'none',
+    });
+
+    const recLiveConfig: StripeServerConfig = {
+      enabled: true,
+      mode: 'live',
+      secretKey: 'sk_live_recovery_test_only',
+      webhookSecret: 'whsec_live_recovery_test_only',
+      priceIdPremium: 'price_1UpWm2Jhtc1466YCLS3ESv4H',
+      priceIdKit: 'price_1UpWm2Jhtc1466YCx87uThBl',
+      appOrigin: 'https://finantool.ai.studio',
+    };
+
+    const recPortalCustomers: string[] = [];
+    const recCreatedCustomers: string[] = [];
+    const recCheckoutCustomers: string[] = [];
+
+    const recLiveStripe: StripeCheckoutApiClient = {
+      customers: {
+        async create(params) {
+          const id = `cus_live_new_${recCreatedCustomers.length + 1}`;
+          recCreatedCustomers.push(`${id}:${params.metadata?.firebaseUid ?? ''}`);
+          return { id };
+        },
+        async retrieve(id) {
+          if (id === 'cus_live_deleted_999') {
+            const err = new Error('No such customer: cus_live_deleted_999') as Error & {
+              code?: string;
+              statusCode?: number;
+              param?: string;
+            };
+            err.code = 'resource_missing';
+            err.statusCode = 404;
+            err.param = 'id';
+            throw err;
+          }
+          if (id === 'cus_live_from_sub_1') {
+            return {
+              id,
+              livemode: true,
+              deleted: false,
+              email: 'rec_sub@finantool.es',
+              metadata: { firebaseUid: 'uid_rec_sub' },
+            };
+          }
+          if (id === 'cus_live_healed_1') {
+            return {
+              id,
+              livemode: true,
+              deleted: false,
+              email: 'rec_stale@finantool.es',
+              metadata: { firebaseUid: 'uid_rec_stale' },
+            };
+          }
+          return { id, livemode: true, deleted: false };
+        },
+        async search({ query }) {
+          if (query.includes('uid_rec_stale')) {
+            return {
+              data: [
+                {
+                  id: 'cus_live_healed_1',
+                  livemode: true,
+                  deleted: false,
+                  email: 'rec_stale@finantool.es',
+                  metadata: { firebaseUid: 'uid_rec_stale' },
+                },
+              ],
+            };
+          }
+          return { data: [] };
+        },
+        async list({ email }) {
+          if (email === 'rec_email@finantool.es') {
+            return {
+              data: [
+                // Must ignore another user's firebaseUid!
+                {
+                  id: 'cus_live_other_user',
+                  livemode: true,
+                  deleted: false,
+                  email: 'rec_email@finantool.es',
+                  metadata: { firebaseUid: 'uid_someone_else' },
+                },
+                // Must ignore TEST customer!
+                {
+                  id: 'cus_test_wrong_env',
+                  livemode: false,
+                  deleted: false,
+                  email: 'rec_email@finantool.es',
+                  metadata: {} as Record<string, string>,
+                },
+                // Valid LIVE customer with active subscription
+                {
+                  id: 'cus_live_email_match_active',
+                  livemode: true,
+                  deleted: false,
+                  email: 'rec_email@finantool.es',
+                  metadata: {} as Record<string, string>,
+                },
+              ],
+            };
+          }
+          return { data: [] };
+        },
+      },
+      subscriptions: {
+        async retrieve(id) {
+          if (id === 'sub_live_recover_1') {
+            return {
+              id,
+              customer: 'cus_live_from_sub_1',
+              status: 'active',
+              livemode: true,
+              metadata: { firebaseUid: 'uid_rec_sub', product: 'premium' },
+            };
+          }
+          throw Object.assign(new Error('No such subscription'), {
+            code: 'resource_missing',
+            statusCode: 404,
+          });
+        },
+        async list({ customer }) {
+          if (customer === 'cus_live_email_match_active') {
+            return { data: [{ id: 'sub_live_email_1', status: 'active' }] };
+          }
+          return { data: [] };
+        },
+      },
+      checkout: {
+        sessions: {
+          async create(params) {
+            recCheckoutCustomers.push(String(params.customer));
+            return {
+              id: `cs_live_rec_${recCheckoutCustomers.length}`,
+              url: `https://checkout.stripe.com/c/pay/cs_live_rec_${recCheckoutCustomers.length}`,
+            };
+          },
+        },
+      },
+      billingPortal: {
+        sessions: {
+          async create(params) {
+            recPortalCustomers.push(params.customer);
+            return { url: `https://billing.stripe.com/p/session/live_${params.customer}` };
+          },
+        },
+      },
+    };
+
+    const recVerifyToken = async (token: string) => {
+      const map: Record<string, { uid: string; email: string }> = {
+        tok_rec_sub: { uid: 'uid_rec_sub', email: 'rec_sub@finantool.es' },
+        tok_rec_email: { uid: 'uid_rec_email', email: 'rec_email@finantool.es' },
+        tok_rec_stale: { uid: 'uid_rec_stale', email: 'rec_stale@finantool.es' },
+        tok_rec_test_only_active: {
+          uid: 'uid_rec_test_only_active',
+          email: 'test_only_active@finantool.es',
+        },
+        tok_rec_none: { uid: 'uid_rec_none', email: 'none@finantool.es' },
+      };
+      const entry = map[token];
+      if (!entry) throw new Error('Invalid token');
+      return { uid: entry.uid, email: entry.email, emailVerified: true };
+    };
+
+    const recLiveSdk = new Stripe('sk_live_rec_webhook_helper');
+    const { app: recApp } = await createApp({
+      production: true,
+      distDir: path.resolve(process.cwd(), 'dist'),
+      stripeDeps: {
+        verifyToken: recVerifyToken,
+        store: recStore,
+        isStripeDisabled: () => false,
+        getStripe: () => ({ stripe: recLiveStripe, config: recLiveConfig }),
+      },
+      stripeWebhookDeps: {
+        store: recStore,
+        isStripeDisabled: () => false,
+        getWebhookConfig: () => ({
+          stripe: recLiveSdk,
+          webhookSecret: 'whsec_live_recovery_test_only',
+          mode: 'live',
+        }),
+      },
+    });
+
+    const recServer = http.createServer(recApp);
+    await new Promise<void>((r) => recServer.listen(0, '127.0.0.1', r));
+    const recAddr = recServer.address();
+    assert.ok(recAddr && typeof recAddr === 'object');
+    const recUrl = `http://127.0.0.1:${recAddr.port}`;
+
+    try {
+      // 14a. Portal recovers LIVE customer via stripeSubscriptionId and backfills stripeCustomerIdLive
+      const portalFromSub = await jsonRequest(
+        recUrl,
+        'POST',
+        '/api/stripe/create-portal-session',
+        { headers: { Authorization: 'Bearer tok_rec_sub' }, body: {} }
+      );
+      assert.equal(portalFromSub.status, 200);
+      assert.equal(recPortalCustomers[0], 'cus_live_from_sub_1');
+      assert.equal(
+        recStore.users.get('uid_rec_sub')?.stripeCustomerIdLive,
+        'cus_live_from_sub_1'
+      );
+
+      // 14b. Portal recovers LIVE customer via verified email list, rejecting TEST & other-uid customers
+      const portalFromEmail = await jsonRequest(
+        recUrl,
+        'POST',
+        '/api/stripe/create-portal-session',
+        { headers: { Authorization: 'Bearer tok_rec_email' }, body: {} }
+      );
+      assert.equal(portalFromEmail.status, 200);
+      assert.equal(recPortalCustomers[1], 'cus_live_email_match_active');
+      assert.equal(
+        recStore.users.get('uid_rec_email')?.stripeCustomerIdLive,
+        'cus_live_email_match_active'
+      );
+
+      // 14c. Stale/deleted stripeCustomerIdLive self-heals via customers.search without dead-ending
+      const portalHealed = await jsonRequest(
+        recUrl,
+        'POST',
+        '/api/stripe/create-portal-session',
+        { headers: { Authorization: 'Bearer tok_rec_stale' }, body: {} }
+      );
+      assert.equal(portalHealed.status, 200);
+      assert.equal(recPortalCustomers[2], 'cus_live_healed_1');
+      assert.equal(
+        recStore.users.get('uid_rec_stale')?.stripeCustomerIdLive,
+        'cus_live_healed_1'
+      );
+
+      // 14d. Truly missing customer returns structured 400 with action='subscribe_premium'
+      const portalNone = await jsonRequest(
+        recUrl,
+        'POST',
+        '/api/stripe/create-portal-session',
+        { headers: { Authorization: 'Bearer tok_rec_none' }, body: {} }
+      );
+      assert.equal(portalNone.status, 400);
+      assert.equal(portalNone.body.code, 'STRIPE_CUSTOMER_NOT_FOUND');
+      assert.equal(portalNone.body.action, 'subscribe_premium');
+
+      // 14e. User with TEST-only subscription status in Firestore is NOT falsely blocked from LIVE Premium Checkout
+      const liveCheckoutDespiteTestState = await jsonRequest(
+        recUrl,
+        'POST',
+        '/api/stripe/create-checkout-session',
+        {
+          headers: { Authorization: 'Bearer tok_rec_test_only_active' },
+          body: { product: 'premium' },
+        }
+      );
+      assert.equal(liveCheckoutDespiteTestState.status, 200);
+      assert.equal(
+        recStore.users.get('uid_rec_test_only_active')?.stripeCustomerIdLive,
+        'cus_live_new_1'
+      );
+      assert.equal(
+        recStore.users.get('uid_rec_test_only_active')?.stripeCustomerIdTest,
+        'cus_test_old_1'
+      );
+
+      // Full LIVE cancellation webhook revokes Premium while keeping stripeCustomerIdLive intact
+      const cancelRaw = JSON.stringify({
+        id: 'evt_live_rec_cancel_1',
+        object: 'event',
+        type: 'customer.subscription.deleted',
+        livemode: true,
+        created: 7000,
+        data: {
+          object: {
+            id: 'sub_live_recover_1',
+            object: 'subscription',
+            customer: 'cus_live_from_sub_1',
+            status: 'canceled',
+            metadata: { firebaseUid: 'uid_rec_sub' },
+          },
+        },
+      });
+      const cancelSig = Stripe.webhooks.generateTestHeaderString({
+        payload: cancelRaw,
+        secret: 'whsec_live_recovery_test_only',
+      });
+      const cancelRes = await jsonRequest(recUrl, 'POST', '/api/stripe/webhook', {
+        headers: {
+          'Content-Type': 'application/json',
+          'stripe-signature': cancelSig,
+        },
+        rawBody: cancelRaw,
+      });
+      assert.equal(cancelRes.status, 200);
+      assert.equal(recStore.users.get('uid_rec_sub')?.plan, 'free');
+      assert.equal(recStore.users.get('uid_rec_sub')?.subscriptionStatus, 'canceled');
+      assert.equal(
+        recStore.users.get('uid_rec_sub')?.stripeCustomerIdLive,
+        'cus_live_from_sub_1'
+      );
+    } finally {
+      await new Promise<void>((r) => recServer.close(() => r()));
     }
   }
 

@@ -240,15 +240,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   const handleOpenBillingPortal = async () => {
-    if (!user || !emailVerified || !billingAccount.hasBillingCustomer || portalLoading) {
+    const canTryPortal =
+      billingAccount.hasBillingCustomer || entitlements.activePlan === 'premium';
+    if (!user || !emailVerified || !canTryPortal || portalLoading) {
       return;
     }
     setErrorMsg(null);
     setSuccessMsg(null);
     setPortalLoading(true);
     try {
-      await openStripePortal(user, billingAccount.hasBillingCustomer);
+      await openStripePortal(user, billingAccount.hasBillingCustomer, {
+        allowServerRecovery: true,
+      });
     } catch (err) {
+      if (
+        err instanceof BillingApiError &&
+        err.code === 'STRIPE_CUSTOMER_NOT_FOUND'
+      ) {
+        setSuccessMsg(
+          'Aún no consta una suscripción ni historial de facturación activo en Stripe para esta cuenta. Puedes activar FinanTool Premium desde la sección Planes y Precios.'
+        );
+        setPortalLoading(false);
+        return;
+      }
       setErrorMsg(
         err instanceof BillingApiError
           ? err.message
@@ -444,7 +458,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </p>
                 )}
 
-                {emailVerified && billingAccount.hasBillingCustomer && (
+                {emailVerified &&
+                  (billingAccount.hasBillingCustomer ||
+                    entitlements.activePlan === 'premium') && (
                   <button
                     type="button"
                     disabled={portalLoading || submitting}

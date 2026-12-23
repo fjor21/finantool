@@ -13,47 +13,65 @@ import { useAuth } from '../contexts/AuthContext';
 import { BillingApiError, startStripeCheckout } from '../lib/billingApi';
 
 interface FeaturePaywallProps {
-  feature: 'comparator' | 'kit';
+  feature: 'comparator' | 'kit' | 'finanzas';
   onNavigate: (route: AppRoute) => void;
   onOpenAuth: (mode?: 'login' | 'register', contextMessage?: string) => void;
 }
 
 const FEATURE_COPY = {
-  comparator: {
+  finanzas: {
     kicker: 'FinanTool Premium · 7,99 €/mes',
     product: 'premium' as const,
-    title: 'Comparador de hasta 5 viviendas, historial y exportación CSV',
+    title: 'Suite completa de finanzas personales, simulador a 20 años e IA',
     description:
-      'Contrasta hasta 5 inmuebles en paralelo, guarda tu historial con fechas, sincroniza tus escenarios en la nube y expórtalos a Excel.',
+      'Controla tu patrimonio real, gestiona gastos y presupuestos con importación CSV, simula 6 decisiones financieras clave a 1–20 años, planifica FIRE/jubilación y consulta al Asistente Financiero IA conectado a tus datos.',
     ctaAuthenticated: 'Suscribirme a Premium · 7,99 €/mes',
     authContext:
       'Inicia sesión o crea tu cuenta gratuita para activar FinanTool Premium (7,99 €/mes).',
     highlights: [
-      'Comparador paralelo de hasta 5 viviendas y escenarios hipotecarios',
-      'Historial de escenarios guardado con sincronización en la nube',
-      'Exportación CSV compatible con Microsoft Excel en español',
-      'Suscripción mensual cancelable en cualquier momento desde tu cuenta',
+      'Panel financiero personal: patrimonio neto, ahorro real, DTI y fondo de emergencia',
+      'Control de gastos, presupuestos por categoría, importación CSV y detección de recurrentes',
+      'Simulador de 6 decisiones clave a 1, 3, 5, 10 y 20 años (nominal y real ajustado a inflación)',
+      'Planificador de objetivos, calculadora FIRE/jubilación, Asistente IA y comparador de 5 viviendas',
     ],
     independenceNote:
-      'Premium es independiente y no incluye el Kit de Compra de Vivienda (29 € pago único).',
+      'Premium (7,99 €/mes) es independiente y no incluye el Homebuyer Kit (29 € pago único). Cancelable en cualquier momento desde el portal de Stripe.',
+  },
+  comparator: {
+    kicker: 'FinanTool Premium · 7,99 €/mes',
+    product: 'premium' as const,
+    title: 'Comparador de hasta 5 viviendas + Suite completa de Finanzas Premium',
+    description:
+      'Contrasta hasta 5 inmuebles en paralelo, guarda tu historial en la nube, expórtalo a Excel y desbloquea toda la suite de finanzas personales, simulador a 20 años y Asistente IA.',
+    ctaAuthenticated: 'Suscribirme a Premium · 7,99 €/mes',
+    authContext:
+      'Inicia sesión o crea tu cuenta gratuita para activar FinanTool Premium (7,99 €/mes).',
+    highlights: [
+      'Comparador paralelo de hasta 5 viviendas e historial sincronizado en la nube',
+      'Suite completa de Finanzas Personales: presupuestos, objetivos, FIRE y simulador a 20 años',
+      'Asistente Financiero IA web conectado a tus métricas reales (sin datos inventados)',
+      'Exportación en PDF editorial y CSV compatible con Excel · Cancela cuando quieras',
+    ],
+    independenceNote:
+      'Premium es independiente y no incluye el Homebuyer Kit (29 € pago único).',
   },
   kit: {
-    kicker: 'Kit de Compra de Vivienda · 29 € pago único',
+    kicker: 'Homebuyer Kit · 29 € pago único',
     product: 'kit' as const,
-    title: 'Checklists operativos, plantillas financieras y plan de ahorro',
+    title: 'Suite integral para comprar vivienda con seguridad',
     description:
-      'Accede de forma permanente a los 7 módulos del Kit (finanzas, documentación, visitas, arras, presupuesto y plan de ahorro) con descarga en PDF, CSV y texto.',
-    ctaAuthenticated: 'Comprar Kit · 29 € pago único',
+      'Accede de forma permanente al analizador completo de inmuebles e impuestos autonómicos, simulador hipotecario avanzado con estrés de tipos, comparador multi-vivienda, checklist interactivo de 9 etapas, analizador documental con IA e Informe Final en PDF.',
+    ctaAuthenticated: 'Comprar Homebuyer Kit · 29 € pago único',
     authContext:
-      'Inicia sesión o crea tu cuenta gratuita para adquirir el Kit de Compra (29 € pago único).',
+      'Inicia sesión o crea tu cuenta gratuita para adquirir el Homebuyer Kit (29 € pago único).',
     highlights: [
-      '4 checklists interactivos con sincronización en la nube tras tu compra',
-      'Plantillas pre-rellenadas de comparación, presupuesto integral y plan de ahorro',
-      'Descarga ilimitada del paquete en PDF, Excel (CSV) y texto plano (.txt)',
-      'Pago único sin suscripción ni cuotas recurrentes',
+      'Analizador completo de vivienda, impuestos configurables, viabilidad y precio máximo recomendado',
+      'Simulador hipotecario fija/mixta/variable, comparador bancario, estrés (+1/+2/+3 %) y amortización',
+      'Checklist guiado de 9 etapas con documentos, alertas, notas personales y sincronización en nube',
+      'Analizador Documental IA (Nota Simple, arras, FEIN) + Informe Final PDF de 10 secciones y CSV',
     ],
     independenceNote:
-      'El Kit de Compra es un producto independiente: no requiere Premium y tampoco concede suscripción Premium.',
+      'El Homebuyer Kit es un producto de pago único independiente: no requiere Premium y tampoco concede suscripción mensual Premium.',
   },
 };
 

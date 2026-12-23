@@ -64,6 +64,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
   const [pendingProduct, setPendingProduct] =
     useState<StripeProductChoice | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [noBillingCustomerNotice, setNoBillingCustomerNotice] = useState(false);
   const [sessionCheck, setSessionCheck] =
     useState<CheckoutSessionStatusResponse | null>(null);
   const [sessionCheckError, setSessionCheckError] = useState<string | null>(
@@ -225,6 +226,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
   const handleCheckout = async (product: StripeProductChoice) => {
     if (busyAction) return;
     setActionError(null);
+    setNoBillingCustomerNotice(false);
 
     const productLabel =
       product === 'premium'
@@ -282,6 +284,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
   const handleOpenPortal = async () => {
     if (busyAction) return;
     setActionError(null);
+    setNoBillingCustomerNotice(false);
 
     if (!user || !emailVerified) {
       if (onRequireAuth || onOpenAuth) {
@@ -295,8 +298,18 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
 
     setBusyAction('portal');
     try {
-      await openStripePortal(user, billingAccount.hasBillingCustomer);
+      await openStripePortal(user, billingAccount.hasBillingCustomer, {
+        allowServerRecovery: true,
+      });
     } catch (err) {
+      if (
+        err instanceof BillingApiError &&
+        err.code === 'STRIPE_CUSTOMER_NOT_FOUND'
+      ) {
+        setNoBillingCustomerNotice(true);
+        setBusyAction(null);
+        return;
+      }
       const msg =
         err instanceof BillingApiError
           ? err.message
@@ -531,6 +544,43 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
 
         {renderCheckoutReturnBanner()}
 
+        {noBillingCustomerNotice && (
+          <div
+            role="status"
+            className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-slate-700"
+          >
+            <div className="space-y-1">
+              <div className="font-semibold text-[#0B1B32]">
+                Todavía no tienes una suscripción activa en facturación
+              </div>
+              <p className="text-slate-600 leading-relaxed">
+                El portal de Stripe se habilita automáticamente tras completar tu primera compra o suscripción en esta cuenta. Si quieres activar FinanTool Premium, puedes suscribirte ahora mismo.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {!isPremiumActive && (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => void handleCheckout('premium')}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0B664B] disabled:opacity-60 whitespace-nowrap"
+                >
+                  Contratar Premium (7,99 €/mes)
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setNoBillingCustomerNotice(false)}
+                aria-label="Cerrar aviso"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[#0B1B32]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {actionError && (
           <div
             role="alert"
@@ -720,7 +770,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                               Abrir comparador de viviendas
                             </button>
                           )}
-                          {emailVerified && billingAccount.hasBillingCustomer && (
+                          {emailVerified && (billingAccount.hasBillingCustomer || isPremiumActive) && (
                             <button
                               type="button"
                               disabled={busyAction !== null}

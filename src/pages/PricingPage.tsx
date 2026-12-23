@@ -23,40 +23,46 @@ const COMPARISON_ROWS: {
   kit: { included: boolean; detail: string };
 }[] = [
   {
-    feature: 'Calculadoras (Hipoteca, Gastos, Ahorro) e informe resumen',
+    feature: 'Calculadoras (Hipoteca, Gastos, Ahorro) e informe PDF básico',
     free: { included: true, detail: 'Ilimitado' },
     premium: { included: true, detail: 'Ilimitado' },
     kit: { included: true, detail: 'Incluido en web' },
   },
   {
-    feature: 'Informe financiero descargable en PDF',
-    free: { included: true, detail: 'Escenario activo' },
-    premium: { included: true, detail: 'PDF + exportación CSV' },
-    kit: { included: true, detail: 'PDF + Kit de 7 módulos' },
-  },
-  {
-    feature: 'Comparador multipropiedad (hasta 5 viviendas)',
+    feature: 'Panel financiero personal, control de gastos/presupuestos e importación CSV',
     free: { included: false, detail: 'No incluido' },
-    premium: { included: true, detail: 'Incluido con historial' },
+    premium: { included: true, detail: 'Suite completa + nube' },
     kit: { included: false, detail: 'Requiere Premium' },
   },
   {
-    feature: 'Sincronización en la nube entre dispositivos',
-    free: { included: false, detail: 'Solo navegador local' },
-    premium: { included: true, detail: 'Sincronización automática' },
-    kit: { included: true, detail: 'Progreso del Kit en nube' },
-  },
-  {
-    feature: 'Exportación CSV compatible con Excel',
+    feature: 'Simulador de 6 decisiones a 1–20 años, Planificador de objetivos y FIRE',
     free: { included: false, detail: 'No incluido' },
-    premium: { included: true, detail: 'Comparador e historial' },
-    kit: { included: true, detail: 'Plantillas editables del Kit' },
+    premium: { included: true, detail: 'Nominal y real (inflación)' },
+    kit: { included: false, detail: 'Requiere Premium' },
   },
   {
-    feature: 'Kit de Compra: checklists, presupuesto y plan de 7 módulos',
+    feature: 'Asistente Financiero IA web conectado a tus métricas reales',
+    free: { included: false, detail: 'No incluido' },
+    premium: { included: true, detail: '50 consultas/día' },
+    kit: { included: false, detail: 'Requiere Premium' },
+  },
+  {
+    feature: 'Comparador multipropiedad, historial y exportación PDF/CSV',
+    free: { included: false, detail: 'No incluido' },
+    premium: { included: true, detail: 'Hasta 5 viviendas + CSV' },
+    kit: { included: true, detail: 'Comparador del Kit + CSV' },
+  },
+  {
+    feature: 'Homebuyer Kit: analizador integral, simulador hipotecario, estrés (+1/+2/+3 %) y 9 etapas',
     free: { included: false, detail: 'No incluido' },
     premium: { included: false, detail: 'Producto independiente' },
     kit: { included: true, detail: 'Acceso permanente' },
+  },
+  {
+    feature: 'Analizador Documental IA (Nota Simple, arras, FEIN) + Informe Final PDF (10 secciones)',
+    free: { included: false, detail: 'No incluido' },
+    premium: { included: false, detail: 'Producto independiente' },
+    kit: { included: true, detail: 'Incluido en el Kit' },
   },
 ];
 
@@ -180,17 +186,17 @@ export const PricingPage: React.FC<PricingPageProps> = ({
             <div className="flex flex-wrap items-center gap-4 shrink-0">
               <button
                 type="button"
-                onClick={() => onNavigate('comparador')}
+                onClick={() => onNavigate('finanzas')}
                 className="font-semibold text-[#0E7C5B] hover:underline whitespace-nowrap"
               >
-                {isPremium ? 'Abrir comparador' : 'Ver comparador'}
+                {isPremium ? 'Abrir Suite Finanzas Premium' : 'Ver Suite Finanzas Premium'}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('kit')}
                 className="font-semibold text-[#0B1B32] hover:underline whitespace-nowrap"
               >
-                {hasKit ? 'Abrir Kit de Compra' : 'Ver Kit de Compra'}
+                {hasKit ? 'Abrir Homebuyer Kit' : 'Ver Homebuyer Kit'}
               </button>
             </div>
           </div>

@@ -15,6 +15,7 @@ import {
   ReceiptText,
   Scale,
   SlidersHorizontal,
+  Wallet,
 } from 'lucide-react';
 import {
   AppRoute,
@@ -566,6 +567,17 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="divide-y divide-slate-100">
               <button
                 type="button"
+                onClick={() => onNavigate('finanzas')}
+                className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:text-[#0E7C5B] transition-colors"
+              >
+                <span className="flex items-center gap-2.5 text-xs font-medium text-[#0B1B32]">
+                  <Wallet className="h-4 w-4 text-[#0E7C5B] shrink-0" />
+                  Suite Finanzas Premium (IA, gastos y 20 años)
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigate('plan')}
                 className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:text-[#0E7C5B] transition-colors"
               >
@@ -593,7 +605,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               >
                 <span className="flex items-center gap-2.5 text-xs font-medium text-[#0B1B32]">
                   <FolderCheck className="h-4 w-4 text-slate-500 shrink-0" />
-                  Kit de Compra (7 módulos)
+                  Homebuyer Kit (9 etapas, estrés e IA documental)
                 </span>
                 <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
               </button>
@@ -608,22 +620,22 @@ export const HomePage: React.FC<HomePageProps> = ({
               </p>
               <h3 className="font-display text-base font-bold">
                 {isPremium
-                  ? 'Acceso completo a herramientas avanzadas'
-                  : 'Compara hasta 5 viviendas y sincroniza en la nube'}
+                  ? 'Acceso completo a tu Suite Finanzas Premium'
+                  : 'Finanzas personales, simulador a 20 años e IA'}
               </h3>
               <p className="text-xs text-slate-300 leading-relaxed">
                 {isPremium
-                  ? 'Tienes activos el comparador multipropiedad, historial en la nube y exportación CSV.'
-                  : 'Desde 7,99 €/mes con Stripe. O adquiere el Kit de Compra en pago único de 29 €.'}
+                  ? 'Gestiona gastos, objetivos, simulaciones a 20 años, FIRE, Asistente IA y comparador de viviendas.'
+                  : 'Desde 7,99 €/mes con Stripe. O adquiere el Homebuyer Kit completo en pago único de 29 €.'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => onNavigate('precios')}
+                onClick={() => onNavigate(isPremium ? 'finanzas' : 'precios')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E7C5B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0B664B] transition-colors whitespace-nowrap"
               >
-                {isPremium ? 'Ver facturación' : 'Ver planes y precios'}
+                {isPremium ? 'Abrir Finanzas Premium' : 'Ver planes y precios'}
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
               {!user && onOpenAuth && (

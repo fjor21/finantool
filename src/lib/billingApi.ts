@@ -86,6 +86,7 @@ export interface BillingApiDeps {
   fetchFn?: typeof fetch;
   redirectFn?: (url: string) => void;
   getIdTokenFn?: (user: User, forceRefresh?: boolean) => Promise<string>;
+  allowServerRecovery?: boolean;
 }
 
 function defaultRedirect(url: string): void {
@@ -320,7 +321,7 @@ export async function openStripePortal(
   deps: BillingApiDeps = {}
 ): Promise<string> {
   const verifiedUser = requireVerifiedAuthContext(user);
-  if (!hasBillingCustomer) {
+  if (!hasBillingCustomer && !deps.allowServerRecovery) {
     throw new BillingApiError(
       'STRIPE_CUSTOMER_NOT_FOUND',
       'Todavía no tienes ningún pago o suscripción asociada para gestionar en el portal.',
@@ -627,3 +628,75 @@ export async function downloadProtectedPurchasePlanPdf(
   );
   triggerBrowserBlobDownload(blob, filename);
 }
+
+export type KitDocumentTypeDto =
+  | 'nota_simple'
+  | 'contrato_arras'
+  | 'oferta_hipotecaria'
+  | 'fein'
+  | 'escritura_gastos'
+  | 'otro';
+
+export interface KitDocumentAnalysisDto {
+  documentType: KitDocumentTypeDto;
+  documentTypeLabel: string;
+  documentSummary: string;
+  extractedFacts: Array<{ label: string; value: string; evidence: string }>;
+  keyClauses: Array<{ title: string; plainExplanation: string }>;
+  reviewChecklist: string[];
+  missingOrUnclear: string[];
+  legalBoundaryNotice: string;
+  analyzedAt: string;
+}
+
+export interface KitDocumentAnalyzeResponse {
+  analysis: KitDocumentAnalysisDto;
+  quota: {
+    usedToday: number;
+    dailyLimit: number;
+    remainingToday: number;
+  };
+}
+
+export async function analyzeKitDocument(
+  user: User | null | undefined,
+  payload: {
+    consentAccepted: boolean;
+    documentTypeHint?: KitDocumentTypeDto;
+    fileName?: string;
+    mimeType?: string;
+    fileBase64?: string;
+    pastedText?: string;
+  },
+  deps: BillingApiDeps = {}
+): Promise<KitDocumentAnalyzeResponse> {
+  const verifiedUser = requireVerifiedAuthContext(user);
+  const fetchFn = deps.fetchFn ?? fetch;
+  const getIdTokenFn = deps.getIdTokenFn ?? defaultGetIdToken;
+  const token = await getIdTokenFn(verifiedUser, false);
+
+  let res: Response;
+  try {
+    res = await fetchFn('/api/kit/analyze-document', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new BillingApiError(
+      'NETWORK_ERROR',
+      'Error de red al enviar el documento para su análisis.',
+      0
+    );
+  }
+
+  if (!res.ok) {
+    throw await parseErrorResponse(res);
+  }
+
+  return (await res.json()) as KitDocumentAnalyzeResponse;
+}
+
