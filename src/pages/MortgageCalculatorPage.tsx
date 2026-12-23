@@ -9,7 +9,9 @@ import {
 import {
   AppRoute,
   MortgageInputs,
+  NUMERIC_LIMITS,
   calculateMortgageAffordability,
+  estimateNetMonthlyFromGross,
   formatEUR,
   formatPercentES,
 } from '../utils/finance';
@@ -34,15 +36,22 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
   onTransferCashNeedToSavings,
 }) => {
   const [guidedMode, setGuidedMode] = useState(false);
+  const [holders, setHolders] = useState<1 | 2>(1);
+  const [incomeInputMode, setIncomeInputMode] = useState<'net' | 'gross'>('net');
+  const [irpfRate, setIrpfRate] = useState<number>(22);
+  const [grossMonthlyIncome, setGrossMonthlyIncome] = useState<number>(() =>
+    Math.round(inputs.monthlyNetIncome / (1 - 0.22))
+  );
+
   const result = calculateMortgageAffordability(inputs);
 
   const stressPlus1 = calculateMortgageAffordability({
     ...inputs,
-    annualInterestRate: Math.min(15, Number((inputs.annualInterestRate + 1).toFixed(2))),
+    annualInterestRate: Math.min(25, Number((inputs.annualInterestRate + 1).toFixed(2))),
   });
   const stressPlus2 = calculateMortgageAffordability({
     ...inputs,
-    annualInterestRate: Math.min(15, Number((inputs.annualInterestRate + 2).toFixed(2))),
+    annualInterestRate: Math.min(25, Number((inputs.annualInterestRate + 2).toFixed(2))),
   });
 
   const downPaymentPct =
@@ -87,33 +96,47 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
       />
 
       {guidedMode && (
-        <div className="rounded-xl border border-[#BCE3D6] bg-[#ECF7F3] p-5 text-xs sm:text-sm text-[#0C192C] space-y-3">
-          <div className="font-semibold text-sm flex items-center gap-2 text-[#0C7A59]">
+        <div className="ft-panel overflow-hidden border-[#BCE3D6]">
+          <div className="px-5 py-3 bg-[#EEF8F4] border-b border-[#BCE3D6] font-semibold text-xs sm:text-sm flex items-center gap-2 text-[#0A7B59]">
             <HelpCircle className="h-4 w-4 shrink-0" />
             Guía rápida para entender tu hipoteca paso a paso
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[#475467]">
-            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
-              <p className="font-semibold text-[#0C192C]">1. Cuota mensual (DTI)</p>
-              <p>
-                El banco comprueba que tu cuota no supere el 30%-35% de tus ingresos netos mensuales para garantizar que puedas vivir cómodamente.
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAECEF] text-xs text-[#596579]">
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">1. Cuota mensual (DTI)</p>
+              <p className="leading-relaxed">
+                El banco comprueba que tu cuota no supere el 30 %–35 % de tus ingresos netos mensuales para garantizar margen cómodo.
               </p>
             </div>
-            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
-              <p className="font-semibold text-[#0C192C]">2. Entrada (LTV)</p>
-              <p>
-                En España los bancos suelen prestar hasta el 80% del valor de compra. El 20% restante más un 10% de gastos debes tenerlo ahorrado al contado.
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">2. Entrada (LTV)</p>
+              <p className="leading-relaxed">
+                En España los bancos suelen prestar hasta el 80 % del valor de compra. El 20 % restante más ~10 % de gastos debes aportarlo ahorrado.
               </p>
             </div>
-            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
-              <p className="font-semibold text-[#0C192C]">3. Sistema francés</p>
-              <p>
-                Las cuotas son constantes: al principio pagas más intereses y menos capital; al final, más capital y menos intereses.
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">3. Sistema francés</p>
+              <p className="leading-relaxed">
+                Las cuotas son constantes: al principio pagas más intereses y menos capital; al final, amortizas mayor parte de capital.
               </p>
             </div>
           </div>
         </div>
       )}
+
+      <div className="ft-card px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#475467]">
+        <span>
+          ¿Quieres comprobar si resistirías subidas de tipos (+1/+2/+3 %), caída de ingresos o un gasto imprevisto?
+        </span>
+        <button
+          type="button"
+          onClick={() => onNavigate('analisis')}
+          className="inline-flex items-center gap-1 self-start sm:self-auto font-semibold text-[#0C7A59] hover:underline whitespace-nowrap shrink-0"
+        >
+          Abrir preparación y test de estrés
+          <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
 
       {!result.isValid && (
         <div
@@ -145,23 +168,146 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
               </p>
             </div>
 
-            <NumericInputField
-              label="Ingresos netos mensuales del hogar"
-              value={inputs.monthlyNetIncome}
-              onChange={(v) => onChange({ monthlyNetIncome: v })}
-              min={100}
-              max={50000}
-              step={50}
-              unit="EUR"
-              helper="Suma de nóminas o ingresos netos recurrentes al mes."
-            />
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#344054]">Titularidad e ingreso</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex rounded-lg bg-[#F2F4F7] p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setHolders(1)}
+                      className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        holders === 1
+                          ? 'bg-white text-[#0A1628] shadow-xs font-semibold'
+                          : 'text-[#667085] hover:text-[#0A1628]'
+                      }`}
+                    >
+                      1 titular
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHolders(2)}
+                      className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        holders === 2
+                          ? 'bg-white text-[#0A1628] shadow-xs font-semibold'
+                          : 'text-[#667085] hover:text-[#0A1628]'
+                      }`}
+                    >
+                      2 titulares
+                    </button>
+                  </div>
+                  <div className="inline-flex rounded-lg bg-[#F2F4F7] p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setIncomeInputMode('net')}
+                      className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        incomeInputMode === 'net'
+                          ? 'bg-white text-[#0A1628] shadow-xs font-semibold'
+                          : 'text-[#667085] hover:text-[#0A1628]'
+                      }`}
+                    >
+                      Netos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGrossMonthlyIncome(
+                          Math.round(inputs.monthlyNetIncome / Math.max(0.25, 1 - irpfRate / 100))
+                        );
+                        setIncomeInputMode('gross');
+                      }}
+                      className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        incomeInputMode === 'gross'
+                          ? 'bg-white text-[#0A1628] shadow-xs font-semibold'
+                          : 'text-[#667085] hover:text-[#0A1628]'
+                      }`}
+                    >
+                      Brutos
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {incomeInputMode === 'net' ? (
+                <NumericInputField
+                  label={
+                    holders === 2
+                      ? 'Ingresos netos mensuales conjuntos (2 titulares)'
+                      : 'Ingresos netos mensuales del hogar'
+                  }
+                  value={inputs.monthlyNetIncome}
+                  onChange={(v) => onChange({ monthlyNetIncome: v })}
+                  min={100}
+                  max={NUMERIC_LIMITS.incomeMax}
+                  step={50}
+                  unit="EUR"
+                  helper={
+                    holders === 2
+                      ? 'Suma de nóminas netas mensuales de ambos titulares (hasta 5.000.000 €/mes).'
+                      : 'Nómina o ingresos netos recurrentes al mes (hasta 5.000.000 €/mes).'
+                  }
+                />
+              ) : (
+                <div className="space-y-3 rounded-lg border border-[#EAECEF] bg-[#FAFBFC] p-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2">
+                      <NumericInputField
+                        label={
+                          holders === 2
+                            ? 'Ingresos brutos mensuales (2 titulares)'
+                            : 'Ingresos brutos mensuales'
+                        }
+                        value={grossMonthlyIncome}
+                        onChange={(gross) => {
+                          setGrossMonthlyIncome(gross);
+                          onChange({
+                            monthlyNetIncome: Math.max(
+                              100,
+                              Math.round(estimateNetMonthlyFromGross(gross, irpfRate))
+                            ),
+                          });
+                        }}
+                        min={150}
+                        max={NUMERIC_LIMITS.incomeMax}
+                        step={100}
+                        unit="EUR"
+                      />
+                    </div>
+                    <NumericInputField
+                      label="Retención est."
+                      value={irpfRate}
+                      onChange={(pct) => {
+                        setIrpfRate(pct);
+                        onChange({
+                          monthlyNetIncome: Math.max(
+                            100,
+                            Math.round(estimateNetMonthlyFromGross(grossMonthlyIncome, pct))
+                          ),
+                        });
+                      }}
+                      min={0}
+                      max={55}
+                      step={1}
+                      unit="%"
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#596579]">
+                    Neto equivalente usado en el cálculo:{' '}
+                    <strong className="font-mono text-[#0A1628] tabular-nums">
+                      {formatEUR(inputs.monthlyNetIncome)}/mes
+                    </strong>
+                    .
+                  </p>
+                </div>
+              )}
+            </div>
 
             <NumericInputField
               label="Cuotas de deudas mensuales actuales"
               value={inputs.existingMonthlyDebt}
               onChange={(v) => onChange({ existingMonthlyDebt: v })}
               min={0}
-              max={20000}
+              max={NUMERIC_LIMITS.debtMax}
               step={25}
               unit="EUR"
               helper="Préstamos coche, personales o tarjetas aplazadas."
@@ -172,26 +318,52 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
               value={inputs.availableSavings}
               onChange={(v) => onChange({ availableSavings: v })}
               min={0}
-              max={2000000}
+              max={NUMERIC_LIMITS.savingsMax}
               step={1000}
               unit="EUR"
-              helper="Liquidez total destinada a entrada + impuestos y gastos."
+              helper="Liquidez total destinada a entrada + impuestos y gastos (sin tope artificial)."
             />
 
-            <div className="pt-3 border-t border-[#EAECF0] space-y-5">
-              <NumericInputField
-                label="Precio de compra de la vivienda"
-                value={inputs.propertyPrice}
-                onChange={(v) => onChange({ propertyPrice: v })}
-                min={20000}
-                max={3000000}
-                step={5000}
-                unit="EUR"
-                withSlider
-                sliderMin={60000}
-                sliderMax={650000}
-                sliderStep={5000}
-              />
+            <div className="pt-3 border-t border-[#EAECF0] space-y-4">
+              <div className="space-y-2">
+                <NumericInputField
+                  label="Precio de compra de la vivienda"
+                  value={inputs.propertyPrice}
+                  onChange={(v) => onChange({ propertyPrice: v })}
+                  min={20000}
+                  max={NUMERIC_LIMITS.propertyPriceMax}
+                  step={5000}
+                  unit="EUR"
+                  withSlider
+                  sliderMin={60000}
+                  sliderMax={1000000}
+                  sliderStep={5000}
+                  helper="Introduce libremente cualquier importe desde 20.000 € hasta 100.000.000 €."
+                />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-[#667085] mr-1">Escenarios rápidos:</span>
+                  {[
+                    { label: '120 k€', price: 120_000 },
+                    { label: '350 k€', price: 350_000 },
+                    { label: '650 k€', price: 650_000 },
+                    { label: '1,5 M€', price: 1_500_000 },
+                    { label: '7 M€', price: 7_000_000 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.price}
+                      type="button"
+                      onClick={() => onChange({ propertyPrice: preset.price })}
+                      className={`rounded-md border px-2 py-1 text-[11px] font-mono tabular-nums transition-colors ${
+                        inputs.propertyPrice === preset.price
+                          ? 'border-[#0A1628] bg-[#0A1628] text-white'
+                          : 'border-[#E4E7EC] bg-[#FAFBFC] text-[#344054] hover:border-[#0A1628]'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <NumericInputField
@@ -199,7 +371,7 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
                   value={inputs.annualInterestRate}
                   onChange={(v) => onChange({ annualInterestRate: v })}
                   min={0}
-                  max={15}
+                  max={25}
                   step={0.05}
                   unit="%"
                 />
@@ -263,7 +435,7 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
               value={inputs.estimatedExpenseRate}
               onChange={(v) => onChange({ estimatedExpenseRate: v })}
               min={0}
-              max={20}
+              max={30}
               step={0.25}
               unit="%"
               isAssumption
@@ -488,43 +660,40 @@ export const MortgageCalculatorPage: React.FC<MortgageCalculatorPageProps> = ({
           </section>
 
           {/* Prueba de sensibilidad ante subidas de tipos */}
-          <section className="ft-card p-6 space-y-4">
-            <div className="border-b border-[#EAECF0] pb-3.5">
-              <h3 className="font-display text-base font-semibold text-[#0C192C]">
+          <section className="ft-panel overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#EAECEF]">
+              <h3 className="font-display text-base font-semibold text-[#0A1628]">
                 Sensibilidad ante subidas de tipos de interés
               </h3>
               <p className="text-xs text-[#667085] mt-0.5">
-                Comprueba cómo cambiaría tu cuota mensual y esfuerzo DTI si el interés fuera superior (útil en hipotecas variables o mixtas).
+                Comprueba cómo cambiaría tu cuota mensual y esfuerzo DTI si el interés fuera superior (clave en hipotecas variables o mixtas).
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#EAECEF]">
               {[
                 { label: 'Escenario actual', rate: inputs.annualInterestRate, data: result },
-                { label: '+1,00 % de interés', rate: Math.min(15, inputs.annualInterestRate + 1), data: stressPlus1 },
-                { label: '+2,00 % de interés', rate: Math.min(15, inputs.annualInterestRate + 2), data: stressPlus2 },
+                { label: '+1,00 % de interés', rate: Math.min(25, inputs.annualInterestRate + 1), data: stressPlus1 },
+                { label: '+2,00 % de interés', rate: Math.min(25, inputs.annualInterestRate + 2), data: stressPlus2 },
               ].map((item) => {
                 const delta = item.data.monthlyPayment - result.monthlyPayment;
                 return (
-                  <div
-                    key={item.label}
-                    className="ft-card-subtle p-4 space-y-1.5"
-                  >
+                  <div key={item.label} className="p-5 space-y-2">
                     <div className="flex items-baseline justify-between gap-2 text-xs">
                       <span className="font-medium text-[#475467]">{item.label}</span>
                       <span className="font-mono text-[#667085] tabular-nums">
                         {formatPercentES(item.rate, 2)}
                       </span>
                     </div>
-                    <div className="font-mono text-lg font-semibold text-[#0C192C] tabular-nums">
+                    <div className="font-mono text-xl font-bold text-[#0A1628] tabular-nums">
                       {formatEUR(item.data.monthlyPayment, 2)}
                       <span className="text-xs font-sans font-normal text-[#667085]">/mes</span>
                     </div>
-                    <div className="flex items-center justify-between text-xs pt-1.5 border-t border-[#E4E7EC]">
+                    <div className="flex items-center justify-between text-xs pt-2 border-t border-[#F1F3F6]">
                       <span
                         className={
                           item.data.isWithinIncomeLimit
-                            ? 'text-[#0C7A59] font-medium'
-                            : 'text-[#B54708] font-medium'
+                            ? 'text-[#0A7B59] font-semibold'
+                            : 'text-[#B54708] font-semibold'
                         }
                       >
                         DTI:{' '}

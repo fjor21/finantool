@@ -1,10 +1,13 @@
 import React, { useEffect } from 'react';
 import { type User } from 'firebase/auth';
 import {
+  Activity,
   BadgeCheck,
   BookOpen,
+  Bot,
   Compass,
   FileBarChart2,
+  FileText,
   FolderCheck,
   Home,
   LayoutDashboard,
@@ -33,16 +36,19 @@ export interface SidebarNavItem {
 
 export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
   { route: 'inicio', label: 'Inicio', icon: LayoutDashboard, group: 'primary' },
+  { route: 'resumen', label: 'Dashboard', icon: FileBarChart2, group: 'primary' },
+  { route: 'plan', label: 'Mi plan', icon: Compass, group: 'primary' },
   { route: 'hipoteca', label: 'Hipoteca', icon: Home, group: 'primary' },
-  { route: 'gastos', label: 'Gastos de compra', icon: ReceiptText, group: 'primary' },
-  { route: 'ahorro', label: 'Ahorro', icon: PiggyBank, group: 'primary' },
-  { route: 'resumen', label: 'Centro de control', icon: FileBarChart2, group: 'primary' },
-  { route: 'guias', label: 'Guías y artículos', icon: BookOpen, group: 'primary' },
-  { route: 'precios', label: 'Planes y precios', icon: BadgeCheck, group: 'primary' },
-  { route: 'finanzas', label: 'Finanzas Premium', icon: Wallet, group: 'tools' },
-  { route: 'plan', label: 'Mi plan', icon: Compass, group: 'tools' },
-  { route: 'comparador', label: 'Comparador', icon: Scale, group: 'tools' },
+  { route: 'comparador', label: 'Viviendas', icon: Scale, group: 'primary' },
+  { route: 'analisis', label: 'Análisis', icon: Activity, group: 'primary' },
+  { route: 'asistente', label: 'Asistente IA', icon: Bot, group: 'primary' },
+  { route: 'informes', label: 'Informes', icon: FileText, group: 'primary' },
+  { route: 'gastos', label: 'Gastos de compra', icon: ReceiptText, group: 'tools' },
+  { route: 'ahorro', label: 'Ahorro', icon: PiggyBank, group: 'tools' },
   { route: 'kit', label: 'Homebuyer Kit', icon: FolderCheck, group: 'tools' },
+  { route: 'finanzas', label: 'Finanzas Premium', icon: Wallet, group: 'tools' },
+  { route: 'guias', label: 'Guías', icon: BookOpen, group: 'tools' },
+  { route: 'precios', label: 'Planes y precios', icon: BadgeCheck, group: 'tools' },
 ];
 
 export const ROUTE_TITLES: Record<AppRoute, { title: string; section: string }> = {
@@ -52,11 +58,14 @@ export const ROUTE_TITLES: Record<AppRoute, { title: string; section: string }> 
   gastos: { title: 'Gastos de compraventa', section: 'Gastos' },
   ahorro: { title: 'Simulador de ahorro', section: 'Ahorro' },
   resumen: { title: 'Centro de control financiero', section: 'Centro de control' },
-  guias: { title: 'Guías hipotecarias y de compra', section: 'Guías y artículos' },
-  precios: { title: 'Planes y facturación', section: 'Planes y precios' },
-  plan: { title: 'Mi plan de compra', section: 'Herramientas' },
-  comparador: { title: 'Comparador de viviendas', section: 'Herramientas' },
-  kit: { title: 'Homebuyer Kit', section: 'Herramientas' },
+  analisis: { title: 'Preparación y test de estrés', section: 'Análisis' },
+  asistente: { title: 'Asistente financiero IA', section: 'Asistente IA' },
+  informes: { title: 'Informes y exportaciones', section: 'Informes' },
+  guias: { title: 'Guías hipotecarias y de compra', section: 'Guías' },
+  precios: { title: 'Planes y facturación', section: 'Planes' },
+  plan: { title: 'Mi plan de compra', section: 'Mi plan' },
+  comparador: { title: 'Comparador de viviendas', section: 'Viviendas' },
+  kit: { title: 'Homebuyer Kit', section: 'Homebuyer Kit' },
   privacidad: { title: 'Política de privacidad', section: 'Legal' },
   terminos: { title: 'Términos de uso', section: 'Legal' },
   'aviso-legal': { title: 'Aviso legal', section: 'Legal' },
@@ -66,6 +75,7 @@ interface AppSidebarProps {
   activeRoute: AppRoute;
   collapsed: boolean;
   mobileOpen: boolean;
+  hideDesktopSidebar?: boolean;
   onToggleCollapse: () => void;
   onCloseMobile: () => void;
   onNavigate: (route: AppRoute) => void;
@@ -102,6 +112,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   activeRoute,
   collapsed,
   mobileOpen,
+  hideDesktopSidebar = false,
   onToggleCollapse,
   onCloseMobile,
   onNavigate,
@@ -144,27 +155,21 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         }}
         title={isCompact ? item.label : undefined}
         aria-current={active ? 'page' : undefined}
-        className={`relative group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] transition-colors min-h-[38px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0C7A59]/30 ${
+        className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition-colors min-h-[38px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A7B59]/30 ${
           isCompact ? 'justify-center px-2' : ''
         } ${
           active
-            ? 'bg-[#0C192C]/[0.06] text-[#0C192C] font-semibold'
-            : 'text-[#475467] hover:bg-[#F2F4F7] hover:text-[#0C192C] font-medium'
+            ? 'bg-white text-[#0A1628] font-semibold border border-[#E6E8EC] shadow-[0_1px_2px_rgba(10,22,40,0.04)]'
+            : 'text-[#475467] hover:bg-[#ECEFF3]/70 hover:text-[#0A1628] font-medium border border-transparent'
         }`}
       >
-        {active && !isCompact && (
-          <span
-            aria-hidden="true"
-            className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r-full bg-[#0C7A59]"
-          />
-        )}
         <Icon
           className={`h-4 w-4 shrink-0 transition-colors ${
             active
-              ? 'text-[#0C7A59]'
+              ? 'text-[#0A7B59]'
               : item.route === 'precios'
-                ? 'text-[#0C7A59]/85 group-hover:text-[#0C7A59]'
-                : 'text-[#667085] group-hover:text-[#0C192C]'
+                ? 'text-[#0A7B59]/85 group-hover:text-[#0A7B59]'
+                : 'text-[#667085] group-hover:text-[#0A1628]'
           }`}
         />
         {!isCompact && (
@@ -230,16 +235,17 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
   return (
     <>
-      {/* Desktop collapsible sidebar */}
-      <aside
-        aria-label="Navegación lateral"
-        className={`hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen shrink-0 border-r border-[#E4E7EC] bg-white transition-[width] duration-200 ease-out ${
-          collapsed ? 'w-[70px]' : 'w-[244px]'
-        }`}
-      >
+      {/* Desktop collapsible sidebar (workspace routes only) */}
+      {!hideDesktopSidebar && (
+        <aside
+          aria-label="Navegación lateral"
+          className={`hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen shrink-0 border-r border-[#EAECEF] bg-[#F5F7F9] transition-[width] duration-200 ease-out ${
+            collapsed ? 'w-[68px]' : 'w-[236px]'
+          }`}
+        >
         {/* Brand header */}
         <div
-          className={`h-14 border-b border-[#E4E7EC] flex items-center shrink-0 ${
+          className={`h-13 border-b border-[#EAECEF] flex items-center shrink-0 ${
             collapsed ? 'justify-center px-2' : 'justify-between px-4'
           }`}
         >
@@ -271,7 +277,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           <div className="space-y-0.5">
             {!collapsed && (
               <div className="px-2.5 pb-1.5 text-[11px] font-medium text-[#98A2B3]">
-                Calculadoras y planes
+                Espacio principal
               </div>
             )}
             {primaryItems.map((item) => renderNavLink(item, collapsed))}
@@ -280,7 +286,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           <div className="space-y-0.5 border-t border-[#EAECF0] pt-4">
             {!collapsed && (
               <div className="px-2.5 pb-1.5 text-[11px] font-medium text-[#98A2B3]">
-                Suites avanzadas
+                Herramientas y cuenta
               </div>
             )}
             {toolItems.map((item) => renderNavLink(item, collapsed))}
@@ -301,8 +307,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           )}
         </nav>
 
-        {renderAccountBlock(collapsed)}
-      </aside>
+          {renderAccountBlock(collapsed)}
+        </aside>
+      )}
 
       {/* Mobile slide-over drawer */}
       {mobileOpen && (
@@ -337,14 +344,14 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             <nav aria-label="Navegación móvil" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
               <div className="space-y-0.5">
                 <div className="px-2.5 pb-1.5 text-[11px] font-medium text-[#98A2B3]">
-                  Calculadoras y planes
+                  Espacio principal
                 </div>
                 {primaryItems.map((item) => renderNavLink(item, false))}
               </div>
 
               <div className="space-y-0.5 border-t border-[#EAECF0] pt-4">
                 <div className="px-2.5 pb-1.5 text-[11px] font-medium text-[#98A2B3]">
-                  Suites avanzadas
+                  Herramientas y cuenta
                 </div>
                 {toolItems.map((item) => renderNavLink(item, false))}
               </div>

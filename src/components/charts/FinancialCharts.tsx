@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AmortizationYearPoint,
   SavingsSeriesPoint,
+  formatCompactEUR,
   formatEUR,
 } from '../../utils/finance';
 
@@ -92,7 +93,7 @@ export const AmortizationChart: React.FC<AmortizationChartProps> = ({
                   textAnchor="end"
                   className="fill-[#98A2B3] text-[10px] font-mono"
                 >
-                  {formatEUR(val)}
+                  {formatCompactEUR(val)}
                 </text>
               </g>
             );
@@ -300,7 +301,7 @@ export const SavingsProgressionChart: React.FC<SavingsProgressionChartProps> = (
                 textAnchor="end"
                 className="fill-[#98A2B3] text-[10px] font-mono"
               >
-                {formatEUR(val)}
+                {formatCompactEUR(val)}
               </text>
             </g>
           );

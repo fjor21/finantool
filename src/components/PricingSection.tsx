@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppRoute } from '../utils/finance';
-import { BILLING_PLANS } from '../utils/billing';
+import { STRATEGIC_PRICING_TIERS } from '../utils/billing';
 import { useAuth } from '../contexts/AuthContext';
 import {
   BillingApiError,
@@ -732,64 +732,78 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
             </div>
           )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-          {BILLING_PLANS.map((plan) => {
-            const isPremium = plan.id === 'premium';
-            const isKit = plan.id === 'kit';
+        <div className="ft-panel overflow-hidden grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-[#EAECEF]">
+          {STRATEGIC_PRICING_TIERS.map((tier) => {
+            const isFree = tier.id === 'free';
+            const isPremiumTier = tier.id === 'premium';
+            const isKit = tier.id === 'kit';
+
             const isPlanBusy =
-              (isPremium && busyAction === 'premium') ||
+              (isPremiumTier && busyAction === 'premium') ||
               (isKit && busyAction === 'kit');
             const isPendingSelected =
-              (isPremium && pendingProduct === 'premium') ||
+              (isPremiumTier && pendingProduct === 'premium') ||
               (isKit && pendingProduct === 'kit');
 
             return (
               <article
-                key={plan.id}
-                className={`flex flex-col justify-between p-6 sm:p-7 ${
-                  isPremium
-                    ? 'ft-card-dark'
-                    : 'ft-card text-[#0C192C]'
-                } ${isPendingSelected ? 'ring-2 ring-[#0C7A59]' : ''}`}
+                key={tier.id}
+                className={`relative flex flex-col justify-between p-7 ${
+                  isPremiumTier
+                    ? 'bg-[#0A1628] text-white'
+                    : 'bg-white text-[#0A1628]'
+                } ${isPendingSelected ? 'ring-2 ring-inset ring-[#0A7B59]' : ''}`}
               >
                 <div className="space-y-5">
                   <div>
                     <p
-                      className={`text-xs font-medium ${
-                        isPremium ? 'text-emerald-300' : 'text-[#667085]'
+                      className={`text-[11px] font-semibold uppercase tracking-[0.07em] ${
+                        isPremiumTier
+                          ? 'text-[#6FE3B9]'
+                          : isKit
+                            ? 'text-[#B54708]'
+                            : 'text-[#0A7B59]'
                       }`}
                     >
-                      {plan.audience}
+                      {tier.eyebrow}
                     </p>
-                    <h3 className="mt-1 font-display text-xl font-bold">
-                      {plan.name}
+                    <h3 className="mt-1.5 font-display text-2xl font-bold tracking-[-0.02em]">
+                      {tier.name}
                     </h3>
-                    <div className="mt-4 flex items-baseline gap-1.5">
-                      <span className="font-mono text-3xl font-semibold tabular-nums tracking-tight">
-                        {plan.priceLabel}
+                    <p
+                      className={`mt-1.5 text-xs sm:text-[13px] leading-relaxed ${
+                        isPremiumTier ? 'text-slate-300' : 'text-[#596579]'
+                      }`}
+                    >
+                      {tier.problemSolved}
+                    </p>
+
+                    <div className="mt-5 flex items-baseline gap-1.5 flex-wrap">
+                      <span className="font-mono text-3xl font-bold tabular-nums tracking-tight">
+                        {tier.livePriceLabel}
                       </span>
                       <span
-                        className={`text-xs ${
-                          isPremium ? 'text-slate-300' : 'text-[#667085]'
+                        className={`text-xs font-medium ${
+                          isPremiumTier ? 'text-slate-300' : 'text-[#667085]'
                         }`}
                       >
-                        {plan.cadenceLabel}
+                        {tier.liveCadenceLabel}
                       </span>
                     </div>
                   </div>
 
                   <ul
-                    className={`space-y-3 border-t pt-5 text-sm ${
-                      isPremium
+                    className={`space-y-3 border-t pt-5 text-xs sm:text-[13px] leading-relaxed ${
+                      isPremiumTier
                         ? 'border-white/10 text-slate-200'
-                        : 'border-[#EAECF0] text-[#344054]'
+                        : 'border-[#EAECEF] text-[#344054]'
                     }`}
                   >
-                    {plan.features.map((feat) => (
+                    {tier.features.map((feat) => (
                       <li key={feat} className="flex items-start gap-2.5">
                         <Check
                           className={`h-4 w-4 shrink-0 mt-0.5 ${
-                            isPremium ? 'text-emerald-400' : 'text-[#0C7A59]'
+                            isPremiumTier ? 'text-emerald-400' : 'text-[#0A7B59]'
                           }`}
                         />
                         <span>{feat}</span>
@@ -799,17 +813,17 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                 </div>
 
                 <div className="mt-8 pt-4 space-y-2.5">
-                  {plan.id === 'free' && (
+                  {isFree && (
                     <button
                       type="button"
                       onClick={() => onNavigate && onNavigate('hipoteca')}
-                      className="ft-btn-secondary w-full px-4 py-2.5 text-sm whitespace-nowrap"
+                      className="ft-btn-secondary w-full px-4 py-2.5 text-xs whitespace-nowrap"
                     >
-                      Usar plan Gratis ahora
+                      Usar Gratis ahora
                     </button>
                   )}
 
-                  {isPremium && (
+                  {isPremiumTier && (
                     <>
                       {isPremiumActive ? (
                         <>
@@ -817,7 +831,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => onNavigate('finanzas')}
-                              className="ft-btn-accent w-full px-4 py-2.5 text-sm whitespace-nowrap"
+                              className="ft-btn-accent w-full px-4 py-2.5 text-xs whitespace-nowrap"
                             >
                               Abrir Suite Finanzas Premium
                             </button>
@@ -837,10 +851,10 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                               Gestionar suscripción
                             </button>
                           )}
-                          <p className="text-center text-xs text-emerald-300">
+                          <p className="text-center text-[11px] text-emerald-300">
                             {billingAccount.cancelAtPeriodEnd
-                              ? 'Suscripción activa (cancelación programada al fin de periodo)'
-                              : 'Suscripción Premium activa en tu cuenta'}
+                              ? 'Activa (cancelación al fin de periodo)'
+                              : 'Suscripción activa en tu cuenta'}
                           </p>
                         </>
                       ) : (
@@ -849,15 +863,15 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             type="button"
                             disabled={busyAction !== null}
                             onClick={() => handleCheckout('premium')}
-                            className="ft-btn-accent w-full px-4 py-2.5 text-sm disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                            className="ft-btn-accent w-full px-4 py-2.5 text-xs disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
                           >
                             {isPlanBusy ? (
                               <>
-                                <Loader2 className="h-4 w-4 animate-spin" />
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                 Abriendo Stripe...
                               </>
                             ) : (
-                              'Contratar Premium'
+                              'Activar Premium · 7,99 €/mes'
                             )}
                           </button>
                           {onNavigate && (
@@ -880,12 +894,12 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                               Gestionar facturación anterior
                             </button>
                           )}
-                          <p className="text-center text-xs text-slate-300">
+                          <p className="text-center text-[11px] text-slate-300">
                             {!user
-                              ? '7,99 €/mes · Requiere cuenta verificada · No incluye el Kit'
+                              ? 'Requiere cuenta verificada · No incluye el Kit'
                               : billingAccount.subscriptionStatus === 'past_due'
                                 ? 'Pago pendiente de regularizar · No incluye el Kit'
-                                : '7,99 €/mes · No incluye el Kit de Compra · Cancela cuando quieras'}
+                                : 'Cancela en 1 clic · No incluye Homebuyer Kit'}
                           </p>
                         </>
                       )}
@@ -900,13 +914,13 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             <button
                               type="button"
                               onClick={() => onNavigate('kit')}
-                              className="ft-btn-primary w-full px-4 py-2.5 text-sm whitespace-nowrap"
+                              className="ft-btn-primary w-full px-4 py-2.5 text-xs whitespace-nowrap"
                             >
-                              Abrir Kit de Compra
+                              Abrir Homebuyer Kit
                             </button>
                           )}
-                          <p className="text-center text-xs text-[#0C7A59] font-medium">
-                            Kit adquirido en tu cuenta · Acceso permanente
+                          <p className="text-center text-[11px] text-[#0A7B59] font-medium">
+                            Kit adquirido · Acceso permanente
                           </p>
                         </>
                       ) : (
@@ -915,15 +929,15 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                             type="button"
                             disabled={busyAction !== null}
                             onClick={() => handleCheckout('kit')}
-                            className="ft-btn-primary w-full px-4 py-2.5 text-sm disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                            className="ft-btn-primary w-full px-4 py-2.5 text-xs disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
                           >
                             {isPlanBusy ? (
                               <>
-                                <Loader2 className="h-4 w-4 animate-spin" />
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                 Abriendo Stripe...
                               </>
                             ) : (
-                              'Comprar Kit'
+                              'Comprar Kit · 29 € único'
                             )}
                           </button>
                           {onNavigate && (
@@ -932,11 +946,11 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                               onClick={() => onNavigate('kit')}
                               className="ft-btn-secondary w-full px-4 py-2 text-xs whitespace-nowrap"
                             >
-                              Explorar Kit de compra
+                              Explorar Homebuyer Kit
                             </button>
                           )}
-                          <p className="text-center text-xs text-[#667085]">
-                            29 € pago único independiente · No concede suscripción Premium
+                          <p className="text-center text-[11px] text-[#667085]">
+                            Independiente · No requiere suscripción mensual
                           </p>
                         </>
                       )}

@@ -319,16 +319,16 @@ export function validatePurchasePlanInputs(
   if (
     !Number.isFinite(inputs.monthlyNetHouseholdIncome) ||
     inputs.monthlyNetHouseholdIncome <= 0 ||
-    inputs.monthlyNetHouseholdIncome > 1000000
+    inputs.monthlyNetHouseholdIncome > 5_000_000
   ) {
     fieldErrors.monthlyNetHouseholdIncome =
-      'Los ingresos netos mensuales deben estar entre 1 € y 1.000.000 €.';
+      'Los ingresos netos mensuales deben estar entre 1 € y 5.000.000 €.';
   }
 
   if (
     !Number.isFinite(inputs.currentSavings) ||
     inputs.currentSavings < 0 ||
-    inputs.currentSavings > 50000000
+    inputs.currentSavings > 250_000_000
   ) {
     fieldErrors.currentSavings =
       'Los ahorros actuales deben ser un importe válido igual o superior a 0 €.';
@@ -337,7 +337,7 @@ export function validatePurchasePlanInputs(
   if (
     !Number.isFinite(inputs.monthlyHabitualExpenses) ||
     inputs.monthlyHabitualExpenses < 0 ||
-    inputs.monthlyHabitualExpenses > 1000000
+    inputs.monthlyHabitualExpenses > 5_000_000
   ) {
     fieldErrors.monthlyHabitualExpenses =
       'Los gastos mensuales habituales no pueden ser negativos.';
@@ -346,7 +346,7 @@ export function validatePurchasePlanInputs(
   if (
     !Number.isFinite(inputs.plannedMonthlySavings) ||
     inputs.plannedMonthlySavings < 0 ||
-    inputs.plannedMonthlySavings > 1000000
+    inputs.plannedMonthlySavings > 5_000_000
   ) {
     fieldErrors.plannedMonthlySavings =
       'El ahorro mensual previsto debe ser igual o superior a 0 €.';
@@ -354,11 +354,11 @@ export function validatePurchasePlanInputs(
 
   if (
     !Number.isFinite(inputs.targetPropertyPrice) ||
-    inputs.targetPropertyPrice < 10000 ||
-    inputs.targetPropertyPrice > 10000000
+    inputs.targetPropertyPrice < 10_000 ||
+    inputs.targetPropertyPrice > 100_000_000
   ) {
     fieldErrors.targetPropertyPrice =
-      'El precio aproximado de la vivienda debe estar entre 10.000 € y 10.000.000 €.';
+      'El precio aproximado de la vivienda debe estar entre 10.000 € y 100.000.000 €.';
   }
 
   const monthsUntilTarget = monthsBetweenNowAndYearMonth(inputs.targetPurchaseDate);
@@ -420,7 +420,7 @@ export function validatePurchasePlanInputs(
     inputs.otherFees,
   ];
   if (
-    feeValues.some((v) => !Number.isFinite(v) || v < 0 || v > 200000) ||
+    feeValues.some((v) => !Number.isFinite(v) || v < 0 || v > 1_000_000) ||
     inputs.itpRatePercent < 0 ||
     inputs.itpRatePercent > 25 ||
     inputs.ivaRatePercent < 0 ||

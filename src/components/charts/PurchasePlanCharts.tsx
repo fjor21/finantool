@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { formatEUR } from '../../utils/finance';
+import { formatCompactEUR, formatEUR } from '../../utils/finance';
 import {
   type PurchasePlanSavingsSnapshot,
   type SavingsProjectionPoint,
@@ -165,7 +165,7 @@ export const PurchasePlanSavingsChart: React.FC<
                 textAnchor="end"
                 className="fill-[#98A2B3] text-[10px] font-mono"
               >
-                {formatEUR(val)}
+                {formatCompactEUR(val)}
               </text>
             </g>
           );

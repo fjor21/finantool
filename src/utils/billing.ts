@@ -43,7 +43,7 @@ export const BILLING_PLANS: PlanDefinition[] = [
   },
   {
     id: 'premium',
-    name: 'FinanTool Pro',
+    name: 'FinanTool Premium',
     audience: 'Suite integral de finanzas personales, patrimonio e IA',
     priceAmountEur: 7.99,
     priceLabel: '7,99 €',
@@ -77,3 +77,65 @@ export const BILLING_PLANS: PlanDefinition[] = [
 export function getStripeReadiness(): StripeIntegrationReadiness {
   return BILLING_ENDPOINTS;
 }
+
+export interface StrategicTierDefinition {
+  id: 'free' | 'premium' | 'kit';
+  stripeProduct: 'free' | 'premium' | 'kit';
+  eyebrow: string;
+  name: string;
+  problemSolved: string;
+  livePriceLabel: string;
+  liveCadenceLabel: string;
+  highlighted?: boolean;
+  features: string[];
+}
+
+export const STRATEGIC_PRICING_TIERS: StrategicTierDefinition[] = [
+  {
+    id: 'free',
+    stripeProduct: 'free',
+    eyebrow: 'Inicio · Sin registro',
+    name: 'Gratis',
+    problemSolved: 'Calcula qué vivienda puedes permitirte y qué liquidez necesitas hoy.',
+    livePriceLabel: '0 €',
+    liveCadenceLabel: '/ siempre',
+    features: [
+      'Calculadoras conectadas de hipoteca, ITP/IVA por CC.AA. y ahorro sin límite de importe',
+      'Índice de preparación (0–100) y resumen ejecutivo en tiempo real',
+      'Simulación de 1 escenario activo e informe PDF básico sin marca',
+      'Guardado automático local en tu navegador',
+    ],
+  },
+  {
+    id: 'premium',
+    stripeProduct: 'premium',
+    eyebrow: 'Recomendado · Suscripción',
+    name: 'FinanTool Premium',
+    problemSolved: 'Organiza tu ahorro mensual en la nube, compara pisos y proyecta a 20 años.',
+    livePriceLabel: '7,99 €',
+    liveCadenceLabel: '/ mes',
+    highlighted: true,
+    features: [
+      'Mi plan de compra en la nube con seguimiento mensual real y alertas de desfase',
+      'Comparador avanzado de hasta 5 viviendas en paralelo + exportación CSV',
+      'Suite Finanzas Personales: patrimonio neto, presupuestos CSV y proyección FIRE a 20 años',
+      'Asistente Financiero IA conectado a tus cifras reales (50 consultas/día) e informes ejecutivos',
+    ],
+  },
+  {
+    id: 'kit',
+    stripeProduct: 'kit',
+    eyebrow: 'Operación real · Pago único',
+    name: 'Homebuyer Kit',
+    problemSolved: 'Controla la compraventa real antes de firmar arras, FEIN e hipoteca.',
+    livePriceLabel: '29 €',
+    liveCadenceLabel: '/ pago único independiente',
+    features: [
+      'Checklist guiado de 9 etapas desde reserva hasta escritura y post-firma',
+      'Analizador Documental IA para revisar Nota Simple, contratos de arras y FEIN',
+      'Simulador hipotecario (fija, mixta, variable), ofertas bancarias y estrés (+1/+2/+3 %)',
+      'Informe Final de Compra en PDF ejecutivo de 10 secciones · Acceso permanente',
+    ],
+  },
+];
+

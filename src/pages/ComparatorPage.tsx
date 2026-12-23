@@ -21,6 +21,7 @@ import { BillingApiError, downloadProtectedComparatorCsv } from '../lib/billingA
 import {
   AppRoute,
   MortgageInputs,
+  NUMERIC_LIMITS,
   formatEUR,
   formatPercentES,
 } from '../utils/finance';
@@ -394,7 +395,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                   setFormState((prev) => ({ ...prev, propertyPrice: val }))
                 }
                 min={1000}
-                max={10000000}
+                max={NUMERIC_LIMITS.propertyPriceMax}
                 step={1000}
               />
               <NumericInputField
@@ -405,7 +406,7 @@ export const ComparatorPage: React.FC<ComparatorPageProps> = ({
                   setFormState((prev) => ({ ...prev, downPaymentAvailable: val }))
                 }
                 min={0}
-                max={10000000}
+                max={NUMERIC_LIMITS.propertyPriceMax}
                 step={500}
                 helper="No incluye impuestos ni gastos de notaría."
               />

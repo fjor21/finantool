@@ -72,18 +72,21 @@ export function generateFinancialReportPdf(
     tag?: 'Dato usuario' | 'Supuesto editable' | 'Resultado',
     highlight = false
   ) => {
-    ensureSpace(7);
+    ensureSpace(8);
     doc.setFont('helvetica', highlight ? 'bold' : 'normal');
-    doc.setFontSize(9.5);
+    doc.setFontSize(9);
     doc.setTextColor(51, 65, 85);
 
     const leftText = tag ? `${label} (${tag})` : label;
-    doc.text(leftText, margin, y);
+    const valueWidth = doc.getTextWidth(value);
+    const maxLeftWidth = Math.max(60, contentWidth - valueWidth - 6);
+    const leftLines = doc.splitTextToSize(leftText, maxLeftWidth) as string[];
+    doc.text(leftLines, margin, y);
 
     doc.setFont('helvetica', highlight ? 'bold' : 'normal');
     doc.setTextColor(highlight ? 14 : 11, highlight ? 124 : 27, highlight ? 91 : 50);
     doc.text(value, pageWidth - margin, y, { align: 'right' });
-    y += 5.8;
+    y += Math.max(5.8, leftLines.length * 4.2 + 1.6);
   };
 
   // Encabezado del informe

@@ -1,37 +1,32 @@
 import React, { useMemo, useState } from 'react';
 import { type User } from 'firebase/auth';
 import {
+  Activity,
   ArrowRight,
-  Calculator,
-  Check,
   ChevronDown,
   FileText,
   FolderCheck,
   Home,
-  Lock,
   PiggyBank,
   ReceiptText,
   Scale,
-  ShieldCheck,
-  SlidersHorizontal,
-  Wallet,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   AppRoute,
   MortgageInputs,
+  NUMERIC_LIMITS,
   PurchaseCostsInputs,
   SavingsInputs,
   calculateMortgageAffordability,
-  calculatePurchaseCosts,
-  calculateSavingsSimulation,
+  formatCompactEUR,
   formatEUR,
-  formatMonthsDuration,
-  formatPercentES,
 } from '../utils/finance';
+import { calculateReadinessScore } from '../utils/readinessScoreEngine';
 import { FinanToolPersistedState } from '../hooks/useFinanToolState';
 import { SavedScenarioRecord, PropertyScenarioInput } from '../utils/scenarios';
 import { HOME_FAQ_ITEMS, getPathForRoute } from '../utils/seo';
-import { useAuth } from '../contexts/AuthContext';
+import { parseSpanishNumericInput } from '../components/FormControls';
 
 interface HomePageProps {
   state: FinanToolPersistedState;
@@ -50,74 +45,135 @@ interface HomePageProps {
   onOpenAuth: (mode?: 'login' | 'register') => void;
 }
 
+const SAMPLE_PROPERTIES = [
+  {
+    name: 'Opción A · Piso 2ª mano (Madrid)',
+    price: 235000,
+    taxLabel: 'ITP 6 % + gastos',
+    cashNeeded: 67800,
+    monthlyPayment: 804,
+    dtiPercent: 25.1,
+    total30yCost: 289440,
+    verdict: 'Equilibrada',
+    recommended: true,
+  },
+  {
+    name: 'Opción B · Obra nueva (zona metro)',
+    price: 285000,
+    taxLabel: 'IVA 10 % + AJD',
+    cashNeeded: 91200,
+    monthlyPayment: 974,
+    dtiPercent: 30.4,
+    total30yCost: 350640,
+    verdict: 'Exige liquidez extra',
+    recommended: false,
+  },
+  {
+    name: 'Opción C · Piso a reformar',
+    price: 190000,
+    taxLabel: 'ITP + 28.000 € reforma',
+    cashNeeded: 80400,
+    monthlyPayment: 650,
+    dtiPercent: 20.3,
+    total30yCost: 234000,
+    verdict: 'Menor cuota, mayor obra',
+    recommended: false,
+  },
+];
+
+const HERO_PRESETS = [
+  { label: '240 k€', price: 240000, savings: 74000, income: 3200 },
+  { label: '650 k€', price: 650000, savings: 200000, income: 8000 },
+  { label: '1,5 M€', price: 1500000, savings: 460000, income: 18000 },
+  { label: '7 M€', price: 7000000, savings: 2200000, income: 75000 },
+] as const;
+
+const CAPABILITY_TILES: Array<{
+  route: AppRoute;
+  title: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  {
+    route: 'hipoteca',
+    title: 'Hipoteca francesa',
+    subtitle: 'Cuota y capacidad DTI',
+    icon: Home,
+  },
+  {
+    route: 'gastos',
+    title: 'Impuestos CC.AA.',
+    subtitle: 'ITP, IVA, AJD y notaría',
+    icon: ReceiptText,
+  },
+  {
+    route: 'ahorro',
+    title: 'Plan de ahorro',
+    subtitle: 'Fecha y cuota mensual',
+    icon: PiggyBank,
+  },
+  {
+    route: 'comparador',
+    title: 'Comparador 5 pisos',
+    subtitle: 'Entrada, cuota y CSV',
+    icon: Scale,
+  },
+  {
+    route: 'analisis',
+    title: 'Test de estrés',
+    subtitle: '+1 / +2 / +3 % TIN',
+    icon: ShieldAlert,
+  },
+  {
+    route: 'kit',
+    title: 'Homebuyer Kit',
+    subtitle: 'Arras, FEIN y 9 etapas',
+    icon: FolderCheck,
+  },
+];
+
 export const HomePage: React.FC<HomePageProps> = ({
   state,
   scenarios,
   onNavigate,
   onUpdateMortgage,
-  onDownloadPdf,
 }) => {
-  const { entitlements } = useAuth();
-  const isPremium =
-    entitlements.source === 'stripe_verified' &&
-    entitlements.activePlan === 'premium';
-  const hasKit =
-    entitlements.source === 'stripe_verified' &&
-    entitlements.hasPurchasedKit === true;
-
   const hasPersonalData = Boolean(
     state.hasUserEditedData || state.onboardingCompleted || scenarios.length > 0
   );
 
-  const mortgageResult = useMemo(
-    () => calculateMortgageAffordability(state.mortgage),
-    [state.mortgage]
-  );
-  const purchaseCostsResult = useMemo(
-    () => calculatePurchaseCosts(state.purchaseCosts),
-    [state.purchaseCosts]
-  );
-  const savingsResult = useMemo(
-    () => calculateSavingsSimulation(state.savings),
-    [state.savings]
-  );
-
-  // Interactive quick-preview simulator wired to real validated mortgage math
   const [previewPrice, setPreviewPrice] = useState<number>(() =>
     hasPersonalData && state.mortgage.propertyPrice > 0
-      ? Math.min(
-          650000,
-          Math.max(80000, Math.round(state.mortgage.propertyPrice / 5000) * 5000)
-        )
+      ? Math.min(NUMERIC_LIMITS.propertyPriceMax, Math.max(10000, state.mortgage.propertyPrice))
       : 240000
   );
   const [previewSavings, setPreviewSavings] = useState<number>(() =>
     hasPersonalData && state.mortgage.availableSavings >= 0
-      ? Math.min(
-          200000,
-          Math.max(0, Math.round(state.mortgage.availableSavings / 2500) * 2500)
-        )
-      : 70000
+      ? Math.min(NUMERIC_LIMITS.savingsMax, Math.max(0, state.mortgage.availableSavings))
+      : 74000
   );
   const [previewIncome, setPreviewIncome] = useState<number>(() =>
     hasPersonalData && state.mortgage.monthlyNetIncome > 0
-      ? Math.min(
-          8000,
-          Math.max(1200, Math.round(state.mortgage.monthlyNetIncome / 100) * 100)
-        )
+      ? Math.min(NUMERIC_LIMITS.incomeMax, Math.max(500, state.mortgage.monthlyNetIncome))
       : 3200
   );
 
+  const [focusedField, setFocusedField] = useState<'price' | 'savings' | 'income' | null>(null);
+  const [priceDraft, setPriceDraft] = useState('');
+  const [savingsDraft, setSavingsDraft] = useState('');
+  const [incomeDraft, setIncomeDraft] = useState('');
+
+  const [demoTab, setDemoTab] = useState<'report' | 'comparator'>('report');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  const previewResult = useMemo(
+  const previewMortgage = useMemo(
     () =>
       calculateMortgageAffordability({
         monthlyNetIncome: previewIncome,
         existingMonthlyDebt: 0,
         availableSavings: previewSavings,
         propertyPrice: previewPrice,
-        annualInterestRate: 3.2,
+        annualInterestRate: 3.1,
         durationYears: 30,
         financingPercentage: 80,
         maxDtiRatio: 35,
@@ -126,736 +182,822 @@ export const HomePage: React.FC<HomePageProps> = ({
     [previewIncome, previewSavings, previewPrice]
   );
 
-  const isPreviewSustainable =
-    previewResult.isWithinIncomeLimit && previewResult.isWithinSavingsLimit;
+  const stressPlus2Mortgage = useMemo(
+    () =>
+      calculateMortgageAffordability({
+        monthlyNetIncome: previewIncome,
+        existingMonthlyDebt: 0,
+        availableSavings: previewSavings,
+        propertyPrice: previewPrice,
+        annualInterestRate: 5.1,
+        durationYears: 30,
+        financingPercentage: 80,
+        maxDtiRatio: 35,
+        estimatedExpenseRate: 10,
+      }),
+    [previewIncome, previewSavings, previewPrice]
+  );
 
-  const handleApplyPreviewToCalculator = () => {
+  const previewReadiness = useMemo(
+    () =>
+      calculateReadinessScore({
+        monthlyNetIncome: previewIncome,
+        existingMonthlyDebt: 0,
+        monthlyFixedExpenses: Math.round(previewIncome * 0.45),
+        availableSavings: previewSavings,
+        monthlySavings: Math.round(previewIncome * 0.2),
+        propertyPrice: previewPrice,
+        financingPercentage: 80,
+        annualInterestRate: 3.1,
+        durationYears: 30,
+        estimatedExpenseRate: 10,
+        incomeStability: 'indefinido_estable',
+      }),
+    [previewIncome, previewSavings, previewPrice]
+  );
+
+  const applyAndNavigate = (target: AppRoute) => {
     onUpdateMortgage({
       propertyPrice: previewPrice,
       availableSavings: previewSavings,
       monthlyNetIncome: previewIncome,
     });
-    onNavigate('hipoteca');
+    onNavigate(target);
   };
 
-  const coreTools: Array<{
-    number: string;
-    route: AppRoute;
-    title: string;
-    description: string;
-    detail: string;
-    cta: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }> = [
-    {
-      number: '01',
-      route: 'hipoteca',
-      title: 'Calculadora de hipoteca y capacidad de compra',
-      description:
-        'Calcula tu cuota mensual con sistema francés, ratio de endeudamiento (DTI), sensibilidad a subidas de tipos (+1 % y +2 %) y cuadro de amortización anual.',
-      detail: 'Incluye precio máximo prudente según tus ingresos y ahorro.',
-      cta: 'Calcular mi hipoteca',
-      icon: Home,
-    },
-    {
-      number: '02',
-      route: 'gastos',
-      title: 'Gastos de compra de vivienda (ITP, IVA y AJD)',
-      description:
-        'Desglosa impuestos estatales y autonómicos en segunda mano u obra nueva, junto con notaría, registro, gestoría y tasación con tipos 100 % editables.',
-      detail: 'Aclara qué gastos paga el comprador y cuáles el banco (Ley 5/2019).',
-      cta: 'Calcular impuestos y gastos',
-      icon: ReceiptText,
-    },
-    {
-      number: '03',
-      route: 'ahorro',
-      title: 'Simulador de ahorro para la entrada',
-      description:
-        'Proyecta mes a mes cuándo reunirás el dinero necesario para la entrada y los gastos según tu ahorro inicial, aportación mensual y rentabilidad estimada.',
-      detail: 'Incluye hitos intermedios y comparativa frente a tu fecha objetivo.',
-      cta: 'Planificar mi ahorro',
-      icon: PiggyBank,
-    },
-    {
-      number: '04',
-      route: 'resumen',
-      title: 'Resumen financiero e informe PDF',
-      description:
-        'Unifica tu cuota estimada, la liquidez necesaria al contado, el colchón tras comprar y el horizonte temporal en un resumen claro listo para descargar.',
-      detail: 'Ideal para revisar tu situación o preparar una visita al banco.',
-      cta: 'Ver resumen financiero',
-      icon: FileText,
-    },
-  ];
-
-  const handleScrollToTools = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    const el = document.getElementById('herramientas-finantool');
+  const scrollToPreview = () => {
+    const el = document.getElementById('producto-preview');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
+  const arcRadius = 32;
+  const arcCirc = 2 * Math.PI * arcRadius;
+  const arcOffset =
+    arcCirc * (1 - Math.max(0, Math.min(100, previewReadiness.score)) / 100);
+
+  const priceSliderMax = previewPrice > 1_000_000 ? Math.min(NUMERIC_LIMITS.propertyPriceMax, Math.ceil(previewPrice * 1.35 / 100_000) * 100_000) : 1_000_000;
+  const savingsSliderMax = previewSavings > 400_000 ? Math.min(NUMERIC_LIMITS.savingsMax, Math.ceil(previewSavings * 1.35 / 50_000) * 50_000) : 400_000;
+  const incomeSliderMax = previewIncome > 15_000 ? Math.min(NUMERIC_LIMITS.incomeMax, Math.ceil(previewIncome * 1.35 / 1_000) * 1_000) : 15_000;
+
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-11 space-y-12 sm:space-y-16">
-      {/* 1. HERO + INTERACTIVE LIVE PREVIEW */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-        <div className="lg:col-span-7 flex flex-col justify-between space-y-7 py-1">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-20">
+      {/* 1. HERO COMERCIAL ASIMÉTRICO + SIMULADOR LIBRE EN VIVO */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <div className="lg:col-span-6 space-y-7">
           <div className="space-y-4">
             <p className="ft-kicker">
-              Planificación financiera e hipotecaria · Mercado español (EUR)
+              Planificación hipotecaria y financiera · España
             </p>
-            <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-bold tracking-[-0.03em] text-[#0C192C] leading-[1.1] text-balance">
-              Calcula con precisión cuánto dinero necesitas para comprar tu casa en España
+            <h1 className="font-display text-3xl sm:text-4xl lg:text-[44px] font-bold tracking-[-0.03em] text-[#0A1628] leading-[1.08] text-balance">
+              Decide qué vivienda puedes comprar con precisión bancaria, antes de dar el paso
             </h1>
-            <p className="text-sm sm:text-base text-[#475467] leading-relaxed max-w-2xl">
-              Simula tu cuota hipotecaria, desglosa impuestos y gastos de compraventa (ITP o IVA + AJD)
-              y planifica tu ahorro mensual con cifras reales en euros. Sin registro obligatorio,
-              sin vinculación bancaria y con todos los supuestos editables.
+            <p className="text-sm sm:text-base text-[#475467] leading-relaxed max-w-xl">
+              Calcula cuota, impuestos por comunidad autónoma, colchón tras la firma y estrés de tipos en segundos. Sin límites artificiales de importe, desde tu primer piso hasta operaciones de alto patrimonio.
             </p>
           </div>
 
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => onNavigate('hipoteca')}
-                className="ft-btn-primary px-5 py-3 text-sm min-h-[44px]"
-              >
-                <Calculator className="h-4 w-4 text-[#6FE3B9] shrink-0" />
-                Calcular mi hipoteca ahora
-                <ArrowRight className="h-4 w-4 shrink-0" />
-              </button>
-              <a
-                href="#herramientas-finantool"
-                onClick={handleScrollToTools}
-                className="ft-btn-secondary px-5 py-3 text-sm min-h-[44px]"
-              >
-                Ver herramientas gratuitas
-              </a>
-            </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => applyAndNavigate('analisis')}
+              className="ft-btn-accent px-5 py-3 text-sm min-h-[44px]"
+            >
+              Calcular mi situación gratis
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={scrollToPreview}
+              className="ft-btn-secondary px-4 py-3 text-sm min-h-[44px]"
+            >
+              Ver ejemplo de análisis
+            </button>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5 pt-4 border-t border-[#E4E7EC]">
-              <div className="flex items-center gap-2 text-xs text-[#475467]">
-                <Check className="h-3.5 w-3.5 text-[#0C7A59] shrink-0" />
-                <span>Sistema francés real y ratio DTI del 35 %</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-[#475467]">
-                <Check className="h-3.5 w-3.5 text-[#0C7A59] shrink-0" />
-                <span>ITP, IVA y AJD configurables por comunidad</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-[#475467]">
-                <Check className="h-3.5 w-3.5 text-[#0C7A59] shrink-0" />
-                <span>Uso gratuito inmediato sin introducir tarjeta</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-[#475467]">
-                <Check className="h-3.5 w-3.5 text-[#0C7A59] shrink-0" />
-                <span>Tus datos no se venden a bancos ni terceros</span>
-              </div>
+          <div className="grid grid-cols-3 gap-4 pt-4 border-t border-[#EAECEF] text-xs">
+            <div>
+              <div className="font-semibold text-[#0A1628]">Sin registro inicial</div>
+              <div className="text-[#667085] mt-0.5">Calculadoras gratuitas</div>
+            </div>
+            <div>
+              <div className="font-semibold text-[#0A1628]">17 CC.AA. (ITP / IVA)</div>
+              <div className="text-[#667085] mt-0.5">Fiscalidad editable</div>
+            </div>
+            <div>
+              <div className="font-semibold text-[#0A1628]">Hasta 100 M€</div>
+              <div className="text-[#667085] mt-0.5">Sin topes de precio</div>
             </div>
           </div>
         </div>
 
-        {/* Live Interactive Product Preview Card */}
-        <div className="lg:col-span-5 ft-card p-5 sm:p-6 flex flex-col justify-between space-y-5">
-          <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-[#EAECF0]">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#ECF7F3] text-[#0C7A59] shrink-0">
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-              </span>
-              <span className="font-display text-sm font-semibold text-[#0C192C] tracking-[-0.01em]">
-                Simulación rápida de viabilidad
-              </span>
+        {/* Simulador interactivo en Midnight Navy */}
+        <div className="lg:col-span-6 ft-panel-dark p-6 sm:p-7 space-y-5">
+          <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4">
+            <div className="flex items-center gap-4">
+              <div className="relative h-20 w-20 shrink-0">
+                <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90" aria-hidden="true">
+                  <circle
+                    cx="40"
+                    cy="40"
+                    r={arcRadius}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.12)"
+                    strokeWidth="6"
+                  />
+                  <circle
+                    cx="40"
+                    cy="40"
+                    r={arcRadius}
+                    fill="none"
+                    stroke="#10B981"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray={arcCirc}
+                    strokeDashoffset={arcOffset}
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="font-mono text-xl font-bold text-white tabular-nums leading-none">
+                    {previewReadiness.score}
+                  </span>
+                  <span className="font-mono text-[9px] text-slate-400">/100</span>
+                </div>
+              </div>
+              <div>
+                <p className="text-[11px] font-medium text-[#6FE3B9]">
+                  Diagnóstico en vivo · 80 % · 3,10 % TIN · 30 años
+                </p>
+                <div className="font-display text-lg font-bold text-white mt-0.5">
+                  {previewReadiness.bandLabel}
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Precio máximo prudente:{' '}
+                  <strong className="font-mono text-white">
+                    {formatEUR(previewMortgage.maxAffordablePropertyOverall)}
+                  </strong>
+                </p>
+              </div>
             </div>
-            <span className="text-[11px] font-mono text-[#667085] whitespace-nowrap">
-              30 años · 3,2 % TIN
-            </span>
+          </div>
+
+          {/* Escenarios rápidos en 1 clic */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span className="text-slate-400">Escenario rápido:</span>
+            <div className="flex flex-wrap gap-1.5">
+              {HERO_PRESETS.map((preset) => {
+                const isActive = previewPrice === preset.price;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setPreviewPrice(preset.price);
+                      setPreviewSavings(preset.savings);
+                      setPreviewIncome(preset.income);
+                    }}
+                    className={`rounded-md px-2.5 py-1 font-mono font-medium transition-colors ${
+                      isActive
+                        ? 'bg-[#10B981] text-[#0A1628]'
+                        : 'bg-white/10 text-slate-200 hover:bg-white/15'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="space-y-4">
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-2 text-xs">
-                <label htmlFor="hero-preview-price" className="font-medium text-[#475467]">
-                  Precio de la vivienda
+            {/* Precio vivienda */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <label htmlFor="hero-price-input" className="text-slate-300">
+                  Precio de la vivienda objetivo
                 </label>
-                <span className="font-mono font-semibold text-[#0C192C] tabular-nums">
-                  {formatEUR(previewPrice)}
-                </span>
+                <div className="relative w-36 shrink-0">
+                  <input
+                    id="hero-price-input"
+                    type="text"
+                    inputMode="decimal"
+                    value={
+                      focusedField === 'price'
+                        ? priceDraft
+                        : previewPrice.toLocaleString('es-ES')
+                    }
+                    onFocus={() => {
+                      setFocusedField('price');
+                      setPriceDraft(String(previewPrice));
+                    }}
+                    onBlur={() => setFocusedField(null)}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setPriceDraft(raw);
+                      const parsed = parseSpanishNumericInput(raw, 'EUR');
+                      if (parsed !== null) {
+                        setPreviewPrice(
+                          Math.min(NUMERIC_LIMITS.propertyPriceMax, Math.max(10000, Math.round(parsed)))
+                        );
+                      }
+                    }}
+                    className="w-full rounded-md border border-white/15 bg-white/10 px-2.5 py-1 pr-6 text-right font-mono text-xs font-semibold text-white tabular-nums focus:border-[#10B981] focus:outline-none"
+                  />
+                  <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[11px] text-slate-300">
+                    €
+                  </span>
+                </div>
               </div>
               <input
-                id="hero-preview-price"
+                aria-label="Deslizador de precio de vivienda"
                 type="range"
-                min={80000}
-                max={650000}
-                step={5000}
-                value={previewPrice}
+                min={50000}
+                max={priceSliderMax}
+                step={priceSliderMax > 1_000_000 ? 50000 : 5000}
+                value={Math.min(priceSliderMax, previewPrice)}
                 onChange={(e) => setPreviewPrice(Number(e.target.value))}
-                className="fintech-slider w-full"
+                className="w-full accent-[#10B981]"
               />
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-2 text-xs">
-                <label htmlFor="hero-preview-savings" className="font-medium text-[#475467]">
-                  Ahorro disponible
+            {/* Ahorro disponible */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <label htmlFor="hero-savings-input" className="text-slate-300">
+                  Ahorro líquido disponible
                 </label>
-                <span className="font-mono font-semibold text-[#0C192C] tabular-nums">
-                  {formatEUR(previewSavings)}
-                </span>
+                <div className="relative w-36 shrink-0">
+                  <input
+                    id="hero-savings-input"
+                    type="text"
+                    inputMode="decimal"
+                    value={
+                      focusedField === 'savings'
+                        ? savingsDraft
+                        : previewSavings.toLocaleString('es-ES')
+                    }
+                    onFocus={() => {
+                      setFocusedField('savings');
+                      setSavingsDraft(String(previewSavings));
+                    }}
+                    onBlur={() => setFocusedField(null)}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setSavingsDraft(raw);
+                      const parsed = parseSpanishNumericInput(raw, 'EUR');
+                      if (parsed !== null) {
+                        setPreviewSavings(
+                          Math.min(NUMERIC_LIMITS.savingsMax, Math.max(0, Math.round(parsed)))
+                        );
+                      }
+                    }}
+                    className="w-full rounded-md border border-white/15 bg-white/10 px-2.5 py-1 pr-6 text-right font-mono text-xs font-semibold text-white tabular-nums focus:border-[#10B981] focus:outline-none"
+                  />
+                  <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[11px] text-slate-300">
+                    €
+                  </span>
+                </div>
               </div>
               <input
-                id="hero-preview-savings"
+                aria-label="Deslizador de ahorro disponible"
                 type="range"
                 min={0}
-                max={200000}
-                step={2500}
-                value={previewSavings}
+                max={savingsSliderMax}
+                step={savingsSliderMax > 400_000 ? 25000 : 2500}
+                value={Math.min(savingsSliderMax, previewSavings)}
                 onChange={(e) => setPreviewSavings(Number(e.target.value))}
-                className="fintech-slider w-full"
+                className="w-full accent-[#10B981]"
               />
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-2 text-xs">
-                <label htmlFor="hero-preview-income" className="font-medium text-[#475467]">
-                  Ingresos netos del hogar / mes
+            {/* Ingresos netos */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <label htmlFor="hero-income-input" className="text-slate-300">
+                  Ingresos netos mensuales del hogar
                 </label>
-                <span className="font-mono font-semibold text-[#0C192C] tabular-nums">
-                  {formatEUR(previewIncome)}
-                </span>
+                <div className="relative w-36 shrink-0">
+                  <input
+                    id="hero-income-input"
+                    type="text"
+                    inputMode="decimal"
+                    value={
+                      focusedField === 'income'
+                        ? incomeDraft
+                        : previewIncome.toLocaleString('es-ES')
+                    }
+                    onFocus={() => {
+                      setFocusedField('income');
+                      setIncomeDraft(String(previewIncome));
+                    }}
+                    onBlur={() => setFocusedField(null)}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setIncomeDraft(raw);
+                      const parsed = parseSpanishNumericInput(raw, 'EUR');
+                      if (parsed !== null) {
+                        setPreviewIncome(
+                          Math.min(NUMERIC_LIMITS.incomeMax, Math.max(500, Math.round(parsed)))
+                        );
+                      }
+                    }}
+                    className="w-full rounded-md border border-white/15 bg-white/10 px-2.5 py-1 pr-6 text-right font-mono text-xs font-semibold text-white tabular-nums focus:border-[#10B981] focus:outline-none"
+                  />
+                  <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[11px] text-slate-300">
+                    €
+                  </span>
+                </div>
               </div>
               <input
-                id="hero-preview-income"
+                aria-label="Deslizador de ingresos netos mensuales"
                 type="range"
-                min={1200}
-                max={8000}
-                step={100}
-                value={previewIncome}
+                min={800}
+                max={incomeSliderMax}
+                step={incomeSliderMax > 15_000 ? 1000 : 100}
+                value={Math.min(incomeSliderMax, previewIncome)}
                 onChange={(e) => setPreviewIncome(Number(e.target.value))}
-                className="fintech-slider w-full"
+                className="w-full accent-[#10B981]"
               />
             </div>
           </div>
 
-          <div className="ft-card-subtle p-4 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <p className="text-[11px] font-medium text-[#667085]">Cuota mensual (80 %)</p>
-                <p className="font-mono text-lg sm:text-xl font-semibold text-[#0C192C] tabular-nums mt-0.5">
-                  {formatEUR(previewResult.monthlyPayment)}
-                </p>
+          {/* Tira de resultados inmediatos */}
+          <div className="grid grid-cols-3 gap-3 border-t border-white/10 pt-4 text-xs">
+            <div>
+              <div className="text-slate-400">Cuota base</div>
+              <div className="font-mono text-base font-bold text-white tabular-nums mt-0.5">
+                {formatCompactEUR(previewMortgage.monthlyPayment)}/m
               </div>
-              <div>
-                <p className="text-[11px] font-medium text-[#667085]">Esfuerzo (DTI)</p>
-                <p
-                  className={`font-mono text-lg sm:text-xl font-semibold tabular-nums mt-0.5 ${
-                    previewResult.isWithinIncomeLimit
-                      ? 'text-[#0C7A59]'
-                      : 'text-[#B54708]'
-                  }`}
-                >
-                  {previewResult.actualDtiRatio !== null
-                    ? formatPercentES(previewResult.actualDtiRatio, 1)
-                    : '—'}
-                </p>
+              <div className="text-[11px] text-slate-400 tabular-nums">
+                DTI {(previewMortgage.actualDtiRatio ?? 0).toFixed(1)} %
               </div>
             </div>
-
-            <div className="pt-2.5 border-t border-[#E4E7EC] flex items-baseline justify-between gap-2 text-xs">
-              <span className="text-[#475467]">Liquidez necesaria (20 % + 10 % gastos)</span>
-              <span className="font-mono font-semibold text-[#0C192C] tabular-nums whitespace-nowrap">
-                {formatEUR(previewResult.totalCashNeeded)}
-              </span>
+            <div>
+              <div className="text-slate-400">Si sube +2 % TIN</div>
+              <div className="font-mono text-base font-bold text-amber-300 tabular-nums mt-0.5">
+                {formatCompactEUR(stressPlus2Mortgage.monthlyPayment)}/m
+              </div>
+              <div className="text-[11px] text-slate-400 tabular-nums">
+                DTI {(stressPlus2Mortgage.actualDtiRatio ?? 0).toFixed(1)} %
+              </div>
             </div>
-
-            <div className="flex items-baseline justify-between gap-2 text-xs">
-              <span className="text-[#475467]">
-                {previewResult.remainingSavings < 0 ? 'Ahorro pendiente' : 'Colchón restante'}
-              </span>
-              <span
-                className={`font-mono font-semibold tabular-nums whitespace-nowrap ${
-                  previewResult.remainingSavings < 0 ? 'text-[#B54708]' : 'text-[#0C7A59]'
-                }`}
-              >
-                {formatEUR(Math.abs(previewResult.remainingSavings))}
-              </span>
+            <div>
+              <div className="text-slate-400">Entrada + gastos</div>
+              <div className="font-mono text-base font-bold text-[#6FE3B9] tabular-nums mt-0.5">
+                {formatCompactEUR(previewMortgage.totalCashNeeded)}
+              </div>
+              <div className="text-[11px] text-slate-400 tabular-nums">
+                {previewSavings >= previewMortgage.totalCashNeeded
+                  ? 'Liquidez cubierta'
+                  : `Faltan ${formatCompactEUR(previewMortgage.totalCashNeeded - previewSavings)}`}
+              </div>
             </div>
-
-            <p
-              className={`text-xs font-medium pt-1.5 border-t border-[#EAECF0] ${
-                isPreviewSustainable ? 'text-[#0C7A59]' : 'text-[#B54708]'
-              }`}
-            >
-              {isPreviewSustainable
-                ? 'Operación dentro de los umbrales prudentes de cuota y liquidez.'
-                : !previewResult.isWithinSavingsLimit
-                  ? 'Conviene reforzar el ahorro inicial o ajustar el precio objetivo.'
-                  : 'La cuota supera el umbral prudente del 35 % de ingresos netos.'}
-            </p>
           </div>
 
           <button
             type="button"
-            onClick={handleApplyPreviewToCalculator}
-            className="ft-btn-accent w-full px-4 py-2.5 text-sm min-h-[44px]"
+            onClick={() => applyAndNavigate('hipoteca')}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 px-4 py-2.5 text-xs font-semibold text-white transition-colors"
           >
-            Llevar estos datos a la calculadora
-            <ArrowRight className="h-4 w-4 shrink-0" />
+            Abrir calculadora completa con estas cifras
+            <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </section>
 
-      {/* 2. RETURNING USER LIVE WORKSPACE STRIP */}
-      {hasPersonalData && (
-        <section
-          aria-label="Resumen de tu simulación guardada"
-          className="ft-card p-5 sm:p-6 space-y-5"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <p className="ft-kicker">
-                Tu simulación activa en este navegador
-              </p>
-              <h2 className="font-display text-lg font-bold tracking-[-0.015em] text-[#0C192C] mt-1">
-                Resumen rápido de tus cifras guardadas
-              </h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => onNavigate('resumen')}
-                className="ft-btn-secondary px-3.5 py-2 text-xs min-h-[40px]"
-              >
-                Abrir resumen completo
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onDownloadPdf}
-                className="ft-btn-primary px-3.5 py-2 text-xs min-h-[40px]"
-              >
-                <FileText className="h-3.5 w-3.5" />
-                Descargar PDF
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <div className="ft-card-subtle p-4">
-              <p className="text-[11px] font-medium text-[#667085]">Cuota hipotecaria</p>
-              <p className="font-mono text-xl font-semibold text-[#0C192C] tabular-nums mt-1">
-                {formatEUR(mortgageResult.monthlyPayment)}
-              </p>
-              <p className="text-xs text-[#667085] mt-1">
-                Esfuerzo DTI:{' '}
-                {mortgageResult.actualDtiRatio !== null
-                  ? formatPercentES(mortgageResult.actualDtiRatio, 1)
-                  : '—'}
-              </p>
-            </div>
-
-            <div className="ft-card-subtle p-4">
-              <p className="text-[11px] font-medium text-[#667085]">Liquidez necesaria</p>
-              <p className="font-mono text-xl font-semibold text-[#0C192C] tabular-nums mt-1">
-                {formatEUR(
-                  mortgageResult.requiredDownPayment +
-                    purchaseCostsResult.totalPurchaseCosts
-                )}
-              </p>
-              <p className="text-xs text-[#667085] mt-1">
-                Entrada + impuestos ({state.purchaseCosts.community})
-              </p>
-            </div>
-
-            <div className="ft-card-subtle p-4">
-              <p className="text-[11px] font-medium text-[#667085]">Ahorro actual</p>
-              <p className="font-mono text-xl font-semibold text-[#0C192C] tabular-nums mt-1">
-                {formatEUR(state.savings.currentSavings)}
-              </p>
-              <p className="text-xs text-[#667085] mt-1">
-                Aportación mensual: {formatEUR(state.savings.monthlySavings)}
-              </p>
-            </div>
-
-            <div className="ft-card-subtle p-4">
-              <p className="text-[11px] font-medium text-[#667085]">Horizonte objetivo</p>
-              <p className="font-mono text-xl font-semibold text-[#0C7A59] tabular-nums mt-1">
-                {savingsResult.targetAlreadyReached
-                  ? 'Alcanzado'
-                  : savingsResult.monthsToTarget !== null
-                    ? formatMonthsDuration(savingsResult.monthsToTarget)
-                    : 'Revisar plan'}
-              </p>
-              <p className="text-xs text-[#667085] mt-1">
-                Objetivo: {formatEUR(state.savings.targetAmount)}
-              </p>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 3. CORE FREE TOOLS */}
-      <section id="herramientas-finantool" className="space-y-6 scroll-mt-20">
-        <div className="max-w-2xl space-y-2">
-          <p className="ft-kicker">
-            Herramientas gratuitas conectadas
-          </p>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[#0C192C]">
-            Todo el cálculo financiero de tu vivienda en un único entorno
+      {/* 2. TIRA DE CAPACIDADES EN UNA SOLA HERRAMIENTA (INSPIRACIÓN FINFLOW) */}
+      <section className="space-y-6">
+        <div className="text-center max-w-2xl mx-auto space-y-2">
+          <p className="ft-kicker">Ecosistema unificado</p>
+          <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-[#0A1628]">
+            Todo el proceso de compra en un mismo centro de control
           </h2>
-          <p className="text-sm text-[#475467] leading-relaxed">
-            Cada módulo comparte tus cifras principales para que no tengas que repetir datos ni
-            cruzar hojas de cálculo dispersas.
-          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {coreTools.map((tool) => {
-            const Icon = tool.icon;
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+          {CAPABILITY_TILES.map((tile) => {
+            const Icon = tile.icon;
             return (
-              <article
-                key={tool.route}
-                className="ft-card p-6 flex flex-col justify-between gap-5 hover:border-[#D0D5DD] transition-colors"
+              <button
+                key={tile.route}
+                type="button"
+                onClick={() => onNavigate(tile.route)}
+                className="ft-panel p-4 text-left hover:border-[#BCC4D0] hover:bg-white transition-all group flex flex-col justify-between gap-3"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold text-[#0C7A59]">
-                      {tool.number}
-                    </span>
-                    <span className="h-9 w-9 rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] text-[#0C192C] flex items-center justify-center">
-                      <Icon className="h-4 w-4" />
-                    </span>
+                <span className="h-9 w-9 rounded-lg bg-[#F4F6F8] text-[#0A1628] group-hover:bg-[#EEF8F4] group-hover:text-[#0A7B59] inline-flex items-center justify-center transition-colors">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <div>
+                  <div className="text-xs font-semibold text-[#0A1628]">{tile.title}</div>
+                  <div className="text-[11px] text-[#667085] mt-0.5 leading-snug">
+                    {tile.subtitle}
                   </div>
-                  <h3 className="font-display text-lg font-semibold tracking-[-0.015em] text-[#0C192C]">
-                    {tool.title}
-                  </h3>
-                  <p className="text-sm text-[#475467] leading-relaxed">
-                    {tool.description}
-                  </p>
-                  <p className="text-xs text-[#667085]">{tool.detail}</p>
                 </div>
-
-                <div className="pt-2 border-t border-[#EAECF0]">
-                  <a
-                    href={getPathForRoute(tool.route)}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigate(tool.route);
-                    }}
-                    className="inline-flex items-center gap-2 text-sm font-semibold text-[#0C192C] hover:text-[#0C7A59] transition-colors py-1"
-                  >
-                    {tool.cta}
-                    <ArrowRight className="h-4 w-4" />
-                  </a>
-                </div>
-              </article>
+              </button>
             );
           })}
         </div>
       </section>
 
-      {/* 4. HOW IT WORKS */}
-      <section className="ft-card p-6 sm:p-8 space-y-6">
-        <div className="max-w-2xl space-y-1.5">
-          <p className="ft-kicker">Cómo funciona</p>
-          <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-[#0C192C]">
-            Tres pasos claros antes de visitar un banco o firmar unas arras
+      {/* 3. DEMOSTRACIÓN VISUAL DEL PRODUCTO (TABS LIMPIAS CON UNDERLINE) */}
+      <section id="producto-preview" className="space-y-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-1.5 max-w-2xl">
+            <p className="ft-kicker">Vista previa del workspace</p>
+            <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-[#0A1628]">
+              De números aislados a un diagnóstico claro para negociar con el banco
+            </h2>
+          </div>
+
+          <div className="ft-tab-bar">
+            <button
+              type="button"
+              onClick={() => setDemoTab('report')}
+              className={`ft-tab ${demoTab === 'report' ? 'ft-tab-active' : ''}`}
+            >
+              <Activity className="h-3.5 w-3.5 text-[#0A7B59]" />
+              Diagnóstico de viabilidad
+            </button>
+            <button
+              type="button"
+              onClick={() => setDemoTab('comparator')}
+              className={`ft-tab ${demoTab === 'comparator' ? 'ft-tab-active' : ''}`}
+            >
+              <Scale className="h-3.5 w-3.5 text-[#0A7B59]" />
+              Comparador de viviendas
+            </button>
+          </div>
+        </div>
+
+        {demoTab === 'report' ? (
+          <div className="ft-panel overflow-hidden">
+            <div className="px-6 py-4 bg-[#FAFBFC] border-b border-[#EAECEF] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-medium text-[#667085]">
+                  Ejemplo ilustrativo · Pareja con 3.400 €/mes netos y 76.000 € ahorrados
+                </span>
+                <h3 className="font-display text-sm font-bold text-[#0A1628]">
+                  Informe de viabilidad hipotecaria y compra segura
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('analisis')}
+                className="ft-btn-accent px-3.5 py-2 text-xs"
+              >
+                Generar con mis datos
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#EAECEF]">
+              <div className="lg:col-span-5 p-6 space-y-5">
+                <div className="flex items-baseline justify-between border-b border-[#F1F3F6] pb-4">
+                  <div>
+                    <div className="text-xs text-[#667085]">Índice de preparación</div>
+                    <div className="font-mono text-3xl font-bold text-[#0A1628] tabular-nums">
+                      78<span className="text-base font-normal text-[#667085]"> / 100</span>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-[#0A7B59]">
+                    Casi preparado · Margen positivo
+                  </span>
+                </div>
+
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex justify-between py-1.5 border-b border-[#F1F3F6]">
+                    <span className="text-[#596579]">Precio máximo recomendable</span>
+                    <span className="font-mono font-bold text-[#0A1628] tabular-nums">248.000 €</span>
+                  </div>
+                  <div className="flex justify-between py-1.5 border-b border-[#F1F3F6]">
+                    <span className="text-[#596579]">Liquidez total necesaria (20 % + ITP)</span>
+                    <span className="font-mono font-bold text-[#0A1628] tabular-nums">69.400 €</span>
+                  </div>
+                  <div className="flex justify-between py-1.5 border-b border-[#F1F3F6]">
+                    <span className="text-[#596579]">Esfuerzo mensual base (DTI)</span>
+                    <span className="font-mono font-bold text-[#0A7B59] tabular-nums">24,8 %</span>
+                  </div>
+                  <div className="flex justify-between py-1.5">
+                    <span className="text-[#596579]">Colchón libre tras firmar</span>
+                    <span className="font-mono font-bold text-[#B54708] tabular-nums">6.600 € (2,8 meses)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#B54708]">
+                    Riesgos identificados
+                  </h4>
+                  <ul className="space-y-2 text-xs text-[#475467] leading-relaxed">
+                    <li className="border-b border-[#F1F3F6] pb-2">
+                      Tu colchón posterior quedaría por debajo de 3 meses si surgen gastos de mudanza o amueblamiento.
+                    </li>
+                    <li>
+                      Con una subida de tipos de +2,0 %, la cuota pasaría de 843 € a 1.072 €/mes (DTI 31,5 %).
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#0A7B59]">
+                    Plan de acción priorizado
+                  </h4>
+                  <ol className="space-y-2 text-xs text-[#475467] leading-relaxed">
+                    <li className="border-b border-[#F1F3F6] pb-2">
+                      <strong className="text-[#0A1628]">1.</strong> Acumular 3.400 € extra (5 meses de ahorro) antes de entregar arras.
+                    </li>
+                    <li className="border-b border-[#F1F3F6] pb-2">
+                      <strong className="text-[#0A1628]">2.</strong> Comparar al menos 2 viviendas bajo escenario de tipos fijos y mixtos.
+                    </li>
+                    <li>
+                      <strong className="text-[#0A1628]">3.</strong> Revisar FEIN y nota simple antes de firmar señal.
+                    </li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="ft-panel overflow-hidden">
+            <div className="px-6 py-4 bg-[#FAFBFC] border-b border-[#EAECEF] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-medium text-[#667085]">
+                  Ejemplo ilustrativo · Comparativa con 3,10 % TIN a 30 años y 80 % financiación
+                </span>
+                <h3 className="font-display text-sm font-bold text-[#0A1628]">
+                  Comparador real de viviendas candidatas (coste total + esfuerzo)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('comparador')}
+                className="ft-btn-accent px-3.5 py-2 text-xs"
+              >
+                Comparar mis viviendas
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="ft-ledger-table">
+                <thead>
+                  <tr>
+                    <th>Vivienda analizada</th>
+                    <th className="text-right">Precio</th>
+                    <th className="text-right">Liquidez inicial</th>
+                    <th className="text-right">Cuota/mes</th>
+                    <th className="text-right">Esfuerzo DTI</th>
+                    <th className="text-right">Coste total hipoteca</th>
+                    <th>Lectura</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SAMPLE_PROPERTIES.map((prop) => (
+                    <tr
+                      key={prop.name}
+                      className={prop.recommended ? 'bg-[#F3FAF7]/60' : undefined}
+                    >
+                      <td>
+                        <div className="font-semibold text-[#0A1628]">{prop.name}</div>
+                        <div className="text-[11px] text-[#667085]">{prop.taxLabel}</div>
+                      </td>
+                      <td className="text-right font-mono tabular-nums font-medium">
+                        {formatEUR(prop.price)}
+                      </td>
+                      <td className="text-right font-mono tabular-nums">
+                        {formatEUR(prop.cashNeeded)}
+                      </td>
+                      <td className="text-right font-mono tabular-nums font-semibold text-[#0A1628]">
+                        {formatEUR(prop.monthlyPayment)}
+                      </td>
+                      <td
+                        className={`text-right font-mono tabular-nums font-semibold ${
+                          prop.dtiPercent <= 28 ? 'text-[#0A7B59]' : 'text-[#475467]'
+                        }`}
+                      >
+                        {prop.dtiPercent.toFixed(1)} %
+                      </td>
+                      <td className="text-right font-mono tabular-nums">
+                        {formatEUR(prop.total30yCost)}
+                      </td>
+                      <td>
+                        <span
+                          className={`text-xs font-semibold ${
+                            prop.recommended ? 'text-[#0A7B59]' : 'text-[#596579]'
+                          }`}
+                        >
+                          {prop.verdict}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 4. METODOLOGÍA EN 3 PASOS */}
+      <section className="space-y-6">
+        <div className="space-y-1.5">
+          <p className="ft-kicker">Metodología</p>
+          <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-[#0A1628]">
+            Un proceso estructurado en lugar de calculadoras sueltas
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 pt-2">
-          <div className="space-y-2 border-t border-[#E4E7EC] pt-4">
-            <span className="font-mono text-xs font-semibold text-[#0C7A59]">01.</span>
-            <h3 className="font-display text-base font-semibold text-[#0C192C]">
-              Mide tu capacidad real de compra
+        <div className="ft-panel grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAECEF]">
+          <div className="p-6 space-y-2.5">
+            <div className="font-mono text-xs font-semibold text-[#0A7B59]">01</div>
+            <h3 className="font-display text-base font-bold text-[#0A1628]">
+              Conecta tus cifras reales
             </h3>
-            <p className="text-sm text-[#475467] leading-relaxed">
-              Introduce tus ingresos netos, deudas vigentes y ahorro disponible para conocer tu
-              cuota sostenible (≤ 35 % DTI) y tu precio máximo prudente.
+            <p className="text-xs sm:text-sm text-[#596579] leading-relaxed">
+              Introduce ingresos netos o brutos, uno o dos titulares, ahorro y comunidad autónoma. Hipoteca, impuestos (ITP o IVA+AJD) y liquidez se recalculan al instante.
             </p>
           </div>
-
-          <div className="space-y-2 border-t border-[#E4E7EC] pt-4">
-            <span className="font-mono text-xs font-semibold text-[#0C7A59]">02.</span>
-            <h3 className="font-display text-base font-semibold text-[#0C192C]">
-              Ajusta impuestos y gastos reales
+          <div className="p-6 space-y-2.5">
+            <div className="font-mono text-xs font-semibold text-[#0A7B59]">02</div>
+            <h3 className="font-display text-base font-bold text-[#0A1628]">
+              Evalúa riesgos antes de ofertar
             </h3>
-            <p className="text-sm text-[#475467] leading-relaxed">
-              Selecciona segunda mano u obra nueva, aplica el tipo de ITP o IVA + AJD de tu
-              comunidad y verifica la liquidez exacta que necesitas el día de escritura.
+            <p className="text-xs sm:text-sm text-[#596579] leading-relaxed">
+              Somete tu operación a subidas de tipos (+1 / +2 / +3 %), caídas de ingresos o gastos imprevistos para conocer tu margen real tras firmar.
             </p>
           </div>
-
-          <div className="space-y-2 border-t border-[#E4E7EC] pt-4">
-            <span className="font-mono text-xs font-semibold text-[#0C7A59]">03.</span>
-            <h3 className="font-display text-base font-semibold text-[#0C192C]">
-              Planifica, compara y negocia con números
+          <div className="p-6 space-y-2.5">
+            <div className="font-mono text-xs font-semibold text-[#0A7B59]">03</div>
+            <h3 className="font-display text-base font-bold text-[#0A1628]">
+              Compara, decide y firma con orden
             </h3>
-            <p className="text-sm text-[#475467] leading-relaxed">
-              Calcula cuánto tiempo necesitas para reunir la entrada, descarga tu informe en PDF
-              o desbloquea las suites avanzadas para comparar viviendas y ofertas bancarias.
+            <p className="text-xs sm:text-sm text-[#596579] leading-relaxed">
+              Contrasta hasta 5 viviendas lado a lado, exporta informes en PDF para el banco y gestiona arras, FEIN y notaría con el Homebuyer Kit.
             </p>
           </div>
         </div>
       </section>
 
-      {/* 5. FREE VS PREMIUM & HOMEBUYER KIT */}
+      {/* 5. ARQUITECTURA SIMPLIFICADA DE 3 PLANES CLAROS */}
       <section className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="max-w-2xl space-y-2">
-            <p className="ft-kicker">
-              Gratis para siempre · Herramientas avanzadas opcionales
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[#0C192C]">
-              Escala cuando lo necesites con Premium o Homebuyer Kit
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="space-y-1.5">
+            <p className="ft-kicker">3 planes claros · Sin sorpresas</p>
+            <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-[#0A1628]">
+              Elige según la fase de tu compra
             </h2>
-            <p className="text-sm text-[#475467] leading-relaxed">
-              Dos productos independientes diseñados para distintos momentos: gestión financiera
-              continua o proceso completo de compra de vivienda.
-            </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('precios')}
-            className="ft-btn-secondary px-4 py-2.5 text-sm self-start sm:self-auto min-h-[44px]"
+          <a
+            href={getPathForRoute('precios')}
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('precios');
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0A7B59] hover:underline"
           >
-            Comparar planes en detalle
-            <ArrowRight className="h-4 w-4" />
-          </button>
+            Ver comparativa completa
+            <ArrowRight className="h-3.5 w-3.5" />
+          </a>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
-          {/* Free */}
-          <article className="ft-card p-6 flex flex-col justify-between gap-6">
-            <div className="space-y-4">
-              <div>
-                <p className="text-xs font-medium text-[#667085]">Acceso inmediato</p>
-                <h3 className="font-display text-xl font-bold text-[#0C192C] mt-1">Gratis</h3>
-                <div className="mt-2 flex items-baseline gap-1.5">
-                  <span className="font-mono text-2xl font-bold text-[#0C192C] tabular-nums">0 €</span>
-                  <span className="text-xs text-[#667085]">sin cuenta ni tarjeta</span>
-                </div>
+        <div className="ft-panel overflow-hidden grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAECEF]">
+          <div className="p-6 sm:p-7 flex flex-col justify-between space-y-6 bg-white">
+            <div className="space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#667085]">
+                Gratis · 0 €
               </div>
-              <p className="text-xs text-[#475467] leading-relaxed">
-                Para simular tu hipoteca, impuestos, gastos de compraventa y plan de ahorro sin
-                compromiso.
+              <h3 className="font-display text-lg font-bold text-[#0A1628]">
+                Explora tu capacidad real
+              </h3>
+              <p className="text-xs sm:text-sm text-[#596579] leading-relaxed">
+                Calculadoras de hipoteca, ITP/IVA y ahorro sin límite de importe, índice inicial 0–100 y PDF básico de tu escenario.
               </p>
-              <ul className="space-y-2.5 text-xs text-[#344054] pt-3 border-t border-[#EAECF0]">
-                <li className="flex items-start gap-2">
-                  <Check className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-                  <span>Calculadora hipotecaria, ratio DTI y cuadro de amortización</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-                  <span>Desglose de ITP / IVA + AJD y gastos de escritura</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-                  <span>Simulador de ahorro y resumen financiero en PDF</span>
-                </li>
-              </ul>
             </div>
-
             <button
               type="button"
               onClick={() => onNavigate('hipoteca')}
-              className="ft-btn-secondary w-full px-4 py-2.5 text-sm min-h-[44px]"
+              className="ft-btn-secondary w-full px-4 py-2.5 text-xs"
             >
-              Empezar gratis ahora
+              Empezar gratis
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
-          </article>
+          </div>
 
-          {/* Premium */}
-          <article className="rounded-xl border border-[#0C192C] bg-white p-6 flex flex-col justify-between gap-6 shadow-[var(--ft-shadow-card)]">
-            <div className="space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="ft-kicker">Suscripción flexible</p>
-                  <h3 className="font-display text-xl font-bold text-[#0C192C] mt-1">
-                    FinanTool Premium
-                  </h3>
-                </div>
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#ECF7F3] text-[#0C7A59] shrink-0">
-                  <Wallet className="h-4 w-4" />
-                </span>
+          <div className="p-6 sm:p-7 flex flex-col justify-between space-y-6 bg-[#0A1628] text-white">
+            <div className="space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#6FE3B9]">
+                FinanTool Premium · 7,99 €/mes
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-mono text-2xl font-bold text-[#0C192C] tabular-nums">7,99 €</span>
-                <span className="text-xs text-[#667085]">/ mes · cancela cuando quieras</span>
-              </div>
-              <p className="text-xs text-[#475467] leading-relaxed">
-                Control financiero continuo, proyecciones a largo plazo y comparación de varias
-                viviendas en paralelo.
+              <h3 className="font-display text-lg font-bold text-white">
+                Planificación continua + IA
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Mi plan de compra en la nube con seguimiento mensual, comparador de hasta 5 viviendas + CSV, patrimonio a 20 años (FIRE) y Asistente IA.
               </p>
-              <ul className="space-y-2.5 text-xs text-[#344054] pt-3 border-t border-[#EAECF0]">
-                <li className="flex items-start gap-2">
-                  <Check className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-                  <span>Suite de Finanzas Personales: presupuesto, patrimonio neto y fondo de emergencia</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-                  <span>Simulador patrimonial a 20 años, objetivo FIRE y Asistente Financiero con IA</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-                  <span>Comparador de hasta 5 viviendas con sincronización en la nube y CSV</span>
-                </li>
-              </ul>
             </div>
-
             <button
               type="button"
-              onClick={() => onNavigate(isPremium ? 'finanzas' : 'precios')}
-              className="ft-btn-primary w-full px-4 py-2.5 text-sm min-h-[44px]"
+              onClick={() => onNavigate('precios')}
+              className="ft-btn-accent w-full px-4 py-2.5 text-xs"
             >
-              {isPremium ? 'Abrir Finanzas Premium' : 'Ver FinanTool Premium'}
-              <ArrowRight className="h-4 w-4" />
+              Ver FinanTool Premium
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
-          </article>
+          </div>
 
-          {/* Homebuyer Kit */}
-          <article className="ft-card p-6 flex flex-col justify-between gap-6">
-            <div className="space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="ft-kicker">Pago único · Sin cuotas</p>
-                  <h3 className="font-display text-xl font-bold text-[#0C192C] mt-1">
-                    Homebuyer Kit
-                  </h3>
-                </div>
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#ECF7F3] text-[#0C7A59] shrink-0">
-                  <FolderCheck className="h-4 w-4" />
-                </span>
+          <div className="p-6 sm:p-7 flex flex-col justify-between space-y-6 bg-white">
+            <div className="space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#B54708]">
+                Homebuyer Kit · 29 € pago único
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-mono text-2xl font-bold text-[#0C192C] tabular-nums">29 €</span>
-                <span className="text-xs text-[#667085]">pago único · acceso permanente</span>
-              </div>
-              <p className="text-xs text-[#475467] leading-relaxed">
-                La suite operativa para decidir con seguridad antes de reservar, negociar tu
-                hipoteca o firmar escritura.
+              <h3 className="font-display text-lg font-bold text-[#0A1628]">
+                Cierra tu compra con control
+              </h3>
+              <p className="text-xs sm:text-sm text-[#596579] leading-relaxed">
+                Producto independiente sin suscripción: checklist de 9 etapas, analizador IA de Nota Simple/arras/FEIN, ofertas bancarias e informe de 10 secciones.
               </p>
-              <ul className="space-y-2.5 text-xs text-[#344054] pt-3 border-t border-[#EAECF0]">
-                <li className="flex items-start gap-2">
-                  <Check className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-                  <span>Analizador integral de viabilidad inmobiliaria y comparador de bancos</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-                  <span>Simulador de estrés de tipos, amortización anticipada y checklist de 9 etapas</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-                  <span>Analizador documental (arras, FEIN, nota simple) e Informe PDF de 10 secciones</span>
-                </li>
-              </ul>
             </div>
-
             <button
               type="button"
               onClick={() => onNavigate('kit')}
-              className="ft-btn-accent w-full px-4 py-2.5 text-sm min-h-[44px]"
+              className="ft-btn-primary w-full px-4 py-2.5 text-xs"
             >
-              {hasKit ? 'Abrir mi Homebuyer Kit' : 'Descubrir Homebuyer Kit'}
-              <ArrowRight className="h-4 w-4" />
+              Explorar Kit 29 €
+              <ArrowRight className="h-3.5 w-3.5" />
             </button>
-          </article>
-        </div>
-
-        <p className="text-xs text-[#667085]">
-          Los pagos se procesan mediante Stripe Checkout en entorno cifrado. Premium y Homebuyer Kit
-          son independientes: puedes adquirir el Kit sin estar suscrito a Premium, o suscribirte a
-          Premium sin comprar el Kit.
-        </p>
-      </section>
-
-      {/* 6. TRANSPARENCY & TRUST */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="ft-card p-5 space-y-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#ECF7F3] text-[#0C7A59]">
-            <Scale className="h-4 w-4" />
-          </span>
-          <h3 className="font-display text-sm font-semibold text-[#0C192C]">
-            Independencia sin comisiones bancarias
-          </h3>
-          <p className="text-xs text-[#475467] leading-relaxed">
-            FinanTool no es una entidad de crédito ni un bróker hipotecario. Nuestro ingreso viene
-            de las suscripciones y herramientas de software, nunca de colocar préstamos ni vender
-            tus datos.
-          </p>
-        </div>
-
-        <div className="ft-card p-5 space-y-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#ECF7F3] text-[#0C7A59]">
-            <ShieldCheck className="h-4 w-4" />
-          </span>
-          <h3 className="font-display text-sm font-semibold text-[#0C192C]">
-            Fórmulas auditables y supuestos editables
-          </h3>
-          <p className="text-xs text-[#475467] leading-relaxed">
-            Usamos el sistema de amortización francés estándar en España y te permitimos ajustar
-            cada impuesto o gasto para reflejar bonificaciones autonómicas o presupuestos reales.
-          </p>
-        </div>
-
-        <div className="ft-card p-5 space-y-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#ECF7F3] text-[#0C7A59]">
-            <Lock className="h-4 w-4" />
-          </span>
-          <h3 className="font-display text-sm font-semibold text-[#0C192C]">
-            Privacidad y pagos verificados con Stripe
-          </h3>
-          <p className="text-xs text-[#475467] leading-relaxed">
-            Las calculadoras gratuitas funcionan en local en tu navegador. Si creas cuenta, tu
-            información se almacena aislada por usuario y los pagos los gestiona Stripe sin que
-            FinanTool acceda a tu tarjeta.
-          </p>
+          </div>
         </div>
       </section>
 
-      {/* 7. FAQ ACCORDION (SYNCED WITH FAQPage JSON-LD) */}
-      <section aria-labelledby="faq-heading" className="ft-card p-6 sm:p-8 space-y-6">
-        <div className="max-w-2xl space-y-1.5">
-          <p className="ft-kicker">Preguntas frecuentes</p>
-          <h2 id="faq-heading" className="font-display text-2xl font-bold tracking-[-0.02em] text-[#0C192C]">
-            Dudas habituales sobre hipotecas, gastos en España y FinanTool
-          </h2>
-        </div>
-
-        <div className="divide-y divide-[#EAECF0] border-t border-b border-[#EAECF0]">
-          {HOME_FAQ_ITEMS.map((item, index) => {
-            const isOpen = openFaqIndex === index;
-            const panelId = `home-faq-panel-${index}`;
+      {/* 6. PREGUNTAS FRECUENTES */}
+      <section className="space-y-5">
+        <h2 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#0A1628]">
+          Preguntas frecuentes
+        </h2>
+        <div className="ft-panel divide-y divide-[#EAECEF]">
+          {HOME_FAQ_ITEMS.map((item, idx) => {
+            const open = openFaqIndex === idx;
             return (
               <div key={item.question}>
-                <h3>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-controls={panelId}
-                    onClick={() => setOpenFaqIndex(isOpen ? null : index)}
-                    className="w-full py-4 flex items-center justify-between gap-4 text-left text-sm font-semibold text-[#0C192C] hover:text-[#0C7A59] transition-colors min-h-[48px]"
-                  >
-                    <span>{item.question}</span>
-                    <ChevronDown
-                      className={`h-4 w-4 text-[#667085] shrink-0 transition-transform duration-150 ${
-                        isOpen ? 'rotate-180 text-[#0C7A59]' : ''
-                      }`}
-                    />
-                  </button>
-                </h3>
-                {isOpen && (
-                  <div
-                    id={panelId}
-                    className="pb-4 pr-6 text-sm text-[#475467] leading-relaxed"
-                  >
+                <button
+                  type="button"
+                  onClick={() => setOpenFaqIndex(open ? null : idx)}
+                  aria-expanded={open}
+                  className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-[#FAFBFC] transition-colors"
+                >
+                  <span className="font-display text-sm font-semibold text-[#0A1628]">
+                    {item.question}
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-[#667085] shrink-0 transition-transform ${
+                      open ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {open && (
+                  <div className="px-5 sm:px-6 pb-4 text-xs sm:text-sm text-[#596579] leading-relaxed">
                     {item.answer}
                   </div>
                 )}
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* 7. CIERRE CONVERSIÓN FINAL */}
+      <section className="ft-panel-dark p-7 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="space-y-2 max-w-2xl">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6FE3B9]">
+            Empieza en menos de un minuto
+          </p>
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            Comprueba tu capacidad real antes de dar el paso
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Obtén tu índice de preparación financiera, tus gastos fiscales autonómicos y tu test de estrés sin coste inicial.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('analisis')}
+            className="ft-btn-accent px-5 py-3 text-xs sm:text-sm"
+          >
+            Calcular mi preparación gratis
+            <ArrowRight className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('informes')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 hover:bg-white/15 px-4 py-3 text-xs font-semibold text-white transition-colors"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Ver informes PDF
+          </button>
         </div>
       </section>
     </div>

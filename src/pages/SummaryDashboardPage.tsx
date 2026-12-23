@@ -6,16 +6,9 @@ import {
   CheckCircle2,
   Compass,
   FileDown,
-  Flag,
   Info,
-  Landmark,
-  Lightbulb,
-  PiggyBank,
-  ReceiptText,
   RefreshCw,
   ShieldCheck,
-  TrendingUp,
-  Wallet,
 } from 'lucide-react';
 import {
   AppRoute,
@@ -32,13 +25,14 @@ import {
   type EpistemicKind,
   buildFinancialControlCenter,
 } from '../utils/controlCenterEngine';
+import { calculateReadinessScore } from '../utils/readinessScoreEngine';
 import {
   ControlCenterSavingsChart,
   ControlCenterStructureBars,
 } from '../components/charts/ControlCenterCharts';
 import { BreakdownRow } from '../components/FormControls';
 import { PremiumUpgradeCallout } from '../components/PremiumUpgradeCallout';
-import { PageHeader, StatusBanner } from '../components/ui/FinanToolUI';
+import { StatusBanner } from '../components/ui/FinanToolUI';
 
 interface SummaryDashboardPageProps {
   state: FinanToolPersistedState;
@@ -51,26 +45,23 @@ interface SummaryDashboardPageProps {
 
 const EPISTEMIC_META: Record<
   EpistemicKind,
-  { label: string; dotClass: string; textClass: string }
+  { label: string; colorClass: string }
 > = {
   user_input: {
-    label: 'Dato introducido',
-    dotClass: 'bg-[#0C192C]',
-    textClass: 'text-[#0C192C]',
+    label: 'Introducido',
+    colorClass: 'text-[#0A1628]',
   },
   estimate: {
     label: 'Estimación',
-    dotClass: 'bg-[#B54708]',
-    textClass: 'text-[#B54708]',
+    colorClass: 'text-[#B54708]',
   },
   calculated: {
     label: 'Calculado',
-    dotClass: 'bg-[#0C7A59]',
-    textClass: 'text-[#0C7A59]',
+    colorClass: 'text-[#0A7B59]',
   },
 };
 
-const EpistemicLabel: React.FC<{
+const EpistemicTag: React.FC<{
   kind: EpistemicKind;
   inverted?: boolean;
 }> = ({ kind, inverted = false }) => {
@@ -81,7 +72,7 @@ const EpistemicLabel: React.FC<{
         ? 'text-[#6FE3B9]'
         : kind === 'estimate'
           ? 'text-amber-300'
-          : 'text-slate-200';
+          : 'text-slate-300';
     return (
       <span className={`text-[11px] font-medium ${invertedColor}`}>
         {meta.label}
@@ -89,10 +80,7 @@ const EpistemicLabel: React.FC<{
     );
   }
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${meta.textClass}`}
-    >
-      <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
+    <span className={`text-[11px] font-medium ${meta.colorClass}`}>
       {meta.label}
     </span>
   );
@@ -107,6 +95,9 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
   onOpenAuth,
 }) => {
   const [syncedNotice, setSyncedNotice] = useState(false);
+  const [actionTab, setActionTab] = useState<'recommendations' | 'milestones'>(
+    'recommendations'
+  );
 
   const { user, authReady, emailVerified, entitlements } = useAuth();
   const isPremium =
@@ -116,7 +107,6 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
     entitlements.source === 'stripe_verified' &&
     entitlements.hasPurchasedKit === true;
 
-  // Tiendas aisladas por uid y protegidas por entitlements/emailVerified
   const {
     activePlan,
     activeSnapshots,
@@ -155,6 +145,27 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
     ]
   );
 
+  const readinessPreview = useMemo(
+    () =>
+      calculateReadinessScore({
+        monthlyNetIncome: state.mortgage.monthlyNetIncome,
+        existingMonthlyDebt: state.mortgage.existingMonthlyDebt,
+        monthlyFixedExpenses: Math.max(
+          500,
+          Math.round(state.mortgage.monthlyNetIncome * 0.45)
+        ),
+        availableSavings: state.mortgage.availableSavings,
+        monthlySavings: state.savings.monthlySavings,
+        propertyPrice: state.mortgage.propertyPrice,
+        financingPercentage: state.mortgage.financingPercentage,
+        annualInterestRate: state.mortgage.annualInterestRate,
+        durationYears: state.mortgage.durationYears,
+        estimatedExpenseRate: state.mortgage.estimatedExpenseRate,
+        incomeStability: 'indefinido_estable',
+      }),
+    [state.mortgage, state.savings.monthlySavings]
+  );
+
   const handleSync = () => {
     onSyncAllFromCostsAndMortgage();
     setSyncedNotice(true);
@@ -181,93 +192,118 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
     emailVerified &&
     (planSyncStatus === 'synced' || pfSyncState === 'synced');
 
+  const greetingName = useMemo(() => {
+    if (!user) return null;
+    if (user.displayName && user.displayName.trim()) {
+      return user.displayName.trim().split(/\s+/)[0];
+    }
+    if (user.email) {
+      return user.email.split('@')[0];
+    }
+    return null;
+  }, [user]);
+
+  const hasUserReadiness =
+    sources.hasAnyUserData && readinessPreview.isComputable;
+  const primaryNextAction = hasUserReadiness
+    ? (readinessPreview.recommendedActions[0] ?? null)
+    : null;
+
+  // Radial gauge geometry
+  const gaugeRadius = 46;
+  const gaugeCircumference = 2 * Math.PI * gaugeRadius;
+  const gaugeScore = hasUserReadiness ? readinessPreview.score : 0;
+  const gaugeOffset =
+    gaugeCircumference * (1 - Math.max(0, Math.min(100, gaugeScore)) / 100);
+
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-9 space-y-6 sm:space-y-8">
-      <PageHeader
-        kicker="Centro de control financiero personal"
-        title="Tu situación financiera y capacidad de compra"
-        description={
-          sources.hasAnyUserData
-            ? `Consolidación en tiempo real a partir de ${sources.activeSources.join(', ')}. Sin cifras inventadas: cada dato distingue si es introducido, estimado o calculado.`
-            : 'Visualiza tu patrimonio, ahorro acumulado, capacidad hipotecaria e hitos de compra en un solo panel cuando completes tus datos reales.'
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => onNavigate('plan')}
-              className="ft-btn-secondary px-3.5 py-2 text-xs min-h-[40px]"
-            >
-              <Compass className="h-3.5 w-3.5 text-[#0C7A59]" />
-              Mi plan de compra
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('comparador')}
-              className="ft-btn-secondary px-3.5 py-2 text-xs min-h-[40px]"
-            >
-              Comparar viviendas
-            </button>
-            <button
-              type="button"
-              onClick={onDownloadPdf}
-              className="ft-btn-accent px-4 py-2 text-xs min-h-[40px]"
-            >
-              <FileDown className="h-3.5 w-3.5" />
-              Informe PDF
-            </button>
-          </div>
-        }
-      />
-
-      {/* Leyenda epistémica y estado de privacidad/cuenta */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#E4E7EC] bg-white px-4 py-3 text-xs">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-          <EpistemicLabel kind="user_input" />
-          <EpistemicLabel kind="estimate" />
-          <EpistemicLabel kind="calculated" />
-        </div>
-        <div className="flex items-center gap-2 text-[#475467]">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#0C7A59] shrink-0" />
-          {user ? (
-            emailVerified ? (
-              <span>
-                Cuenta verificada{isCloudSynced ? ' · Sincronizado en tu perfil' : ''}
-              </span>
-            ) : (
-              <span>Sesión pendiente de verificar correo</span>
-            )
-          ) : (
-            <span>
-              Modo local en este navegador
-              {onOpenAuth ? (
-                <>
-                  {' · '}
-                  <button
-                    type="button"
-                    onClick={() => onOpenAuth('login')}
-                    className="font-semibold text-[#0C7A59] hover:underline"
-                  >
-                    Iniciar sesión para guardar en la nube
-                  </button>
-                </>
-              ) : null}
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-7 sm:py-10 space-y-8">
+      {/* 1. CABECERA EJECUTIVA + CTA DOMINANTE */}
+      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-6 border-b border-[#EAECEF]">
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-[#667085]">
+            <span className="ft-kicker">Centro de control financiero</span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#0A7B59]" />
+              {user ? (
+                emailVerified ? (
+                  <span>
+                    Cuenta verificada{isCloudSynced ? ' · Sincronizado' : ''}
+                  </span>
+                ) : (
+                  <span>Pendiente de verificar correo</span>
+                )
+              ) : (
+                <span>
+                  Sesión local
+                  {onOpenAuth ? (
+                    <>
+                      {' · '}
+                      <button
+                        type="button"
+                        onClick={() => onOpenAuth('login')}
+                        className="font-semibold text-[#0A7B59] hover:underline"
+                      >
+                        Guardar en la nube
+                      </button>
+                    </>
+                  ) : null}
+                </span>
+              )}
             </span>
-          )}
-        </div>
-      </div>
+          </div>
 
-      {/* Aviso si el correo no está verificado */}
+          <h1 className="font-display text-2xl sm:text-[32px] font-bold tracking-[-0.03em] text-[#0A1628] leading-[1.14]">
+            {greetingName
+              ? `Hola, ${greetingName}: tu situación para comprar vivienda`
+              : 'Tu situación financiera y capacidad de compra'}
+          </h1>
+
+          <p className="text-sm text-[#596579] max-w-2xl leading-relaxed">
+            {sources.hasAnyUserData
+              ? `Resumen consolidado en tiempo real desde ${sources.activeSources.join(', ')}. Cada cifra distingue dato introducido, estimación o cálculo.`
+              : 'Completa tus ingresos, ahorro y precio objetivo para obtener tu capacidad de compra, brecha de liquidez y hoja de ruta en segundos.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={onDownloadPdf}
+            className="ft-btn-secondary px-3.5 py-2.5 text-xs min-h-[40px]"
+          >
+            <FileDown className="h-3.5 w-3.5 text-[#0A1628]" />
+            Informe PDF
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onNavigate(
+                sources.hasAnyUserData ? 'plan' : 'hipoteca'
+              )
+            }
+            className="ft-btn-accent px-4 py-2.5 text-xs min-h-[40px]"
+          >
+            <Compass className="h-3.5 w-3.5" />
+            {sources.hasAnyUserData
+              ? 'Continuar Mi plan de compra'
+              : 'Empezar con mis datos'}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </header>
+
+      {/* Avisos operativos críticos */}
       {user && !emailVerified && (
         <StatusBanner
           tone="warning"
-          title="Verifica tu correo para sincronizar tus datos de Firestore"
+          title="Verifica tu correo para sincronizar tus datos en Firestore"
         >
-          Por privacidad y seguridad, los datos guardados en la nube solo se muestran y sincronizan tras confirmar tu dirección de correo electrónico.
+          Por privacidad y seguridad, los datos de tu perfil en la nube solo se muestran y sincronizan tras confirmar tu dirección de correo electrónico.
         </StatusBanner>
       )}
 
-      {/* Aviso de sincronización entre calculadoras */}
       {calculatorSync.hasCalculatorMismatch && (
         <StatusBanner
           tone="warning"
@@ -286,7 +322,7 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
               ) : (
                 <>
                   <RefreshCw className="h-3.5 w-3.5" />
-                  Sincronizar todo ahora
+                  Sincronizar ahora
                 </>
               )}
             </button>
@@ -296,27 +332,27 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
         </StatusBanner>
       )}
 
-      {/* Estado vacío principal cuando todavía no hay datos introducidos */}
+      {/* Estado vacío elegante si no hay datos introducidos */}
       {!sources.hasAnyUserData && (
-        <section className="ft-card-dark p-6 sm:p-8 space-y-5">
+        <section className="ft-panel-dark p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6FE3B9]">
               Perfil pendiente de completar
             </p>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
-              Aún no hemos recibido tus cifras reales
+              Tu panel se activará automáticamente con tus cifras reales
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              FinanTool nunca inventa saldos, ingresos ni patrimonios. Introduce tus datos en cualquiera de los módulos para activar automáticamente tu centro de control personal y tus gráficos de ahorro.
+              FinanTool nunca inventa saldos, ingresos ni patrimonios. Introduce tus datos en Mi plan o en Hipoteca para desbloquear tu capacidad de compra, el índice de preparación y el seguimiento de ahorro.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={() => onNavigate('plan')}
               className="ft-btn-accent px-4 py-2.5 text-xs min-h-[42px]"
             >
-              Configurar Mi plan de compra
+              Configurar Mi plan
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
             <button
@@ -332,484 +368,471 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
                 onClick={() => onNavigate('finanzas')}
                 className="rounded-lg border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/15 transition-colors min-h-[42px]"
               >
-                Abrir Finanzas Personales
+                Finanzas Personales
               </button>
             )}
           </div>
         </section>
       )}
 
-      {/* BLOQUE 1–4: LOS 4 KPI PRINCIPALES DEL CENTRO DE CONTROL */}
-      <section aria-label="Indicadores principales" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* 1. Patrimonio neto */}
-        <article className="ft-card p-5 flex flex-col justify-between space-y-3">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#667085] flex items-center gap-1.5">
-                <Wallet className="h-3.5 w-3.5 text-[#0C192C]" />
-                Patrimonio neto
-              </span>
-              <EpistemicLabel kind={netWorth.kind} />
-            </div>
-
-            {netWorth.available && netWorth.valueEur !== null ? (
-              <>
-                <div className="font-mono text-2xl sm:text-[26px] font-bold tabular-nums text-[#0C192C]">
-                  {formatEUR(netWorth.valueEur)}
+      {/* 2. COMPOSICIÓN PRINCIPAL ASIMÉTRICA (ENTENDIBLE EN < 5 SEGUNDOS) */}
+      <section
+        aria-label="Diagnóstico financiero principal"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"
+      >
+        {/* IZQUIERDA (7 cols): Capacidad, progreso ahorro vs objetivo y tira horizontal 4 métricas */}
+        <div className="lg:col-span-7 ft-panel flex flex-col justify-between overflow-hidden">
+          <div className="p-6 sm:p-7 space-y-6">
+            {/* Capacidad de compra & objetivo de vivienda */}
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-xs font-medium text-[#596579]">
+                    Capacidad máxima estimada de compra
+                  </span>
+                  <EpistemicTag kind={mortgageCapacity.kind} />
                 </div>
-                <p className="text-xs text-[#475467] tabular-nums">
-                  Activos {formatEUR(netWorth.totalAssetsEur ?? 0)} · Deuda{' '}
-                  {formatEUR(netWorth.totalDebtEur ?? 0)}
-                </p>
-              </>
-            ) : (
-              <div className="space-y-2 pt-1">
-                <div className="text-sm font-semibold text-[#0C192C]">
-                  Sin balance patrimonial
+                <div className="font-mono text-3xl sm:text-[38px] font-bold tracking-tight tabular-nums text-[#0A1628] leading-none pt-1">
+                  {mortgageCapacity.available &&
+                  mortgageCapacity.recommendedMaxPropertyPriceEur !== null
+                    ? formatEUR(mortgageCapacity.recommendedMaxPropertyPriceEur)
+                    : 'Pendiente de datos'}
                 </div>
-                <p className="text-xs text-[#667085] leading-relaxed">
-                  {netWorth.missingReason}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="pt-2 border-t border-[#EAECF0] flex items-center justify-between text-[11px]">
-            <span className="text-[#667085]">
-              {netWorth.sourceLabel ?? 'Finanzas Personales'}
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate(netWorth.actionRoute)}
-              className="font-semibold text-[#0C7A59] hover:underline inline-flex items-center gap-1"
-            >
-              {netWorth.actionLabel}
-              <ArrowRight className="h-3 w-3" />
-            </button>
-          </div>
-        </article>
-
-        {/* 2. Ahorro acumulado */}
-        <article className="ft-card p-5 flex flex-col justify-between space-y-3">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#667085] flex items-center gap-1.5">
-                <PiggyBank className="h-3.5 w-3.5 text-[#0C7A59]" />
-                Ahorro acumulado
-              </span>
-              <EpistemicLabel kind={accumulatedSavings.kind} />
-            </div>
-
-            {accumulatedSavings.available &&
-            accumulatedSavings.totalSavingsEur !== null ? (
-              <>
-                <div className="font-mono text-2xl sm:text-[26px] font-bold tabular-nums text-[#0C192C]">
-                  {formatEUR(accumulatedSavings.totalSavingsEur)}
-                </div>
-                <p className="text-xs text-[#475467] tabular-nums">
-                  {accumulatedSavings.investmentsEur &&
-                  accumulatedSavings.investmentsEur > 0
-                    ? `Liquidez ${formatEUR(accumulatedSavings.housingLiquidEur ?? 0)} · Inv. ${formatEUR(accumulatedSavings.investmentsEur)}`
-                    : accumulatedSavings.plannedMonthlySavingsEur !== null
-                      ? `Ritmo planificado: ${formatEUR(accumulatedSavings.plannedMonthlySavingsEur)}/mes`
-                      : 'Capital disponible declarado'}
-                </p>
-              </>
-            ) : (
-              <div className="space-y-2 pt-1">
-                <div className="text-sm font-semibold text-[#0C192C]">
-                  Ahorro no introducido
-                </div>
-                <p className="text-xs text-[#667085] leading-relaxed">
-                  {accumulatedSavings.missingReason}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="pt-2 border-t border-[#EAECF0] flex items-center justify-between text-[11px]">
-            <span className="text-[#667085]">
-              {accumulatedSavings.sourceLabel ?? 'Pendiente'}
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate(accumulatedSavings.actionRoute)}
-              className="font-semibold text-[#0C7A59] hover:underline inline-flex items-center gap-1"
-            >
-              {accumulatedSavings.actionLabel}
-              <ArrowRight className="h-3 w-3" />
-            </button>
-          </div>
-        </article>
-
-        {/* 3. Objetivo de ahorro para comprar vivienda */}
-        <article className="ft-card p-5 flex flex-col justify-between space-y-3">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#667085] flex items-center gap-1.5">
-                <Flag className="h-3.5 w-3.5 text-[#B54708]" />
-                Objetivo compra vivienda
-              </span>
-              <EpistemicLabel kind={homeSavingsGoal.kind} />
-            </div>
-
-            {homeSavingsGoal.available &&
-            homeSavingsGoal.targetAmountEur !== null ? (
-              <>
-                <div className="font-mono text-2xl sm:text-[26px] font-bold tabular-nums text-[#0C192C]">
-                  {formatEUR(homeSavingsGoal.targetAmountEur)}
-                </div>
-                <p className="text-xs text-[#475467] tabular-nums">
-                  {homeSavingsGoal.downPaymentEur !== null &&
-                  homeSavingsGoal.closingCostsEur !== null
-                    ? `Entrada ${formatEUR(homeSavingsGoal.downPaymentEur)} + Gastos ${formatEUR(homeSavingsGoal.closingCostsEur)}`
-                    : 'Capital objetivo declarado para vivienda'}
-                </p>
-              </>
-            ) : (
-              <div className="space-y-2 pt-1">
-                <div className="text-sm font-semibold text-[#0C192C]">
-                  Sin objetivo de vivienda
-                </div>
-                <p className="text-xs text-[#667085] leading-relaxed">
-                  {homeSavingsGoal.missingReason}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="pt-2 border-t border-[#EAECF0] flex items-center justify-between text-[11px]">
-            <span className="text-[#667085] truncate">
-              {homeSavingsGoal.targetPropertyPriceEur
-                ? `Vivienda ${formatEUR(homeSavingsGoal.targetPropertyPriceEur)}`
-                : homeSavingsGoal.sourceLabel ?? 'Sin definir'}
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate(homeSavingsGoal.actionRoute)}
-              className="font-semibold text-[#0C7A59] hover:underline inline-flex items-center gap-1 shrink-0"
-            >
-              {homeSavingsGoal.actionLabel}
-              <ArrowRight className="h-3 w-3" />
-            </button>
-          </div>
-        </article>
-
-        {/* 4. Porcentaje de objetivo conseguido */}
-        <article className="ft-card-dark p-5 flex flex-col justify-between space-y-3">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
-                <TrendingUp className="h-3.5 w-3.5 text-[#6FE3B9]" />
-                Objetivo conseguido
-              </span>
-              <EpistemicLabel kind={goalProgress.kind} inverted />
-            </div>
-
-            {goalProgress.available &&
-            goalProgress.percentAchieved !== null ? (
-              <>
-                <div className="font-mono text-2xl sm:text-[26px] font-bold tabular-nums text-white">
-                  {formatPercentES(goalProgress.percentAchieved, 1)}
-                </div>
-                <div className="h-2 w-full rounded-full bg-white/15 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#10B981] transition-[width] duration-300"
-                    style={{ width: `${goalProgress.clampedPercent}%` }}
-                  />
-                </div>
-                <p className="text-xs text-slate-300 tabular-nums">
-                  {goalProgress.remainingEur === 0
-                    ? `Superado en ${formatEUR(goalProgress.surplusEur ?? 0)}`
-                    : `Faltan ${formatEUR(goalProgress.remainingEur ?? 0)}${
-                        goalProgress.monthsToGoal !== null
-                          ? ` · ~${formatMonthsDuration(goalProgress.monthsToGoal)}`
-                          : ''
-                      }`}
-                </p>
-              </>
-            ) : (
-              <div className="space-y-2 pt-1">
-                <div className="text-sm font-semibold text-white">
-                  Progreso no calculable aún
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {goalProgress.missingReason}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="pt-2 border-t border-white/10 text-[11px] text-[#6FE3B9] truncate">
-            {goalProgress.estimatedCompletionLabel ??
-              'Completa ahorro y objetivo de compra'}
-          </div>
-        </article>
-      </section>
-
-      {/* BLOQUE 5–7: CAPACIDAD HIPOTECARIA, CUOTA MENSUAL Y GASTOS PREVISTOS */}
-      <section aria-label="Capacidad hipotecaria y costes de compra" className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* 5. Capacidad hipotecaria estimada */}
-        <article className="ft-card p-6 flex flex-col justify-between space-y-4">
-          <div className="space-y-3">
-            <div className="flex items-start justify-between gap-2 border-b border-[#EAECF0] pb-3">
-              <div>
-                <h2 className="font-display text-base font-semibold text-[#0C192C] flex items-center gap-2">
-                  <Landmark className="h-4 w-4 text-[#0C7A59]" />
-                  Capacidad hipotecaria estimada
-                </h2>
-                <p className="text-[11px] text-[#667085] mt-0.5">
-                  Basada en tus ingresos y deudas reales
-                </p>
-              </div>
-              <EpistemicLabel kind={mortgageCapacity.kind} />
-            </div>
-
-            {mortgageCapacity.available &&
-            mortgageCapacity.recommendedMaxPropertyPriceEur !== null ? (
-              <div className="space-y-2.5">
-                <div className="rounded-lg bg-[#F8FAFC] border border-[#E4E7EC] p-3.5">
-                  <div className="text-[11px] text-[#667085]">
-                    Precio máximo recomendado (ingresos + ahorros)
-                  </div>
-                  <div className="font-mono text-xl font-bold tabular-nums text-[#0C192C] mt-0.5">
-                    {formatEUR(mortgageCapacity.recommendedMaxPropertyPriceEur)}
-                  </div>
-                  <div className="text-[11px] text-[#475467] mt-1">
-                    {mortgageCapacity.limitingFactor === 'savings'
-                      ? 'Limitado actualmente por la liquidez disponible para entrada y gastos.'
+                <p className="text-xs text-[#596579] pt-1">
+                  {mortgageCapacity.available &&
+                  mortgageCapacity.recommendedMaxPropertyPriceEur !== null
+                    ? mortgageCapacity.limitingFactor === 'savings'
+                      ? 'Factor limitante actual: liquidez disponible para entrada y gastos.'
                       : mortgageCapacity.limitingFactor === 'income'
-                        ? `Limitado por ratio DTI (${mortgageCapacity.assumedDtiPercent} %) sobre ingresos.`
-                        : 'Equilibrado entre tu capacidad de cuota mensual y tus ahorros.'}
+                        ? `Factor limitante actual: ratio de esfuerzo (${mortgageCapacity.assumedDtiPercent} % DTI).`
+                        : 'Posición equilibrada entre ingresos netos y liquidez disponible.'
+                    : mortgageCapacity.missingReason}
+                </p>
+              </div>
+
+              {homeSavingsGoal.targetPropertyPriceEur ? (
+                <div className="sm:text-right shrink-0 border-t sm:border-t-0 pt-3 sm:pt-0 border-[#F1F3F6]">
+                  <div className="text-[11px] text-[#667085]">
+                    Objetivo de vivienda
                   </div>
+                  <div className="font-mono text-lg font-bold tabular-nums text-[#0A1628]">
+                    {formatEUR(homeSavingsGoal.targetPropertyPriceEur)}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('hipoteca')}
+                    className="text-[11px] font-semibold text-[#0A7B59] hover:underline inline-flex items-center gap-1 mt-0.5"
+                  >
+                    Ajustar objetivo
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
                 </div>
-
-                <BreakdownRow
-                  label="Hipoteca máxima por ingresos"
-                  value={formatEUR(mortgageCapacity.maxMortgagePrincipalEur ?? 0)}
-                />
-                <BreakdownRow
-                  label={`Cuota máxima (${mortgageCapacity.assumedDtiPercent} % DTI)`}
-                  value={`${formatEUR(mortgageCapacity.maxAffordableMonthlyPaymentEur ?? 0)}/mes`}
-                />
-                {mortgageCapacity.maxPropertyBySavingsEur !== null && (
-                  <BreakdownRow
-                    label="Tope vivienda según ahorro actual"
-                    value={formatEUR(mortgageCapacity.maxPropertyBySavingsEur)}
-                  />
-                )}
-                <p className="text-[11px] text-[#667085] pt-1">
-                  Supuestos editables: {formatPercentES(mortgageCapacity.assumedInterestRatePercent, 2)} TIN ·{' '}
-                  {mortgageCapacity.assumedDurationYears} años ·{' '}
-                  {mortgageCapacity.assumedFinancingPercent} % financiación.
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] p-4 space-y-2">
-                <p className="text-xs font-semibold text-[#0C192C]">
-                  Faltan tus ingresos netos mensuales
-                </p>
-                <p className="text-xs text-[#667085] leading-relaxed">
-                  {mortgageCapacity.missingReason}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('hipoteca')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0C7A59] hover:underline pt-1"
-          >
-            Ajustar capacidad hipotecaria
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </article>
-
-        {/* 6. Cuota mensual estimada */}
-        <article className="ft-card p-6 flex flex-col justify-between space-y-4">
-          <div className="space-y-3">
-            <div className="flex items-start justify-between gap-2 border-b border-[#EAECF0] pb-3">
-              <div>
-                <h2 className="font-display text-base font-semibold text-[#0C192C]">
-                  Cuota mensual estimada
-                </h2>
-                <p className="text-[11px] text-[#667085] mt-0.5">
-                  Sistema de amortización francés
-                </p>
-              </div>
-              <EpistemicLabel kind={estimatedMonthlyPayment.kind} />
+              ) : null}
             </div>
 
-            {estimatedMonthlyPayment.available &&
-            estimatedMonthlyPayment.monthlyPaymentEur !== null ? (
-              <div className="space-y-2.5">
-                <div className="rounded-lg bg-[#F8FAFC] border border-[#E4E7EC] p-3.5 flex items-baseline justify-between gap-2">
-                  <div>
-                    <div className="text-[11px] text-[#667085]">Cuota orientativa</div>
-                    <div className="font-mono text-2xl font-bold tabular-nums text-[#0C192C]">
-                      {formatEUR(estimatedMonthlyPayment.monthlyPaymentEur, 2)}
-                      <span className="text-xs font-normal text-[#667085]">/mes</span>
-                    </div>
-                  </div>
-                  {estimatedMonthlyPayment.dtiPercent !== null && (
-                    <div className="text-right">
-                      <div className="text-[11px] text-[#667085]">Esfuerzo DTI</div>
-                      <div
-                        className={`font-mono text-sm font-bold tabular-nums ${
-                          estimatedMonthlyPayment.effortStatus === 'healthy'
-                            ? 'text-[#0C7A59]'
-                            : estimatedMonthlyPayment.effortStatus === 'caution'
-                              ? 'text-[#B54708]'
-                              : 'text-[#B42318]'
-                        }`}
-                      >
-                        {formatPercentES(estimatedMonthlyPayment.dtiPercent, 1)}
-                      </div>
-                    </div>
-                  )}
+            {/* Progreso hacia la liquidez necesaria (Ahorro actual vs necesario) */}
+            <div className="border-t border-[#F1F3F6] pt-5 space-y-2.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-[#0A1628]">
+                    Progreso hacia entrada y gastos
+                  </span>
+                  <EpistemicTag kind={goalProgress.kind} />
                 </div>
-
-                <BreakdownRow
-                  label="Préstamo estimado"
-                  value={formatEUR(estimatedMonthlyPayment.loanAmountEur ?? 0)}
-                />
-                <BreakdownRow
-                  label="Tipo y plazo asumidos"
-                  value={`${formatPercentES(estimatedMonthlyPayment.interestRatePercent ?? 0, 2)} · ${estimatedMonthlyPayment.durationYears} años`}
-                />
-                {estimatedMonthlyPayment.stressMonthlyPaymentEur !== null && (
-                  <BreakdownRow
-                    label="Escenario estrés (+1,5 % tipo)"
-                    value={`${formatEUR(estimatedMonthlyPayment.stressMonthlyPaymentEur, 2)}/mes`}
-                    emphasis="warning"
-                  />
+                {goalProgress.available &&
+                goalProgress.percentAchieved !== null ? (
+                  <span className="font-mono text-xs font-bold tabular-nums text-[#0A7B59]">
+                    {formatPercentES(goalProgress.percentAchieved, 1)} completado
+                  </span>
+                ) : (
+                  <span className="text-xs text-[#667085]">
+                    Falta ahorro u objetivo
+                  </span>
                 )}
               </div>
-            ) : (
-              <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] p-4 space-y-2">
-                <p className="text-xs font-semibold text-[#0C192C]">
-                  Sin simulación de vivienda activa
-                </p>
-                <p className="text-xs text-[#667085] leading-relaxed">
-                  {estimatedMonthlyPayment.missingReason}
-                </p>
+
+              <div className="h-2.5 w-full rounded-[3px] bg-[#EAECEF] overflow-hidden">
+                <div
+                  className="h-full rounded-[3px] bg-[#0A7B59] transition-[width] duration-300"
+                  style={{
+                    width: `${
+                      goalProgress.available
+                        ? Math.max(2, goalProgress.clampedPercent)
+                        : 0
+                    }%`,
+                  }}
+                />
               </div>
-            )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#475467] tabular-nums">
+                <span>
+                  Ahorro disponible:{' '}
+                  <strong className="font-mono text-[#0A1628]">
+                    {accumulatedSavings.available &&
+                    accumulatedSavings.totalSavingsEur !== null
+                      ? formatEUR(accumulatedSavings.totalSavingsEur)
+                      : '—'}
+                  </strong>
+                </span>
+                <span>
+                  Capital necesario:{' '}
+                  <strong className="font-mono text-[#0A1628]">
+                    {homeSavingsGoal.available &&
+                    homeSavingsGoal.targetAmountEur !== null
+                      ? formatEUR(homeSavingsGoal.targetAmountEur)
+                      : '—'}
+                  </strong>
+                  {goalProgress.available &&
+                    goalProgress.remainingEur !== null &&
+                    goalProgress.remainingEur > 0 && (
+                      <span className="text-[#B54708]">
+                        {' '}
+                        (faltan {formatEUR(goalProgress.remainingEur)}
+                        {goalProgress.monthsToGoal !== null
+                          ? ` · ~${formatMonthsDuration(goalProgress.monthsToGoal)}`
+                          : ''}
+                        )
+                      </span>
+                    )}
+                </span>
+              </div>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('hipoteca')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0C7A59] hover:underline pt-1"
-          >
-            Simular tipos y plazos
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </article>
-
-        {/* 7. Gastos de compra previstos */}
-        <article className="ft-card p-6 flex flex-col justify-between space-y-4">
-          <div className="space-y-3">
-            <div className="flex items-start justify-between gap-2 border-b border-[#EAECF0] pb-3">
-              <div>
-                <h2 className="font-display text-base font-semibold text-[#0C192C] flex items-center gap-2">
-                  <ReceiptText className="h-4 w-4 text-[#B54708]" />
-                  Gastos de compra previstos
-                </h2>
-                <p className="text-[11px] text-[#667085] mt-0.5">
-                  {plannedPurchaseCosts.community ?? 'Impuestos y aranceles autonómicos'}
-                </p>
+          {/* Tira horizontal de 4 cifras clave dividida por hairlines (sin cards apiladas) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-[#EAECEF] bg-[#FAFBFC] divide-y sm:divide-y-0 sm:divide-x divide-[#EAECEF]">
+            {/* 1. Patrimonio neto */}
+            <div className="p-4 space-y-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-medium text-[#667085]">
+                  Patrimonio neto
+                </span>
+                <EpistemicTag kind={netWorth.kind} />
               </div>
-              <EpistemicLabel kind={plannedPurchaseCosts.kind} />
+              <div className="font-mono text-base font-bold tabular-nums text-[#0A1628]">
+                {netWorth.available && netWorth.valueEur !== null
+                  ? formatEUR(netWorth.valueEur)
+                  : 'Sin definir'}
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate(netWorth.actionRoute)}
+                className="text-[11px] font-medium text-[#0A7B59] hover:underline inline-flex items-center gap-1"
+              >
+                {netWorth.actionLabel}
+                <ArrowRight className="h-2.5 w-2.5" />
+              </button>
             </div>
 
-            {plannedPurchaseCosts.available &&
-            plannedPurchaseCosts.totalCostsEur !== null ? (
-              <div className="space-y-2.5">
-                <div className="rounded-lg bg-[#F8FAFC] border border-[#E4E7EC] p-3.5 flex items-baseline justify-between gap-2">
-                  <div>
-                    <div className="text-[11px] text-[#667085]">
-                      Total impuestos y gastos
-                    </div>
-                    <div className="font-mono text-2xl font-bold tabular-nums text-[#0C192C]">
-                      {formatEUR(plannedPurchaseCosts.totalCostsEur)}
-                    </div>
-                  </div>
-                  {plannedPurchaseCosts.effectiveCostPercent !== null && (
-                    <span className="font-mono text-xs font-semibold text-[#B54708] tabular-nums">
-                      {formatPercentES(plannedPurchaseCosts.effectiveCostPercent, 2)} s/ precio
-                    </span>
-                  )}
-                </div>
+            {/* 2. Cuota estimada */}
+            <div className="p-4 space-y-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-medium text-[#667085]">
+                  Cuota mensual
+                </span>
+                <EpistemicTag kind={estimatedMonthlyPayment.kind} />
+              </div>
+              <div className="font-mono text-base font-bold tabular-nums text-[#0A1628]">
+                {estimatedMonthlyPayment.available &&
+                estimatedMonthlyPayment.monthlyPaymentEur !== null
+                  ? `${formatEUR(estimatedMonthlyPayment.monthlyPaymentEur, 0)}/mes`
+                  : '—'}
+              </div>
+              <div className="text-[11px] text-[#596579] tabular-nums">
+                {estimatedMonthlyPayment.dtiPercent !== null
+                  ? `Esfuerzo DTI ${formatPercentES(estimatedMonthlyPayment.dtiPercent, 1)}`
+                  : 'Sin simulación'}
+              </div>
+            </div>
 
-                {plannedPurchaseCosts.taxLabel && (
-                  <BreakdownRow
-                    label={plannedPurchaseCosts.taxLabel}
-                    value={formatEUR(plannedPurchaseCosts.taxAmountEur ?? 0)}
-                  />
-                )}
-                {plannedPurchaseCosts.secondaryTaxLabel &&
-                  (plannedPurchaseCosts.secondaryTaxAmountEur ?? 0) > 0 && (
-                    <BreakdownRow
-                      label={plannedPurchaseCosts.secondaryTaxLabel}
-                      value={formatEUR(
-                        plannedPurchaseCosts.secondaryTaxAmountEur ?? 0
-                      )}
-                    />
-                  )}
-                <BreakdownRow
-                  label="Notaría, registro, tasación y gestoría"
-                  value={formatEUR(plannedPurchaseCosts.adminFeesEur ?? 0)}
-                />
+            {/* 3. Gastos e impuestos */}
+            <div className="p-4 space-y-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-medium text-[#667085]">
+                  Impuestos y gastos
+                </span>
+                <EpistemicTag kind={plannedPurchaseCosts.kind} />
               </div>
-            ) : (
-              <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] p-4 space-y-2">
-                <p className="text-xs font-semibold text-[#0C192C]">
-                  Falta definir inmueble y comunidad
-                </p>
-                <p className="text-xs text-[#667085] leading-relaxed">
-                  {plannedPurchaseCosts.missingReason}
-                </p>
+              <div className="font-mono text-base font-bold tabular-nums text-[#0A1628]">
+                {plannedPurchaseCosts.available &&
+                plannedPurchaseCosts.totalCostsEur !== null
+                  ? formatEUR(plannedPurchaseCosts.totalCostsEur)
+                  : '—'}
               </div>
-            )}
+              <div className="text-[11px] text-[#596579] truncate">
+                {plannedPurchaseCosts.community ?? 'Configura CC.AA.'}
+              </div>
+            </div>
+
+            {/* 4. Colchón post-compra */}
+            <div className="p-4 space-y-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-medium text-[#667085]">
+                  Colchón post-compra
+                </span>
+                <EpistemicTag kind="calculated" />
+              </div>
+              <div className="font-mono text-base font-bold tabular-nums text-[#0A1628]">
+                {hasUserReadiness
+                  ? `${readinessPreview.postPurchaseEmergencyMonths
+                      .toFixed(1)
+                      .replace('.', ',')} meses`
+                  : '—'}
+              </div>
+              <div className="text-[11px] text-[#596579] tabular-nums">
+                {hasUserReadiness
+                  ? readinessPreview.remainingSavingsAfterPurchase > 0
+                    ? `${formatEUR(readinessPreview.remainingSavingsAfterPurchase)} libres`
+                    : 'Sin reserva libre'
+                  : 'Referencia: 3–6 m'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* DERECHA (5 cols): Superficie Navy Midnight con Gauge radial 0-100 y siguiente paso */}
+        <aside className="lg:col-span-5 ft-panel-dark p-6 sm:p-7 flex flex-col justify-between space-y-6">
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6FE3B9]">
+                Índice de preparación
+              </p>
+              <h2 className="font-display text-lg font-bold text-white">
+                {hasUserReadiness
+                  ? readinessPreview.bandLabel
+                  : 'Pendiente de datos'}
+              </h2>
+            </div>
+            <EpistemicTag kind="calculated" inverted />
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('gastos')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0C7A59] hover:underline pt-1"
-          >
-            Personalizar impuestos y aranceles
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </article>
+          <div className="flex items-center gap-5">
+            {/* SVG Radial Score Gauge */}
+            <div className="relative h-28 w-28 shrink-0">
+              <svg
+                viewBox="0 0 112 112"
+                className="h-28 w-28 -rotate-90"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="56"
+                  cy="56"
+                  r={gaugeRadius}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="8"
+                />
+                <circle
+                  cx="56"
+                  cy="56"
+                  r={gaugeRadius}
+                  fill="none"
+                  stroke="#10B981"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                  strokeDasharray={gaugeCircumference}
+                  strokeDashoffset={gaugeOffset}
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="font-mono text-2xl font-bold text-white tabular-nums leading-none">
+                  {hasUserReadiness ? readinessPreview.score : '—'}
+                </span>
+                <span className="font-mono text-[10px] text-slate-400 mt-0.5">
+                  / 100
+                </span>
+              </div>
+            </div>
+
+            <p className="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
+              {hasUserReadiness
+                ? readinessPreview.diagnosis
+                : 'Introduce tus ingresos, ahorro y precio objetivo para obtener tu índice real de preparación financiera.'}
+            </p>
+          </div>
+
+          {primaryNextAction ? (
+            <div className="border-t border-white/10 pt-4 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-medium text-slate-400">
+                  Prioridad nº 1 detectada
+                </span>
+                {primaryNextAction.potentialPointsGain > 0 && (
+                  <span className="font-mono font-semibold text-[#6FE3B9]">
+                    +{primaryNextAction.potentialPointsGain} pts potenciales
+                  </span>
+                )}
+              </div>
+              <p className="text-xs font-semibold text-white">
+                {primaryNextAction.title}
+              </p>
+            </div>
+          ) : (
+            <div className="border-t border-white/10 pt-4 space-y-1.5">
+              <p className="text-[11px] font-medium text-slate-400">
+                Siguiente paso recomendado
+              </p>
+              <p className="text-xs font-semibold text-white">
+                Completa ingresos, ahorro y objetivo de vivienda en 2 minutos
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => onNavigate(hasUserReadiness ? 'analisis' : 'plan')}
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-[#0A7B59] hover:bg-[#086348] px-4 py-2.5 text-xs font-semibold text-white transition-colors min-h-[40px]"
+            >
+              {hasUserReadiness
+                ? 'Ver informe completo y test de estrés'
+                : 'Activar diagnóstico con mis datos'}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </aside>
       </section>
 
-      {/* BLOQUE 8: GRÁFICOS PROFESIONALES DE EVOLUCIÓN Y ESTRUCTURA */}
-      <section aria-label="Evolución del ahorro y composición" className="space-y-4">
-        <div className="ft-card p-5 sm:p-6 space-y-4">
+      {/* 3. DESGLOSE TÉCNICO ABIERTO: CAPACIDAD HIPOTECARIA & COSTES DE COMPRA */}
+      <section
+        aria-label="Desglose de capacidad hipotecaria y costes"
+        className="ft-panel grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#EAECEF]"
+      >
+        <div className="p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#0A1628]">
+                Desglose de capacidad hipotecaria
+              </h2>
+              <p className="text-xs text-[#667085] mt-0.5">
+                Límites calculados por ingresos, deuda previa y liquidez
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('hipoteca')}
+              className="text-xs font-semibold text-[#0A7B59] hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              Editar supuestos
+              <ArrowRight className="h-3 w-3" />
+            </button>
+          </div>
+
+          {mortgageCapacity.available ? (
+            <div className="divide-y divide-[#F1F3F6]">
+              <BreakdownRow
+                label="Hipoteca máxima según ingresos (35 % DTI)"
+                value={formatEUR(mortgageCapacity.maxMortgagePrincipalEur ?? 0)}
+              />
+              <BreakdownRow
+                label="Cuota máxima asumible"
+                value={`${formatEUR(mortgageCapacity.maxAffordableMonthlyPaymentEur ?? 0)}/mes`}
+              />
+              {mortgageCapacity.maxPropertyBySavingsEur !== null && (
+                <BreakdownRow
+                  label="Tope de vivienda según ahorro actual"
+                  value={formatEUR(mortgageCapacity.maxPropertyBySavingsEur)}
+                />
+              )}
+              {estimatedMonthlyPayment.stressMonthlyPaymentEur !== null && (
+                <BreakdownRow
+                  label="Cuota estresada (+1,5 % en tipos)"
+                  value={`${formatEUR(estimatedMonthlyPayment.stressMonthlyPaymentEur, 2)}/mes`}
+                  emphasis="warning"
+                />
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-[#667085] py-3">
+              {mortgageCapacity.missingReason}
+            </p>
+          )}
+        </div>
+
+        <div className="p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#0A1628]">
+                Impuestos y gastos de compraventa previstos
+              </h2>
+              <p className="text-xs text-[#667085] mt-0.5">
+                {plannedPurchaseCosts.community ?? 'Configura comunidad autónoma y tipo de inmueble'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('gastos')}
+              className="text-xs font-semibold text-[#0A7B59] hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              Personalizar
+              <ArrowRight className="h-3 w-3" />
+            </button>
+          </div>
+
+          {plannedPurchaseCosts.available &&
+          plannedPurchaseCosts.totalCostsEur !== null ? (
+            <div className="divide-y divide-[#F1F3F6]">
+              {plannedPurchaseCosts.taxLabel && (
+                <BreakdownRow
+                  label={plannedPurchaseCosts.taxLabel}
+                  value={formatEUR(plannedPurchaseCosts.taxAmountEur ?? 0)}
+                />
+              )}
+              {plannedPurchaseCosts.secondaryTaxLabel &&
+                (plannedPurchaseCosts.secondaryTaxAmountEur ?? 0) > 0 && (
+                  <BreakdownRow
+                    label={plannedPurchaseCosts.secondaryTaxLabel}
+                    value={formatEUR(
+                      plannedPurchaseCosts.secondaryTaxAmountEur ?? 0
+                    )}
+                  />
+                )}
+              <BreakdownRow
+                label="Notaría, registro, tasación y gestoría"
+                value={formatEUR(plannedPurchaseCosts.adminFeesEur ?? 0)}
+              />
+              <BreakdownRow
+                label="Total gastos e impuestos previstos"
+                value={`${formatEUR(plannedPurchaseCosts.totalCostsEur)}${
+                  plannedPurchaseCosts.effectiveCostPercent !== null
+                    ? ` (${formatPercentES(plannedPurchaseCosts.effectiveCostPercent, 2)})`
+                    : ''
+                }`}
+                emphasis="strong"
+              />
+            </div>
+          ) : (
+            <p className="text-xs text-[#667085] py-3">
+              {plannedPurchaseCosts.missingReason}
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* 4. EVOLUCIÓN DEL AHORRO Y ESTRUCTURA DE CAPITAL */}
+      <section aria-label="Evolución del ahorro y estructura" className="space-y-5">
+        <div className="ft-panel p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-base sm:text-lg font-bold text-[#0C192C]">
-                Evolución del ahorro
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#0A1628]">
+                Evolución del ahorro hacia tu objetivo
               </h2>
               <p className="text-xs text-[#667085]">
                 {savingsEvolution.mode === 'both'
-                  ? 'Histórico real registrado por ti combinado con la trayectoria proyectada hacia tu objetivo.'
+                  ? 'Histórico real registrado combinado con la trayectoria estimada a 36 meses.'
                   : savingsEvolution.mode === 'history_only'
                     ? 'Tus fotos mensuales reales registradas hasta la fecha.'
                     : savingsEvolution.mode === 'projection_only'
-                      ? 'Trayectoria estimada a 36 meses según tu ahorro inicial, aportación mensual y rentabilidad asumida.'
-                      : 'Completa tu plan de ahorro para desbloquear el gráfico interactivo de evolución.'}
+                      ? 'Trayectoria estimada a 36 meses según ahorro inicial, aportación mensual y rentabilidad.'
+                      : 'Completa tu plan de ahorro para activar el gráfico interactivo.'}
               </p>
             </div>
             <div className="flex items-center gap-3 shrink-0">
               {savingsEvolution.historyPoints.length > 0 && (
-                <EpistemicLabel kind="user_input" />
+                <EpistemicTag kind="user_input" />
               )}
               {savingsEvolution.projectionPoints.length > 0 && (
-                <EpistemicLabel kind="estimate" />
+                <EpistemicTag kind="estimate" />
               )}
             </div>
           </div>
@@ -828,189 +851,185 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
         />
       </section>
 
-      {/* BLOQUE 9 & 10: PRÓXIMOS HITOS Y RECOMENDACIONES PRÁCTICAS */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* 9. Próximos hitos financieros */}
-        <div className="lg:col-span-6 ft-card p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2 border-b border-[#EAECF0] pb-3">
-            <div>
-              <h2 className="font-display text-base font-bold text-[#0C192C] flex items-center gap-2">
-                <Flag className="h-4 w-4 text-[#0C7A59]" />
-                Próximos hitos financieros
-              </h2>
-              <p className="text-xs text-[#667085]">
-                Metas concretas ordenadas por impacto en tu compra
-              </p>
-            </div>
-            <span className="text-xs font-mono text-[#667085]">
-              {milestones.length} {milestones.length === 1 ? 'hito' : 'hitos'}
-            </span>
+      {/* 5. LEDGER PRIORIZADO DE ACCIONES E HITOS (ESTILO LINEAR) */}
+      <section aria-label="Plan de acción e hitos" className="ft-panel overflow-hidden">
+        <div className="px-6 pt-4 border-b border-[#EAECEF] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="pb-4 sm:pb-3">
+            <h2 className="font-display text-base font-bold text-[#0A1628]">
+              Siguiente paso y hoja de ruta
+            </h2>
+            <p className="text-xs text-[#667085]">
+              Acciones e hitos ordenados por impacto directo en tu compra
+            </p>
           </div>
-
-          <div className="space-y-3">
-            {milestones.map((m) => (
-              <div
-                key={m.id}
-                className="rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] p-4 space-y-2.5"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    {m.status === 'completed' ? (
-                      <CheckCircle2 className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-                    ) : (
-                      <Info className="h-4 w-4 text-[#0C192C] shrink-0 mt-0.5" />
-                    )}
-                    <div className="space-y-0.5 min-w-0">
-                      <h3 className="text-xs sm:text-[13px] font-semibold text-[#0C192C]">
-                        {m.title}
-                      </h3>
-                      <p className="text-xs text-[#475467] leading-relaxed">
-                        {m.detail}
-                      </p>
-                    </div>
-                  </div>
-                  {m.estimatedDateLabel && (
-                    <span
-                      className={`shrink-0 text-[11px] font-medium whitespace-nowrap ${
-                        m.status === 'completed'
-                          ? 'text-[#0C7A59]'
-                          : 'text-[#667085]'
-                      }`}
-                    >
-                      {m.estimatedDateLabel}
-                    </span>
-                  )}
-                </div>
-
-                {m.progressPercent !== null && (
-                  <div className="space-y-1">
-                    <div className="h-1.5 w-full rounded-full bg-[#E4E7EC] overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${
-                          m.status === 'completed'
-                            ? 'bg-[#0C7A59]'
-                            : 'bg-[#0C192C]'
-                        }`}
-                        style={{ width: `${Math.min(100, m.progressPercent)}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-mono tabular-nums text-[#667085]">
-                    {m.progressPercent !== null
-                      ? `${m.progressPercent.toFixed(0)} % completado`
-                      : ''}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(m.route)}
-                    className="font-semibold text-[#0C7A59] hover:underline inline-flex items-center gap-1"
-                  >
-                    {m.actionLabel}
-                    <ArrowRight className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
-            ))}
+          <div className="ft-tab-bar border-b-0 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setActionTab('recommendations')}
+              className={`ft-tab ${actionTab === 'recommendations' ? 'ft-tab-active' : ''}`}
+            >
+              Recomendaciones ({recommendations.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActionTab('milestones')}
+              className={`ft-tab ${actionTab === 'milestones' ? 'ft-tab-active' : ''}`}
+            >
+              Hitos de compra ({milestones.length})
+            </button>
           </div>
         </div>
 
-        {/* 10. Recomendaciones prácticas basadas en tus datos */}
-        <div className="lg:col-span-6 ft-card p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2 border-b border-[#EAECF0] pb-3">
-            <div>
-              <h2 className="font-display text-base font-bold text-[#0C192C] flex items-center gap-2">
-                <Lightbulb className="h-4 w-4 text-[#B54708]" />
-                Recomendaciones prácticas
-              </h2>
-              <p className="text-xs text-[#667085]">
-                Acciones concretas generadas únicamente con tus cifras reales
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-3">
+        {actionTab === 'recommendations' ? (
+          <div className="divide-y divide-[#F1F3F6]">
             {recommendations.map((rec) => {
-              const borderClass =
+              const priorityLabel =
                 rec.priority === 'alta'
-                  ? 'border-[#F5D6A7] bg-[#FFFAEB]'
+                  ? 'Prioridad alta'
                   : rec.priority === 'positiva'
-                    ? 'border-[#BCE3D6] bg-[#ECF7F3]'
-                    : 'border-[#E4E7EC] bg-white';
-              const badgeColor =
+                    ? 'Favorable'
+                    : 'Recomendado';
+              const priorityColor =
                 rec.priority === 'alta'
                   ? 'text-[#B54708]'
                   : rec.priority === 'positiva'
-                    ? 'text-[#0C7A59]'
+                    ? 'text-[#0A7B59]'
                     : 'text-[#475467]';
 
               return (
                 <div
                   key={rec.id}
-                  className={`rounded-lg border p-4 space-y-2 ${borderClass}`}
+                  className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFBFC] transition-colors"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-2 min-w-0">
-                      {rec.priority === 'alta' ? (
-                        <AlertTriangle className="h-4 w-4 text-[#B54708] shrink-0 mt-0.5" />
-                      ) : rec.priority === 'positiva' ? (
-                        <CheckCircle2 className="h-4 w-4 text-[#0C7A59] shrink-0 mt-0.5" />
-                      ) : (
-                        <Lightbulb className="h-4 w-4 text-[#0C192C] shrink-0 mt-0.5" />
-                      )}
-                      <h3 className="text-xs sm:text-[13px] font-semibold text-[#0C192C]">
-                        {rec.title}
-                      </h3>
+                  <div className="flex items-start gap-3 min-w-0">
+                    {rec.priority === 'alta' ? (
+                      <AlertTriangle className="h-4 w-4 text-[#B54708] shrink-0 mt-0.5" />
+                    ) : rec.priority === 'positiva' ? (
+                      <CheckCircle2 className="h-4 w-4 text-[#0A7B59] shrink-0 mt-0.5" />
+                    ) : (
+                      <Info className="h-4 w-4 text-[#0A1628] shrink-0 mt-0.5" />
+                    )}
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                        <span className={`text-[11px] font-semibold ${priorityColor}`}>
+                          {priorityLabel}
+                        </span>
+                        <h3 className="text-[13px] font-semibold text-[#0A1628]">
+                          {rec.title}
+                        </h3>
+                      </div>
+                      <p className="text-xs text-[#596579] leading-relaxed">
+                        {rec.description}
+                      </p>
                     </div>
+                  </div>
+
+                  <div className="flex items-center gap-4 shrink-0 pl-7 sm:pl-0">
                     {rec.metricTag && (
                       <span
-                        className={`shrink-0 font-mono text-[11px] font-semibold tabular-nums ${badgeColor}`}
+                        className={`font-mono text-xs font-semibold tabular-nums ${priorityColor}`}
                       >
                         {rec.metricTag}
                       </span>
                     )}
-                  </div>
-                  <p className="text-xs text-[#475467] leading-relaxed pl-6">
-                    {rec.description}
-                  </p>
-                  <div className="pl-6">
                     <button
                       type="button"
                       onClick={() => onNavigate(rec.route)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#0C7A59] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#0A7B59] hover:underline whitespace-nowrap"
                     >
                       {rec.actionLabel}
-                      <ArrowRight className="h-3 w-3" />
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
               );
             })}
           </div>
-        </div>
+        ) : (
+          <div className="divide-y divide-[#F1F3F6]">
+            {milestones.map((m) => (
+              <div
+                key={m.id}
+                className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FAFBFC] transition-colors"
+              >
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  {m.status === 'completed' ? (
+                    <CheckCircle2 className="h-4 w-4 text-[#0A7B59] shrink-0 mt-0.5" />
+                  ) : (
+                    <Info className="h-4 w-4 text-[#667085] shrink-0 mt-0.5" />
+                  )}
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-[13px] font-semibold text-[#0A1628]">
+                        {m.title}
+                      </h3>
+                      {m.estimatedDateLabel && (
+                        <span
+                          className={`text-[11px] font-medium ${
+                            m.status === 'completed'
+                              ? 'text-[#0A7B59]'
+                              : 'text-[#667085]'
+                          }`}
+                        >
+                          {m.estimatedDateLabel}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#596579] leading-relaxed">
+                      {m.detail}
+                    </p>
+                    {m.progressPercent !== null && (
+                      <div className="flex items-center gap-3 pt-0.5">
+                        <div className="h-1.5 flex-1 max-w-xs rounded-[2px] bg-[#EAECEF] overflow-hidden">
+                          <div
+                            className={`h-full rounded-[2px] ${
+                              m.status === 'completed'
+                                ? 'bg-[#0A7B59]'
+                                : 'bg-[#0A1628]'
+                            }`}
+                            style={{
+                              width: `${Math.min(100, m.progressPercent)}%`,
+                            }}
+                          />
+                        </div>
+                        <span className="font-mono text-[11px] tabular-nums text-[#667085]">
+                          {m.progressPercent.toFixed(0)} %
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate(m.route)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0A7B59] hover:underline whitespace-nowrap shrink-0 pl-7 sm:pl-0"
+                >
+                  {m.actionLabel}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* Áreas pendientes para completar tu perfil financiero */}
+      {/* Áreas pendientes de completar en perfil (tira limpia sin tarjetas apiladas) */}
       {sources.missingProfileAreas.length > 0 && (
-        <section className="ft-card p-5 sm:p-6 space-y-4">
-          <div className="space-y-1">
-            <h2 className="font-display text-base font-bold text-[#0C192C]">
-              Completa tu perfil para mayor precisión
+        <section className="ft-panel overflow-hidden">
+          <div className="px-6 py-4 border-b border-[#EAECEF]">
+            <h2 className="font-display text-sm font-bold text-[#0A1628]">
+              Módulos opcionales para afinar el diagnóstico
             </h2>
-            <p className="text-xs text-[#667085]">
-              Cada módulo que completes enriquece este centro de control manteniendo tus datos aislados en tu cuenta.
-            </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAECEF]">
             {sources.missingProfileAreas.map((area) => (
               <div
                 key={area.id}
-                className="rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] p-4 flex flex-col justify-between gap-3"
+                className="p-5 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-1">
-                  <h3 className="text-xs font-semibold text-[#0C192C]">
+                  <h3 className="text-xs font-semibold text-[#0A1628]">
                     {area.title}
                   </h3>
                   <p className="text-xs text-[#667085] leading-relaxed">
@@ -1020,10 +1039,10 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate(area.route)}
-                  className="ft-btn-secondary px-3 py-2 text-xs w-full justify-between"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0A7B59] hover:underline self-start"
                 >
                   <span>{area.ctaLabel}</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-[#0C7A59]" />
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             ))}
@@ -1031,26 +1050,21 @@ export const SummaryDashboardPage: React.FC<SummaryDashboardPageProps> = ({
         </section>
       )}
 
-      {/* Transparencia y limitaciones */}
-      <section className="ft-card-subtle p-5 sm:p-6 space-y-3">
-        <h2 className="font-display text-sm sm:text-base font-semibold text-[#0C192C]">
-          Transparencia metodológica y privacidad de datos
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-[#475467] leading-relaxed">
-          <p>
-            <strong className="text-[#0C192C]">
-              Separación entre datos reales y estimaciones:
-            </strong>{' '}
-            los importes de patrimonio, ingresos, deudas y ahorros proceden exclusivamente de los formularios y fotos mensuales que hayas guardado. Los impuestos (ITP/IVA/AJD), aranceles, tipos de interés y fechas futuras son estimaciones editables sin carácter contractual ni asesoramiento financiero regulado.
-          </p>
-          <p>
-            <strong className="text-[#0C192C]">
-              Aislamiento por usuario:
-            </strong>{' '}
-            cuando inicias sesión con correo verificado, cada módulo lee únicamente los documentos de tu identificador de usuario en Firestore y respeta el nivel de tu plan contratado.
-          </p>
-        </div>
-      </section>
+      {/* Transparencia metodológica compacta */}
+      <footer className="border-t border-[#EAECEF] pt-6 grid grid-cols-1 md:grid-cols-2 gap-5 text-xs text-[#596579] leading-relaxed">
+        <p>
+          <strong className="text-[#0A1628]">
+            Transparencia de datos y cálculos:
+          </strong>{' '}
+          los importes de patrimonio, ingresos, deudas y ahorros proceden exclusivamente de los datos introducidos en tu sesión o cuenta. Impuestos (ITP/IVA/AJD), aranceles, tipos y plazos son estimaciones orientativas editables sin carácter contractual.
+        </p>
+        <p>
+          <strong className="text-[#0A1628]">
+            Aislamiento y seguridad:
+          </strong>{' '}
+          al iniciar sesión con correo verificado, cada módulo consulta únicamente los documentos de tu usuario en Firestore y respeta el nivel de tu plan contratado.
+        </p>
+      </footer>
 
       <PremiumUpgradeCallout onNavigate={onNavigate} />
     </div>

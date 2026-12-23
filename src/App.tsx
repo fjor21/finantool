@@ -54,6 +54,9 @@ import { TermsOfUsePage } from './pages/TermsOfUsePage';
 import { AvisoLegalPage } from './pages/AvisoLegalPage';
 import { AuthActionPage } from './pages/AuthActionPage';
 import { GuidesPage } from './pages/GuidesPage';
+import { AnalysisPage } from './pages/AnalysisPage';
+import { AssistantPage } from './pages/AssistantPage';
+import { ReportsPage } from './pages/ReportsPage';
 import {
   ROUTE_SEO_META,
   buildBreadcrumbJsonLd,
@@ -69,6 +72,9 @@ const VALID_ROUTES = new Set<AppRoute>([
   'finanzas',
   'plan',
   'resumen',
+  'analisis',
+  'asistente',
+  'informes',
   'hipoteca',
   'gastos',
   'ahorro',
@@ -514,11 +520,13 @@ function AppShell() {
     return <AuthActionPage onReturnToApp={handleReturnFromAuthAction} />;
   }
 
+  const isPublicLanding = route === 'inicio';
+
   return (
-    <div className="min-h-screen flex bg-[#F7F8FA] text-[#0C192C]">
+    <div className="min-h-screen flex bg-[#FAFBFC] text-[#0A1628]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#0C192C] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#0A1628] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
       >
         Saltar al contenido principal
       </a>
@@ -527,6 +535,7 @@ function AppShell() {
         activeRoute={route}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileMenuOpen}
+        hideDesktopSidebar={isPublicLanding}
         onToggleCollapse={toggleSidebarCollapsed}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onNavigate={navigateTo}
@@ -537,71 +546,153 @@ function AppShell() {
       />
 
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-        {/* Compact contextual European fintech top bar */}
-        <header className="sticky top-0 z-30 h-14 border-b border-[#E4E7EC] bg-white/90 backdrop-blur-sm">
-          <div className="h-full mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                aria-label="Abrir menú de navegación"
-                aria-expanded={mobileMenuOpen}
-                className="lg:hidden inline-flex items-center justify-center rounded-lg border border-[#D0D5DD] bg-white p-2 text-[#0C192C] hover:bg-[#F7F8FA] shrink-0 min-h-[38px] min-w-[38px] transition-colors"
-              >
-                <Menu className="h-4 w-4" />
-              </button>
-              <a
-                href={getPathForRoute('inicio')}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigateTo('inicio');
-                }}
-                className="lg:hidden flex items-center shrink-0"
-              >
-                <BrandMark size="sm" showWordmark />
-              </a>
-              <div className="hidden lg:flex items-center gap-2 text-xs text-[#667085] min-w-0">
-                <span className="truncate">{currentRouteMeta.section}</span>
-                {currentRouteMeta.title !== currentRouteMeta.section && (
-                  <>
-                    <span aria-hidden="true" className="text-[#D0D5DD]">/</span>
-                    <span className="font-medium text-[#0C192C] truncate">
-                      {currentRouteMeta.title}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {showPdfInTopBar && (
+        {isPublicLanding ? (
+          /* Clean 3-zone SaaS marketing navbar (FinFlow / Wise style) */
+          <header className="sticky top-0 z-30 h-16 border-b border-[#EAECEF] bg-white/95 backdrop-blur-sm">
+            <div className="h-full mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 shrink-0">
                 <button
                   type="button"
-                  onClick={handleDownloadPdf}
-                  className="ft-btn-secondary px-3 py-1.5 text-xs whitespace-nowrap shrink-0 min-h-[36px]"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Abrir menú de navegación"
+                  aria-expanded={mobileMenuOpen}
+                  className="lg:hidden inline-flex items-center justify-center rounded-lg border border-[#D5DAE2] bg-white p-2 text-[#0A1628] hover:bg-[#F4F6F8] shrink-0 min-h-[38px] min-w-[38px] transition-colors"
                 >
-                  <FileDown className="h-3.5 w-3.5 text-[#0C7A59] shrink-0" />
-                  <span className="hidden sm:inline">Descargar PDF</span>
-                  <span className="sm:hidden">PDF</span>
+                  <Menu className="h-4 w-4" />
                 </button>
-              )}
+                <a
+                  href={getPathForRoute('inicio')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTo('inicio');
+                  }}
+                  className="flex items-center shrink-0"
+                >
+                  <BrandMark size="md" showWordmark />
+                </a>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => openAuthModal('login')}
-                data-testid="header-auth-button"
-                className="ft-btn-secondary px-3 py-1.5 text-xs whitespace-nowrap shrink-0 min-h-[36px]"
+              <nav
+                aria-label="Navegación principal"
+                className="hidden lg:flex items-center gap-1 rounded-xl border border-[#EAECEF] bg-[#FAFBFC] p-1"
               >
-                <UserIcon className="h-3.5 w-3.5 text-[#0C7A59] shrink-0" />
-                {user ? (
-                  <span>{userFirstName || 'Mi cuenta'}</span>
-                ) : (
-                  <span>Iniciar sesión</span>
-                )}
-              </button>
+                {(
+                  [
+                    { route: 'hipoteca', label: 'Calculadoras' },
+                    { route: 'resumen', label: 'Centro de control' },
+                    { route: 'precios', label: 'Precios' },
+                    { route: 'guias', label: 'Guías' },
+                  ] as const
+                ).map((navItem) => (
+                  <a
+                    key={navItem.route}
+                    href={getPathForRoute(navItem.route)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigateTo(navItem.route);
+                    }}
+                    className="rounded-lg px-3.5 py-1.5 text-xs font-medium text-[#475467] hover:bg-white hover:text-[#0A1628] transition-colors whitespace-nowrap"
+                  >
+                    {navItem.label}
+                  </a>
+                ))}
+              </nav>
+
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('login')}
+                  data-testid="header-auth-button"
+                  className="ft-btn-secondary px-3.5 py-2 text-xs min-h-[38px]"
+                >
+                  <UserIcon className="h-3.5 w-3.5 text-[#0A7B59] shrink-0" />
+                  {user ? (
+                    <span className="max-w-[120px] truncate">{userFirstName || 'Mi cuenta'}</span>
+                  ) : (
+                    <span>Iniciar sesión</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('resumen')}
+                  className="hidden sm:inline-flex ft-btn-primary px-4 py-2 text-xs min-h-[38px]"
+                >
+                  Empezar gratis
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
+        ) : (
+          /* Compact contextual workspace top bar */
+          <header className="sticky top-0 z-30 h-14 border-b border-[#EAECEF] bg-white/95 backdrop-blur-sm">
+            <div className="h-full mx-auto max-w-6xl px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Abrir menú de navegación"
+                  aria-expanded={mobileMenuOpen}
+                  className="lg:hidden inline-flex items-center justify-center rounded-lg border border-[#D5DAE2] bg-white p-2 text-[#0A1628] hover:bg-[#F4F6F8] shrink-0 min-h-[38px] min-w-[38px] transition-colors"
+                >
+                  <Menu className="h-4 w-4" />
+                </button>
+                <a
+                  href={getPathForRoute('inicio')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTo('inicio');
+                  }}
+                  className="lg:hidden flex items-center shrink-0"
+                >
+                  <BrandMark size="sm" showWordmark />
+                </a>
+                <div className="hidden lg:flex items-center gap-2 text-xs text-[#667085] min-w-0">
+                  <span className="truncate whitespace-nowrap">{currentRouteMeta.section}</span>
+                  {currentRouteMeta.title !== currentRouteMeta.section && (
+                    <>
+                      <span aria-hidden="true" className="text-[#D5DAE2]">/</span>
+                      <span className="font-medium text-[#0A1628] truncate whitespace-nowrap">
+                        {currentRouteMeta.title}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                {showPdfInTopBar && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    className="ft-btn-secondary px-2.5 sm:px-3 py-1.5 text-xs min-h-[36px]"
+                  >
+                    <FileDown className="h-3.5 w-3.5 text-[#0A7B59] shrink-0" />
+                    <span className="hidden sm:inline">Descargar PDF</span>
+                    <span className="sm:hidden">PDF</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('login')}
+                  data-testid="header-auth-button"
+                  className="ft-btn-secondary px-2.5 sm:px-3 py-1.5 text-xs min-h-[36px]"
+                >
+                  <UserIcon className="h-3.5 w-3.5 text-[#0A7B59] shrink-0" />
+                  {user ? (
+                    <span className="max-w-[100px] sm:max-w-[120px] truncate">{userFirstName || 'Mi cuenta'}</span>
+                  ) : (
+                    <>
+                      <span className="hidden sm:inline">Iniciar sesión</span>
+                      <span className="sm:hidden">Entrar</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </header>
+        )}
 
         {/* Main workspace content */}
         <main id="main-content" className="flex-1">
@@ -668,6 +759,25 @@ function AppShell() {
               onSyncAllFromCostsAndMortgage={handleSyncAllFromCostsAndMortgage}
               onDownloadPdf={handleDownloadPdf}
               onOpenAuth={openAuthModal}
+            />
+          )}
+          {route === 'analisis' && (
+            <AnalysisPage state={state} onNavigate={navigateTo} />
+          )}
+          {route === 'asistente' && (
+            <AssistantPage
+              state={state}
+              onNavigate={navigateTo}
+              onOpenAuth={openAuthModal}
+            />
+          )}
+          {route === 'informes' && (
+            <ReportsPage
+              state={state}
+              scenarios={scenarios}
+              comparedScenarios={comparedScenarios}
+              onDownloadBasicPdf={handleDownloadPdf}
+              onNavigate={navigateTo}
             />
           )}
           {route === 'hipoteca' && (

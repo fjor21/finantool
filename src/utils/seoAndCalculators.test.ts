@@ -47,6 +47,9 @@ test('resolveRouteFromLocation supports clean SEO paths and legacy hash URLs', (
   assert.equal(resolveRouteFromLocation('/calculadora-hipoteca', ''), 'hipoteca');
   assert.equal(resolveRouteFromLocation('/gastos-compra-vivienda/', ''), 'gastos');
   assert.equal(resolveRouteFromLocation('/simulador-ahorro-vivienda', ''), 'ahorro');
+  assert.equal(resolveRouteFromLocation('/analisis-financiero', ''), 'analisis');
+  assert.equal(resolveRouteFromLocation('/asistente-ia', ''), 'asistente');
+  assert.equal(resolveRouteFromLocation('/informes', ''), 'informes');
   assert.equal(resolveRouteFromLocation('/planes-y-precios', ''), 'precios');
   assert.equal(resolveRouteFromLocation('/homebuyer-kit', ''), 'kit');
   assert.equal(resolveRouteFromLocation('/aviso-legal', ''), 'aviso-legal');
@@ -83,6 +86,9 @@ test('Structured data builders and sitemap XML output valid Spanish schema', () 
   assert.ok(xml.includes('<loc>https://finantool.ai.studio/calculadora-hipoteca</loc>'));
   assert.ok(xml.includes('<loc>https://finantool.ai.studio/gastos-compra-vivienda</loc>'));
   assert.ok(xml.includes('<loc>https://finantool.ai.studio/simulador-ahorro-vivienda</loc>'));
+  assert.ok(xml.includes('<loc>https://finantool.ai.studio/analisis-financiero</loc>'));
+  assert.ok(xml.includes('<loc>https://finantool.ai.studio/asistente-ia</loc>'));
+  assert.ok(xml.includes('<loc>https://finantool.ai.studio/informes</loc>'));
   assert.ok(xml.includes('<loc>https://finantool.ai.studio/planes-y-precios</loc>'));
   assert.ok(xml.includes('<loc>https://finantool.ai.studio/homebuyer-kit</loc>'));
   assert.ok(xml.includes('<loc>https://finantool.ai.studio/aviso-legal</loc>'));

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { formatEUR, formatPercentES } from '../../utils/finance';
+import { formatCompactEUR, formatEUR, formatPercentES } from '../../utils/finance';
 import {
   CalculatedPropertyScenario,
   SavedScenarioRecord,
@@ -120,7 +120,7 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                     textAnchor="end"
                     className="fill-[#98A2B3] text-[10px] font-mono"
                   >
-                    {formatEUR(val, 0)}
+                    {formatCompactEUR(val)}
                   </text>
                 </g>
               );
@@ -223,7 +223,7 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                     textAnchor="end"
                     className="fill-[#98A2B3] text-[10px] font-mono"
                   >
-                    {`${Math.round(val / 1000)}k €`}
+                    {formatCompactEUR(val)}
                   </text>
                 </g>
               );
@@ -288,7 +288,7 @@ export const ScenarioComparisonChart: React.FC<ScenarioComparisonChartProps> = (
                       isLowestTotal ? 'fill-[#0C7A59]' : 'fill-[#0C192C]'
                     }`}
                   >
-                    {`${Math.round(item.result.totalEstimatedCost / 1000)}k €`}
+                    {formatCompactEUR(item.result.totalEstimatedCost)}
                   </text>
                   <text
                     x={cx}

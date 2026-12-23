@@ -155,7 +155,7 @@ function sanitizePurchasePlanPayload(
             /^\d{4}-(0[1-9]|1[0-2])$/.test(s.monthLabel)
               ? s.monthLabel
               : new Date().toISOString().slice(0, 7),
-          amountEur: clampNum(s.amountEur, 0, 50000000, 0),
+          amountEur: clampNum(s.amountEur, 0, 250_000_000, 0),
           note:
             typeof s.note === 'string'
               ? s.note.trim().slice(0, 120)
@@ -172,20 +172,20 @@ function sanitizePurchasePlanPayload(
     monthlyNetHouseholdIncome: clampNum(
       obj.monthlyNetHouseholdIncome,
       1,
-      1000000,
+      5_000_000,
       3000
     ),
-    currentSavings: clampNum(obj.currentSavings, 0, 50000000, 28000),
+    currentSavings: clampNum(obj.currentSavings, 0, 250_000_000, 28000),
     monthlyHabitualExpenses: clampNum(
       obj.monthlyHabitualExpenses,
       0,
-      1000000,
+      5_000_000,
       1850
     ),
     plannedMonthlySavings: clampNum(
       obj.plannedMonthlySavings,
       0,
-      1000000,
+      5_000_000,
       950
     ),
     community:
@@ -195,7 +195,7 @@ function sanitizePurchasePlanPayload(
     targetPropertyPrice: clampNum(
       obj.targetPropertyPrice,
       10000,
-      10000000,
+      100_000_000,
       230000
     ),
     propertyType: obj.propertyType === 'new' ? 'new' : 'second-hand',
@@ -214,11 +214,11 @@ function sanitizePurchasePlanPayload(
     itpRatePercent: clampNum(obj.itpRatePercent, 0, 25, 8),
     ivaRatePercent: clampNum(obj.ivaRatePercent, 0, 25, 10),
     ajdRatePercent: clampNum(obj.ajdRatePercent, 0, 10, 1),
-    notaryFee: clampNum(obj.notaryFee, 0, 200000, 950),
-    registryFee: clampNum(obj.registryFee, 0, 200000, 600),
-    agencyFee: clampNum(obj.agencyFee, 0, 200000, 450),
-    appraisalFee: clampNum(obj.appraisalFee, 0, 200000, 400),
-    otherFees: clampNum(obj.otherFees, 0, 200000, 150),
+    notaryFee: clampNum(obj.notaryFee, 0, 1_000_000, 950),
+    registryFee: clampNum(obj.registryFee, 0, 1_000_000, 600),
+    agencyFee: clampNum(obj.agencyFee, 0, 1_000_000, 450),
+    appraisalFee: clampNum(obj.appraisalFee, 0, 1_000_000, 400),
+    otherFees: clampNum(obj.otherFees, 0, 1_000_000, 150),
     completedTaskIds,
     snapshots,
   };

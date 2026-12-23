@@ -1,7 +1,9 @@
 import type { User } from 'firebase/auth';
 
+export type AssistantPlanTierDto = 'FREE' | 'HOMEBUYER_KIT' | 'PREMIUM' | 'BUNDLE';
+
 export interface AssistantUsageDto {
-  planTier: 'FREE' | 'PREMIUM';
+  planTier: AssistantPlanTierDto;
   dailyLimit: number;
   usedToday: number;
   remainingToday: number;
@@ -15,7 +17,7 @@ export interface AssistantChatResponseDto {
   reply: string;
   conversationId: string;
   requestId: string;
-  planTier: 'FREE' | 'PREMIUM';
+  planTier: AssistantPlanTierDto;
   usedToday: number;
   dailyLimit: number;
   remainingToday: number;

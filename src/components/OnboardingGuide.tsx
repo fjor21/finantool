@@ -5,6 +5,7 @@ import {
   AutonomousCommunity,
   AppRoute,
   MortgageInputs,
+  NUMERIC_LIMITS,
   PurchaseCostsInputs,
   SavingsInputs,
   calculateMortgageAffordability,
@@ -66,20 +67,20 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
       aria-label="Guía inicial de configuración"
       className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6"
     >
-      <div className="ft-card p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-[#EAECF0] pb-5">
+      <div className="ft-panel p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-[#EAECEF] pb-5">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 ft-kicker">
               <span>Asistente inicial</span>
               <span aria-hidden="true">·</span>
               <span>Paso {step} de 3</span>
             </div>
-            <h2 className="font-display text-lg sm:text-xl font-bold tracking-[-0.015em] text-[#0C192C]">
+            <h2 className="font-display text-lg sm:text-xl font-bold tracking-[-0.015em] text-[#0A1628]">
               {step === 1 && 'Tu capacidad mensual y liquidez actual'}
               {step === 2 && 'La vivienda que buscas y tu comunidad autónoma'}
               {step === 3 && 'Tu ritmo de ahorro mensual'}
             </h2>
-            <p className="text-xs sm:text-sm text-[#475467] max-w-2xl">
+            <p className="text-xs sm:text-sm text-[#596579] max-w-2xl">
               {step === 1 &&
                 'Introduce tus datos iniciales para sincronizar automáticamente la calculadora de hipoteca, gastos y ahorro.'}
               {step === 2 &&
@@ -92,15 +93,15 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
           <button
             type="button"
             onClick={onDismiss}
-            className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-[#667085] hover:text-[#0C192C] px-2.5 py-1.5 rounded-lg hover:bg-[#F2F4F7] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-[#667085] hover:text-[#0A1628] px-2.5 py-1.5 rounded-lg hover:bg-[#F4F6F8] transition-colors whitespace-nowrap shrink-0"
           >
             <X className="h-3.5 w-3.5" />
             Ocultar guía
           </button>
         </div>
 
-        {/* Barra de pasos */}
-        <div className="grid grid-cols-3 gap-2">
+        {/* Barra de pasos limpia */}
+        <div className="grid grid-cols-3 border border-[#EAECEF] rounded-lg overflow-hidden divide-x divide-[#EAECEF]">
           {[
             { num: 1 as const, label: '01. Ingresos y ahorros' },
             { num: 2 as const, label: '02. Vivienda y región' },
@@ -110,12 +111,12 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               key={item.num}
               type="button"
               onClick={() => setStep(item.num)}
-              className={`rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors truncate ${
+              className={`px-3 py-2.5 text-left text-xs font-medium transition-colors truncate ${
                 step === item.num
-                  ? 'bg-[#0C192C] text-white'
+                  ? 'bg-[#0A1628] text-white'
                   : step > item.num
-                    ? 'bg-[#ECF7F3] text-[#0C7A59] border border-[#BCE3D6]'
-                    : 'bg-[#F2F4F7] text-[#475467] hover:bg-[#E4E7EC]/70'
+                    ? 'bg-[#EEF8F4] text-[#0A7B59]'
+                    : 'bg-[#FAFBFC] text-[#596579] hover:text-[#0A1628]'
               }`}
             >
               {item.label}
@@ -131,7 +132,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               value={state.mortgage.monthlyNetIncome}
               onChange={(v) => onUpdateMortgage({ monthlyNetIncome: v })}
               min={100}
-              max={50000}
+              max={NUMERIC_LIMITS.incomeMax}
               step={50}
               unit="EUR"
             />
@@ -140,7 +141,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               value={state.mortgage.existingMonthlyDebt}
               onChange={(v) => onUpdateMortgage({ existingMonthlyDebt: v })}
               min={0}
-              max={20000}
+              max={NUMERIC_LIMITS.debtMax}
               step={25}
               unit="EUR"
             />
@@ -152,7 +153,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
                 onUpdateSavings({ currentSavings: v });
               }}
               min={0}
-              max={2000000}
+              max={NUMERIC_LIMITS.savingsMax}
               step={1000}
               unit="EUR"
             />
@@ -166,7 +167,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               value={state.mortgage.propertyPrice}
               onChange={handleStep2PropertyPriceChange}
               min={20000}
-              max={3000000}
+              max={NUMERIC_LIMITS.propertyPriceMax}
               step={5000}
               unit="EUR"
             />
@@ -204,7 +205,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               value={state.purchaseCosts.itpRatePercent}
               onChange={(v) => onUpdatePurchaseCosts({ itpRatePercent: v })}
               min={0}
-              max={20}
+              max={25}
               step={0.1}
               unit="%"
               isAssumption
@@ -219,7 +220,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               value={state.savings.monthlySavings}
               onChange={(v) => onUpdateSavings({ monthlySavings: v })}
               min={0}
-              max={50000}
+              max={NUMERIC_LIMITS.incomeMax}
               step={50}
               unit="EUR"
             />
@@ -228,7 +229,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
               value={state.savings.annualInterestRate}
               onChange={(v) => onUpdateSavings({ annualInterestRate: v })}
               min={0}
-              max={15}
+              max={25}
               step={0.1}
               unit="%"
               isAssumption

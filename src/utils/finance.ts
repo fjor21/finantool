@@ -3,6 +3,9 @@ export type AppRoute =
   | 'finanzas'
   | 'plan'
   | 'resumen'
+  | 'analisis'
+  | 'asistente'
+  | 'informes'
   | 'hipoteca'
   | 'gastos'
   | 'ahorro'
@@ -149,6 +152,15 @@ export function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+export const NUMERIC_LIMITS = {
+  propertyPriceMax: 100_000_000,
+  savingsMax: 250_000_000,
+  incomeMax: 5_000_000,
+  debtMax: 2_000_000,
+  feeMax: 1_000_000,
+  unexpectedCostMax: 25_000_000,
+} as const;
+
 export function formatEUR(value: number, decimals = 0): string {
   const safe = Number.isFinite(value) ? value : 0;
   return new Intl.NumberFormat('es-ES', {
@@ -157,6 +169,41 @@ export function formatEUR(value: number, decimals = 0): string {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(safe);
+}
+
+export function formatCompactEUR(value: number): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  const abs = Math.abs(safe);
+  const sign = safe < 0 ? '-' : '';
+  if (abs >= 1_000_000) {
+    const m = abs / 1_000_000;
+    const decimals = m >= 10 || Number.isInteger(Number(m.toFixed(1))) ? 1 : 2;
+    return `${sign}${new Intl.NumberFormat('es-ES', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: decimals,
+    }).format(m)} M€`;
+  }
+  if (abs >= 10_000) {
+    const k = abs / 1_000;
+    return `${sign}${new Intl.NumberFormat('es-ES', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: k >= 100 ? 0 : 1,
+    }).format(k)} k€`;
+  }
+  return formatEUR(safe, 0);
+}
+
+export function estimateNetMonthlyFromGross(
+  monthlyGrossIncome: number,
+  effectiveIrpfPercent: number
+): number {
+  const safeGross = Math.max(0, Number.isFinite(monthlyGrossIncome) ? monthlyGrossIncome : 0);
+  const safeIrpf = clampNumber(
+    Number.isFinite(effectiveIrpfPercent) ? effectiveIrpfPercent : 22,
+    0,
+    60
+  );
+  return Math.max(0, safeGross * (1 - safeIrpf / 100));
 }
 
 export function formatNumberES(value: number, decimals = 0): string {

@@ -362,7 +362,7 @@ function sanitizeScenarioRecords(raw: unknown, maxCount = 50): SavedScenarioPayl
     const rec = item as Record<string, unknown>;
     const inp = rec.input as Record<string, unknown> | undefined;
     if (!inp || typeof inp !== 'object') continue;
-    const price = clamp(inp.propertyPrice, 1000, 10000000, 230000);
+    const price = clamp(inp.propertyPrice, 1000, 100_000_000, 230000);
     const down = clamp(inp.downPaymentAvailable, 0, price, 46000);
     out.push({
       id: typeof rec.id === 'string' ? rec.id.slice(0, 128) : `scn_${out.length + 1}`,
@@ -412,10 +412,10 @@ function sanitizeKitState(raw: unknown): KitFinancialStatePayload {
 
   return {
     mortgage: {
-      monthlyNetIncome: clamp(m.monthlyNetIncome, 1, 1000000, 3100),
-      existingMonthlyDebt: clamp(m.existingMonthlyDebt, 0, 1000000, 0),
-      availableSavings: clamp(m.availableSavings, 0, 50000000, 60000),
-      propertyPrice: clamp(m.propertyPrice, 1000, 10000000, 230000),
+      monthlyNetIncome: clamp(m.monthlyNetIncome, 1, 5_000_000, 3100),
+      existingMonthlyDebt: clamp(m.existingMonthlyDebt, 0, 2_000_000, 0),
+      availableSavings: clamp(m.availableSavings, 0, 250_000_000, 60000),
+      propertyPrice: clamp(m.propertyPrice, 1000, 100_000_000, 230000),
       annualInterestRate: clamp(m.annualInterestRate, 0, 25, 3.1),
       durationYears: Math.round(clamp(m.durationYears, 1, 40, 30)),
       financingPercentage: clamp(m.financingPercentage, 1, 100, 80),
@@ -423,7 +423,7 @@ function sanitizeKitState(raw: unknown): KitFinancialStatePayload {
       estimatedExpenseRate: clamp(m.estimatedExpenseRate, 0, 30, 10),
     },
     purchaseCosts: {
-      propertyPrice: clamp(p.propertyPrice, 1000, 10000000, 230000),
+      propertyPrice: clamp(p.propertyPrice, 1000, 100_000_000, 230000),
       community:
         typeof p.community === 'string' && p.community.trim()
           ? p.community.trim().slice(0, 60)
@@ -432,17 +432,17 @@ function sanitizeKitState(raw: unknown): KitFinancialStatePayload {
       itpRatePercent: clamp(p.itpRatePercent, 0, 25, 6),
       ivaRatePercent: clamp(p.ivaRatePercent, 0, 25, 10),
       ajdRatePercent: clamp(p.ajdRatePercent, 0, 10, 0.75),
-      notaryFee: clamp(p.notaryFee, 0, 100000, 900),
-      registryFee: clamp(p.registryFee, 0, 100000, 550),
-      appraisalFee: clamp(p.appraisalFee, 0, 100000, 400),
-      agencyFee: clamp(p.agencyFee, 0, 100000, 450),
-      otherFees: clamp(p.otherFees, 0, 100000, 200),
+      notaryFee: clamp(p.notaryFee, 0, 1_000_000, 900),
+      registryFee: clamp(p.registryFee, 0, 1_000_000, 550),
+      appraisalFee: clamp(p.appraisalFee, 0, 1_000_000, 400),
+      agencyFee: clamp(p.agencyFee, 0, 1_000_000, 450),
+      otherFees: clamp(p.otherFees, 0, 1_000_000, 200),
     },
     savings: {
-      currentSavings: clamp(s.currentSavings, 0, 50000000, 35000),
-      monthlySavings: clamp(s.monthlySavings, 0, 1000000, 950),
+      currentSavings: clamp(s.currentSavings, 0, 250_000_000, 35000),
+      monthlySavings: clamp(s.monthlySavings, 0, 5_000_000, 950),
       annualInterestRate: clamp(s.annualInterestRate, 0, 25, 2),
-      targetAmount: clamp(s.targetAmount, 1, 50000000, 69000),
+      targetAmount: clamp(s.targetAmount, 1, 250_000_000, 69000),
       targetDate,
     },
   };

@@ -187,24 +187,22 @@ export const FeaturePaywall: React.FC<FeaturePaywallProps> = ({
         </ul>
 
         {feature === 'kit' && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-[#EAECF0] pt-5 text-xs">
-            <div className="rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] p-4 space-y-1">
-              <p className="font-semibold text-[#0C192C]">Qué problema resuelve</p>
-              <p className="text-[#475467] leading-relaxed">
-                Evita errores costosos al firmar arras, comparar ofertas hipotecarias o calcular
-                impuestos y liquidez real.
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#EAECEF] border border-[#EAECEF] rounded-[10px] bg-[#FAFBFC] text-xs">
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">Qué problema resuelve</p>
+              <p className="text-[#596579] leading-relaxed">
+                Evita errores costosos al firmar arras, comparar ofertas hipotecarias o calcular impuestos y liquidez real.
               </p>
             </div>
-            <div className="rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] p-4 space-y-1">
-              <p className="font-semibold text-[#0C192C]">Qué recibes al momento</p>
-              <p className="text-[#475467] leading-relaxed">
-                Acceso permanente a los 6 módulos interactivos, analizador documental IA e Informe
-                Final PDF de 10 secciones.
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">Qué recibes al momento</p>
+              <p className="text-[#596579] leading-relaxed">
+                Acceso permanente a los 6 módulos interactivos, analizador documental IA e Informe Final PDF de 10 secciones.
               </p>
             </div>
-            <div className="rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] p-4 space-y-1">
-              <p className="font-semibold text-[#0C192C]">Pago único sin cuotas</p>
-              <p className="text-[#475467] leading-relaxed">
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">Pago único sin cuotas</p>
+              <p className="text-[#596579] leading-relaxed">
                 29 € una sola vez vía Stripe Checkout. Sin suscripción ni cargos recurrentes.
               </p>
             </div>

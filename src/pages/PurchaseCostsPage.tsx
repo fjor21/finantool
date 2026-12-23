@@ -11,6 +11,7 @@ import {
   AUTONOMOUS_COMMUNITIES,
   AutonomousCommunity,
   AppRoute,
+  NUMERIC_LIMITS,
   PurchaseCostsInputs,
   calculatePurchaseCosts,
   formatEUR,
@@ -121,28 +122,28 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
       />
 
       {guidedMode && (
-        <div className="rounded-xl border border-[#BCE3D6] bg-[#ECF7F3] p-5 text-xs sm:text-sm text-[#0C192C] space-y-3">
-          <div className="font-semibold text-sm flex items-center gap-2 text-[#0C7A59]">
+        <div className="ft-panel overflow-hidden border-[#BCE3D6]">
+          <div className="px-5 py-3 bg-[#EEF8F4] border-b border-[#BCE3D6] font-semibold text-xs sm:text-sm flex items-center gap-2 text-[#0A7B59]">
             <HelpCircle className="h-4 w-4 shrink-0" />
             ¿Qué son los gastos de compra y por qué los debes pagar al contado?
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[#475467]">
-            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
-              <p className="font-semibold text-[#0C192C]">1. ITP o IVA + AJD</p>
-              <p>
-                Impuestos autonómicos y estatales (ITP en segunda mano, IVA y AJD en obra nueva) que rondan entre el 7% y el 11% según tu comunidad.
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAECEF] text-xs text-[#596579]">
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">1. ITP o IVA + AJD</p>
+              <p className="leading-relaxed">
+                Impuestos autonómicos y estatales (ITP en segunda mano, IVA y AJD en obra nueva) que rondan entre el 7 % y el 11 % según tu comunidad.
               </p>
             </div>
-            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
-              <p className="font-semibold text-[#0C192C]">2. Notaría y Registro</p>
-              <p>
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">2. Notaría y Registro</p>
+              <p className="leading-relaxed">
                 Honorarios oficiales por elevar la compra a escritura pública e inscribir la titularidad a tu nombre en el Registro de la Propiedad.
               </p>
             </div>
-            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
-              <p className="font-semibold text-[#0C192C]">3. Sin financiación bancaria</p>
-              <p>
-                Los bancos en España no financian los impuestos ni los gastos notariales; debes disponer de este dinero ahorrado además de la entrada.
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">3. Sin financiación bancaria</p>
+              <p className="leading-relaxed">
+                Los bancos en España no financian los impuestos ni los gastos notariales; debes disponer de este capital ahorrado además de la entrada.
               </p>
             </div>
           </div>
@@ -194,19 +195,44 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
               </h2>
             </div>
 
-            <NumericInputField
-              label="Precio de compraventa de la vivienda"
-              value={inputs.propertyPrice}
-              onChange={(v) => onChange({ propertyPrice: v })}
-              min={20000}
-              max={3000000}
-              step={5000}
-              unit="EUR"
-              withSlider
-              sliderMin={60000}
-              sliderMax={650000}
-              sliderStep={5000}
-            />
+            <div className="space-y-2">
+              <NumericInputField
+                label="Precio de compraventa de la vivienda"
+                value={inputs.propertyPrice}
+                onChange={(v) => onChange({ propertyPrice: v })}
+                min={20000}
+                max={NUMERIC_LIMITS.propertyPriceMax}
+                step={5000}
+                unit="EUR"
+                withSlider
+                sliderMin={60000}
+                sliderMax={1000000}
+                sliderStep={5000}
+                helper="Admite cualquier importe desde 20.000 € hasta 100.000.000 €."
+              />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-[#667085] mr-1">Escenarios:</span>
+                {[
+                  { label: '150 k€', price: 150_000 },
+                  { label: '650 k€', price: 650_000 },
+                  { label: '1,5 M€', price: 1_500_000 },
+                  { label: '7 M€', price: 7_000_000 },
+                ].map((preset) => (
+                  <button
+                    key={preset.price}
+                    type="button"
+                    onClick={() => onChange({ propertyPrice: preset.price })}
+                    className={`rounded-md border px-2 py-1 text-[11px] font-mono tabular-nums transition-colors ${
+                      inputs.propertyPrice === preset.price
+                        ? 'border-[#0A1628] bg-[#0A1628] text-white'
+                        : 'border-[#E4E7EC] bg-[#FAFBFC] text-[#344054] hover:border-[#0A1628]'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {mortgagePropertyPrice > 0 &&
               Math.abs(mortgagePropertyPrice - inputs.propertyPrice) >= 1 && (
@@ -308,7 +334,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                 value={inputs.itpRatePercent}
                 onChange={(v) => onChange({ itpRatePercent: v })}
                 min={0}
-                max={20}
+                max={25}
                 step={0.1}
                 unit="%"
                 isAssumption
@@ -325,7 +351,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                   value={inputs.ivaRatePercent}
                   onChange={(v) => onChange({ ivaRatePercent: v })}
                   min={0}
-                  max={21}
+                  max={25}
                   step={0.5}
                   unit="%"
                   isAssumption
@@ -340,7 +366,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                   value={inputs.ajdRatePercent}
                   onChange={(v) => onChange({ ajdRatePercent: v })}
                   min={0}
-                  max={5}
+                  max={10}
                   step={0.05}
                   unit="%"
                   isAssumption
@@ -355,7 +381,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                 value={inputs.notaryFee}
                 onChange={(v) => onChange({ notaryFee: v })}
                 min={0}
-                max={10000}
+                max={NUMERIC_LIMITS.feeMax}
                 step={50}
                 unit="EUR"
                 isAssumption
@@ -365,7 +391,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                 value={inputs.registryFee}
                 onChange={(v) => onChange({ registryFee: v })}
                 min={0}
-                max={10000}
+                max={NUMERIC_LIMITS.feeMax}
                 step={50}
                 unit="EUR"
                 isAssumption
@@ -375,7 +401,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                 value={inputs.appraisalFee}
                 onChange={(v) => onChange({ appraisalFee: v })}
                 min={0}
-                max={5000}
+                max={NUMERIC_LIMITS.feeMax}
                 step={25}
                 unit="EUR"
                 isAssumption
@@ -385,7 +411,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
                 value={inputs.agencyFee}
                 onChange={(v) => onChange({ agencyFee: v })}
                 min={0}
-                max={5000}
+                max={NUMERIC_LIMITS.feeMax}
                 step={25}
                 unit="EUR"
                 isAssumption
@@ -397,7 +423,7 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
               value={inputs.otherFees}
               onChange={(v) => onChange({ otherFees: v })}
               min={0}
-              max={10000}
+              max={NUMERIC_LIMITS.feeMax}
               step={25}
               unit="EUR"
               isAssumption
@@ -547,23 +573,23 @@ export const PurchaseCostsPage: React.FC<PurchaseCostsPageProps> = ({
             </p>
           </section>
 
-          <section className="ft-card-subtle p-5 space-y-3">
-            <h3 className="font-display text-sm font-semibold text-[#0C192C]">
-              Reparto legal de gastos en España (Ley 5/2019 LCCI)
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#475467] leading-relaxed">
-              <div className="rounded-lg border border-[#E4E7EC] bg-white p-3.5 space-y-1">
-                <p className="font-semibold text-[#0C192C]">Asume el comprador</p>
+          <section className="ft-panel overflow-hidden">
+            <div className="px-5 py-3.5 bg-[#FAFBFC] border-b border-[#EAECEF]">
+              <h3 className="font-display text-sm font-semibold text-[#0A1628]">
+                Reparto legal de gastos en España (Ley 5/2019 LCCI)
+              </h3>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#EAECEF] text-xs text-[#596579] leading-relaxed">
+              <div className="p-4 space-y-1">
+                <p className="font-semibold text-[#0A1628]">Asume el comprador</p>
                 <p>
-                  Impuestos de compraventa (ITP o IVA/IGIC + AJD), notaría y registro de la
-                  compraventa, gestoría de compraventa y tasación homologada del inmueble.
+                  Impuestos de compraventa (ITP o IVA/IGIC + AJD), notaría y registro de la compraventa, gestoría de compraventa y tasación homologada del inmueble.
                 </p>
               </div>
-              <div className="rounded-lg border border-[#E4E7EC] bg-white p-3.5 space-y-1">
-                <p className="font-semibold text-[#0C192C]">Asume el banco (préstamo)</p>
+              <div className="p-4 space-y-1">
+                <p className="font-semibold text-[#0A1628]">Asume el banco (préstamo)</p>
                 <p>
-                  Notaría, Registro de la Propiedad, gestoría y AJD correspondientes a la
-                  escritura del préstamo hipotecario (excepto copias solicitadas por el cliente).
+                  Notaría, Registro de la Propiedad, gestoría y AJD correspondientes a la escritura del préstamo hipotecario (excepto copias solicitadas por el cliente).
                 </p>
               </div>
             </div>

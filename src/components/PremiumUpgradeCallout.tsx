@@ -21,20 +21,20 @@ export const PremiumUpgradeCallout: React.FC<PremiumUpgradeCalloutProps> = ({
     entitlements.hasPurchasedKit === true;
 
   return (
-    <aside className="ft-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <aside className="ft-panel bg-[#FAFBFC] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="space-y-1 max-w-2xl">
         <p className="ft-kicker">
           {isPremium
             ? 'FinanTool Premium · Activo en tu cuenta'
             : 'Herramientas avanzadas · Premium (7,99 €/mes) y Homebuyer Kit (29 €)'}
         </p>
-        <h3 className="font-display text-sm sm:text-base font-semibold text-[#0C192C]">
+        <h3 className="font-display text-sm sm:text-base font-semibold text-[#0A1628]">
           {contextLabel}
         </h3>
-        <p className="text-xs text-[#475467] leading-relaxed">
-          Con <strong className="text-[#0C192C]">Premium</strong> comparas hasta 5 pisos en
+        <p className="text-xs text-[#596579] leading-relaxed">
+          Con <strong className="text-[#0A1628]">FinanTool Premium</strong> comparas hasta 5 pisos en
           paralelo, proyectas tu patrimonio a 20 años y usas el Asistente IA. Con el{' '}
-          <strong className="text-[#0C192C]">Homebuyer Kit</strong> (pago único) analizas ofertas
+          <strong className="text-[#0A1628]">Homebuyer Kit</strong> (pago único) analizas ofertas
           bancarias, pruebas estrés de tipos, revisas arras/FEIN y descargas un Informe PDF de 10
           secciones.
         </p>

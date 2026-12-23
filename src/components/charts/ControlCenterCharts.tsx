@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { formatEUR } from '../../utils/finance';
+import { formatCompactEUR, formatEUR } from '../../utils/finance';
 import {
   type HomeSavingsGoalMetric,
   type NetWorthMetric,
@@ -20,8 +20,8 @@ export const ControlCenterSavingsChart: React.FC<
 
   if (evolution.mode === 'empty') {
     return (
-      <div className="rounded-xl border border-dashed border-[#D0D5DD] bg-[#F8FAFC] p-6 sm:p-8 text-center space-y-3">
-        <p className="text-sm font-semibold text-[#0C192C]">
+      <div className="border border-dashed border-[#D0D5DD] rounded-[10px] bg-[#FAFBFC] p-6 sm:p-8 text-center space-y-3">
+        <p className="text-sm font-semibold text-[#0A1628]">
           Sin datos de ahorro ni historial registrado todavía
         </p>
         <p className="text-xs text-[#667085] max-w-md mx-auto leading-relaxed">
@@ -76,10 +76,10 @@ export const ControlCenterSavingsChart: React.FC<
 
     return (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#EAECEF] py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-4 text-[#475467]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#0C192C]" />
+              <span className="inline-block h-2 w-2 rounded-[2px] bg-[#0A1628]" />
               Histórico real ({pts.length} {pts.length === 1 ? 'foto' : 'fotos'})
             </span>
             {evolution.targetAmountEur ? (
@@ -89,9 +89,9 @@ export const ControlCenterSavingsChart: React.FC<
               </span>
             ) : null}
           </div>
-          <div className="font-mono tabular-nums text-[#0C192C]">
+          <div className="font-mono tabular-nums text-[#0A1628]">
             {activePoint.label}:{' '}
-            <strong className="text-[#0C192C]">
+            <strong className="text-[#0A1628]">
               {formatEUR(activePoint.amountEur)}
             </strong>
           </div>
@@ -113,16 +113,16 @@ export const ControlCenterSavingsChart: React.FC<
                   x2={width - padRight}
                   y1={y}
                   y2={y}
-                  stroke="#EAECF0"
+                  stroke="#EAECEF"
                   strokeDasharray={tick === 0 ? undefined : '3 3'}
                 />
                 <text
                   x={padLeft - 8}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-[#98A2B3] text-[10px] font-mono"
+                  className="fill-[#8A94A6] text-[10px] font-mono"
                 >
-                  {formatEUR(val)}
+                  {formatCompactEUR(val)}
                 </text>
               </g>
             );
@@ -145,8 +145,8 @@ export const ControlCenterSavingsChart: React.FC<
             <path
               d={linePath}
               fill="none"
-              stroke="#0C192C"
-              strokeWidth={2.5}
+              stroke="#0A1628"
+              strokeWidth={2.25}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -162,8 +162,8 @@ export const ControlCenterSavingsChart: React.FC<
               <circle
                 cx={xForIdx(i)}
                 cy={yForVal(p.amountEur)}
-                r={i === activeIdx ? 6 : 4}
-                fill={i === activeIdx ? '#0C7A59' : '#0C192C'}
+                r={i === activeIdx ? 5.5 : 3.5}
+                fill={i === activeIdx ? '#0A7B59' : '#0A1628'}
                 stroke="#FFFFFF"
                 strokeWidth={2}
               />
@@ -185,7 +185,7 @@ export const ControlCenterSavingsChart: React.FC<
   // Projection (+ optional real history summary) view
   const series = evolution.projectionPoints;
   const width = 700;
-  const height = 265;
+  const height = 260;
   const padLeft = 68;
   const padRight = 22;
   const padTop = 22;
@@ -244,14 +244,14 @@ export const ControlCenterSavingsChart: React.FC<
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] px-4 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[#475467]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#EAECEF] py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[#475467]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#0C7A59]" />
+            <span className="inline-block h-2 w-2 rounded-[2px] bg-[#0A7B59]" />
             Proyección con rentabilidad ({(evolution.annualYieldAssumedPercent ?? 0).toFixed(1)} %)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#0C192C]" />
+            <span className="inline-block h-0.5 w-3.5 border-t border-dashed border-[#0A1628]" />
             Solo aportaciones
           </span>
           {evolution.targetAmountEur ? (
@@ -262,9 +262,9 @@ export const ControlCenterSavingsChart: React.FC<
           ) : null}
         </div>
 
-        <div className="font-mono tabular-nums text-[#0C192C]">
+        <div className="font-mono tabular-nums text-[#0A1628]">
           {activePoint.label}:{' '}
-          <strong className="text-[#0C7A59]">
+          <strong className="text-[#0A7B59]">
             {formatEUR(activePoint.projectedBalanceEur)}
           </strong>
         </div>
@@ -290,8 +290,8 @@ export const ControlCenterSavingsChart: React.FC<
       >
         <defs>
           <linearGradient id="controlCenterSavingsArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0C7A59" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#0C7A59" stopOpacity="0.01" />
+            <stop offset="0%" stopColor="#0A7B59" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#0A7B59" stopOpacity="0.01" />
           </linearGradient>
         </defs>
 
@@ -305,16 +305,16 @@ export const ControlCenterSavingsChart: React.FC<
                 x2={width - padRight}
                 y1={y}
                 y2={y}
-                stroke="#EAECF0"
+                stroke="#EAECEF"
                 strokeDasharray={tick === 0 ? undefined : '3 3'}
               />
               <text
                 x={padLeft - 8}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-[#98A2B3] text-[10px] font-mono"
+                className="fill-[#8A94A6] text-[10px] font-mono"
               >
-                {formatEUR(val)}
+                {formatCompactEUR(val)}
               </text>
             </g>
           );
@@ -327,7 +327,7 @@ export const ControlCenterSavingsChart: React.FC<
               x2={xForMonth(m)}
               y1={padTop}
               y2={padTop + plotH}
-              stroke="#F2F4F7"
+              stroke="#F3F5F8"
               strokeWidth={1}
             />
             <text
@@ -358,17 +358,17 @@ export const ControlCenterSavingsChart: React.FC<
         <path
           d={contribPath}
           fill="none"
-          stroke="#0C192C"
+          stroke="#0A1628"
           strokeWidth={1.5}
           strokeDasharray="4 4"
-          opacity={0.7}
+          opacity={0.65}
         />
 
         <path
           d={projPath}
           fill="none"
-          stroke="#0C7A59"
-          strokeWidth={2.5}
+          stroke="#0A7B59"
+          strokeWidth={2.25}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -379,7 +379,7 @@ export const ControlCenterSavingsChart: React.FC<
           x2={xForMonth(activePoint.month)}
           y1={padTop}
           y2={padTop + plotH}
-          stroke="#0C192C"
+          stroke="#0A1628"
           strokeWidth={1}
           strokeDasharray="2 2"
           opacity={0.45}
@@ -388,31 +388,30 @@ export const ControlCenterSavingsChart: React.FC<
           cx={xForMonth(activePoint.month)}
           cy={yForVal(activePoint.projectedBalanceEur)}
           r={5}
-          fill="#0C7A59"
+          fill="#0A7B59"
           stroke="#FFFFFF"
           strokeWidth={2}
         />
       </svg>
 
-      {/* Historical recorded snapshots strip when both real history and projection exist */}
       {evolution.historyPoints.length > 0 && (
-        <div className="rounded-lg border border-[#E4E7EC] bg-[#F8FAFC] p-3.5 space-y-2">
+        <div className="border-t border-[#EAECEF] pt-3 space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-[#0C192C]">
+            <span className="font-medium text-[#0A1628]">
               Fotos mensuales reales registradas ({evolution.historyPoints.length})
             </span>
-            <span className="text-[11px] font-medium text-[#475467]">
+            <span className="text-[11px] font-medium text-[#667085]">
               Dato introducido
             </span>
           </div>
-          <div className="flex items-center gap-2 overflow-x-auto ft-no-scrollbar pb-0.5">
+          <div className="flex items-center gap-3 overflow-x-auto ft-no-scrollbar pb-0.5">
             {evolution.historyPoints.slice(-6).map((h, i) => (
               <div
                 key={`${h.label}-${i}`}
-                className="shrink-0 rounded-md border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs"
+                className="shrink-0 border border-[#EAECEF] rounded-lg bg-[#FAFBFC] px-3 py-1.5 text-xs"
               >
                 <div className="text-[10px] text-[#667085] font-mono">{h.label}</div>
-                <div className="font-mono font-semibold text-[#0C192C] tabular-nums">
+                <div className="font-mono font-semibold text-[#0A1628] tabular-nums">
                   {formatEUR(h.amountEur)}
                 </div>
               </div>
@@ -450,19 +449,19 @@ export const ControlCenterStructureBars: React.FC<
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#EAECEF] ft-panel">
       {hasGoalBreakdown && (
-        <div className="ft-card p-5 space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
+        <div className="p-5 sm:p-6 space-y-4">
+          <div className="flex items-baseline justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-[#0C192C]">
-                Composición del capital necesario para comprar
+              <h3 className="text-sm font-semibold text-[#0A1628]">
+                Capital necesario para comprar
               </h3>
               <p className="text-xs text-[#667085]">
-                Entrada más impuestos y gastos frente a tu ahorro actual
+                Entrada más impuestos y aranceles frente a tu ahorro actual
               </p>
             </div>
-            <span className="font-mono text-sm font-bold tabular-nums text-[#0C192C]">
+            <span className="font-mono text-base font-bold tabular-nums text-[#0A1628]">
               {formatEUR(homeSavingsGoal.targetAmountEur ?? 0)}
             </span>
           </div>
@@ -477,49 +476,49 @@ export const ControlCenterStructureBars: React.FC<
                 : 0;
 
             return (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-[11px] text-[#475467]">
-                    <span>Estructura objetivo (Entrada vs Impuestos/gastos)</span>
+                    <span>Estructura objetivo (Entrada / Gastos)</span>
                     <span className="font-mono tabular-nums">
                       {downPct.toFixed(0)} % / {costsPct.toFixed(0)} %
                     </span>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-[#EAECF0] overflow-hidden flex">
+                  <div className="h-2 w-full rounded-[3px] bg-[#EAECEF] overflow-hidden flex">
                     <div
-                      className="h-full bg-[#0C192C]"
+                      className="h-full bg-[#0A1628]"
                       style={{ width: `${downPct}%` }}
                       title={`Entrada: ${formatEUR(homeSavingsGoal.downPaymentEur ?? 0)}`}
                     />
                     <div
-                      className="h-full bg-[#B54708]"
+                      className="h-full bg-[#D97706]"
                       style={{ width: `${costsPct}%` }}
                       title={`Gastos e impuestos: ${formatEUR(homeSavingsGoal.closingCostsEur ?? 0)}`}
                     />
                   </div>
                   <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#667085]">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-xs bg-[#0C192C]" />
-                      Entrada: <strong className="text-[#0C192C] font-mono">{formatEUR(homeSavingsGoal.downPaymentEur ?? 0)}</strong>
+                      <span className="h-2 w-2 rounded-[2px] bg-[#0A1628]" />
+                      Entrada: <strong className="text-[#0A1628] font-mono">{formatEUR(homeSavingsGoal.downPaymentEur ?? 0)}</strong>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-xs bg-[#B54708]" />
-                      Gastos e impuestos: <strong className="text-[#0C192C] font-mono">{formatEUR(homeSavingsGoal.closingCostsEur ?? 0)}</strong>
+                      <span className="h-2 w-2 rounded-[2px] bg-[#D97706]" />
+                      Impuestos y gastos: <strong className="text-[#0A1628] font-mono">{formatEUR(homeSavingsGoal.closingCostsEur ?? 0)}</strong>
                     </span>
                   </div>
                 </div>
 
                 {allocatedSavingsEur !== null && (
-                  <div className="space-y-1.5 pt-2 border-t border-[#EAECF0]">
+                  <div className="space-y-1.5 pt-2.5 border-t border-[#F1F3F6]">
                     <div className="flex justify-between text-[11px] text-[#475467]">
                       <span>Cobertura actual con tus ahorros</span>
-                      <span className="font-mono font-semibold text-[#0C7A59] tabular-nums">
+                      <span className="font-mono font-semibold text-[#0A7B59] tabular-nums">
                         {coveredPct.toFixed(1)} % ({formatEUR(allocatedSavingsEur)})
                       </span>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-[#EAECF0] overflow-hidden">
+                    <div className="h-2 w-full rounded-[3px] bg-[#EAECEF] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#0C7A59] transition-[width] duration-300"
+                        className="h-full rounded-[3px] bg-[#0A7B59] transition-[width] duration-300"
                         style={{ width: `${coveredPct}%` }}
                       />
                     </div>
@@ -532,17 +531,17 @@ export const ControlCenterStructureBars: React.FC<
       )}
 
       {hasNetWorthBreakdown && (
-        <div className="ft-card p-5 space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
+        <div className="p-5 sm:p-6 space-y-4">
+          <div className="flex items-baseline justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-[#0C192C]">
+              <h3 className="text-sm font-semibold text-[#0A1628]">
                 Estructura del patrimonio neto
               </h3>
               <p className="text-xs text-[#667085]">
                 Activos declarados menos pasivos financieros
               </p>
             </div>
-            <span className="font-mono text-sm font-bold tabular-nums text-[#0C192C]">
+            <span className="font-mono text-base font-bold tabular-nums text-[#0A1628]">
               {formatEUR(netWorth.valueEur ?? 0)}
             </span>
           </div>
@@ -554,21 +553,21 @@ export const ControlCenterStructureBars: React.FC<
             const otherPct = Math.max(0, 100 - cashPct - invPct);
 
             return (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-[11px] text-[#475467]">
                     <span>Activos totales declarados</span>
-                    <span className="font-mono font-semibold text-[#0C192C] tabular-nums">
+                    <span className="font-mono font-semibold text-[#0A1628] tabular-nums">
                       {formatEUR(netWorth.totalAssetsEur ?? 0)}
                     </span>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-[#EAECF0] overflow-hidden flex">
+                  <div className="h-2 w-full rounded-[3px] bg-[#EAECEF] overflow-hidden flex">
                     <div
-                      className="h-full bg-[#0C7A59]"
+                      className="h-full bg-[#0A7B59]"
                       style={{ width: `${cashPct}%` }}
                     />
                     <div
-                      className="h-full bg-[#0C192C]"
+                      className="h-full bg-[#0A1628]"
                       style={{ width: `${invPct}%` }}
                     />
                     <div
@@ -578,23 +577,23 @@ export const ControlCenterStructureBars: React.FC<
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#667085]">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-xs bg-[#0C7A59]" />
-                      Liquidez: <strong className="font-mono text-[#0C192C]">{formatEUR(netWorth.liquidCashEur ?? 0)}</strong>
+                      <span className="h-2 w-2 rounded-[2px] bg-[#0A7B59]" />
+                      Liquidez: <strong className="font-mono text-[#0A1628]">{formatEUR(netWorth.liquidCashEur ?? 0)}</strong>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-xs bg-[#0C192C]" />
-                      Inversiones: <strong className="font-mono text-[#0C192C]">{formatEUR(netWorth.investmentsEur ?? 0)}</strong>
+                      <span className="h-2 w-2 rounded-[2px] bg-[#0A1628]" />
+                      Inversiones: <strong className="font-mono text-[#0A1628]">{formatEUR(netWorth.investmentsEur ?? 0)}</strong>
                     </span>
                     {((netWorth.realEstateEur ?? 0) + (netWorth.otherAssetsEur ?? 0)) > 0 && (
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2 w-2 rounded-xs bg-[#667085]" />
-                        Otros activos: <strong className="font-mono text-[#0C192C]">{formatEUR((netWorth.realEstateEur ?? 0) + (netWorth.otherAssetsEur ?? 0))}</strong>
+                        <span className="h-2 w-2 rounded-[2px] bg-[#667085]" />
+                        Otros activos: <strong className="font-mono text-[#0A1628]">{formatEUR((netWorth.realEstateEur ?? 0) + (netWorth.otherAssetsEur ?? 0))}</strong>
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-[#EAECF0] text-xs">
+                <div className="flex items-center justify-between pt-2.5 border-t border-[#F1F3F6] text-xs">
                   <span className="text-[#475467]">Deudas pendientes descontadas</span>
                   <span className="font-mono font-semibold tabular-nums text-[#B42318]">
                     −{formatEUR(netWorth.totalDebtEur ?? 0)}

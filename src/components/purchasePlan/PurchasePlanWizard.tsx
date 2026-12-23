@@ -11,6 +11,7 @@ import {
 import {
   AUTONOMOUS_COMMUNITIES,
   type AutonomousCommunity,
+  NUMERIC_LIMITS,
   formatEUR,
   formatPercentES,
 } from '../../utils/finance';
@@ -253,7 +254,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
               value={draft.monthlyNetHouseholdIncome}
               onChange={(val) => patchDraft({ monthlyNetHouseholdIncome: val })}
               min={1}
-              max={1000000}
+              max={NUMERIC_LIMITS.incomeMax}
               step={50}
               unit="EUR"
               helper="Suma de nóminas o ingresos netos mensuales de quienes compran."
@@ -264,7 +265,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
               value={draft.currentSavings}
               onChange={(val) => patchDraft({ currentSavings: val })}
               min={0}
-              max={50000000}
+              max={NUMERIC_LIMITS.savingsMax}
               step={500}
               unit="EUR"
               helper="Capital líquido disponible hoy para destinar a la compra."
@@ -275,7 +276,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
               value={draft.monthlyHabitualExpenses}
               onChange={(val) => patchDraft({ monthlyHabitualExpenses: val })}
               min={0}
-              max={1000000}
+              max={NUMERIC_LIMITS.incomeMax}
               step={50}
               unit="EUR"
               helper="Alquiler actual, suministros, alimentación y cuotas vigentes."
@@ -286,7 +287,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
               value={draft.plannedMonthlySavings}
               onChange={(val) => patchDraft({ plannedMonthlySavings: val })}
               min={0}
-              max={1000000}
+              max={NUMERIC_LIMITS.incomeMax}
               step={50}
               unit="EUR"
               helper={`Margen estimado tras gastos: ${formatEUR(disposableMargin)} / mes.`}
@@ -401,10 +402,10 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
               value={draft.targetPropertyPrice}
               onChange={(val) => patchDraft({ targetPropertyPrice: val })}
               min={10000}
-              max={10000000}
+              max={NUMERIC_LIMITS.propertyPriceMax}
               step={1000}
               unit="EUR"
-              helper="Importe estimado de compraventa antes de impuestos y gastos."
+              helper="Importe estimado de compraventa antes de impuestos y gastos (hasta 100.000.000 €)."
             />
 
             <div className="space-y-2">
@@ -544,7 +545,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                   value={draft.notaryFee}
                   onChange={(val) => patchDraft({ notaryFee: val })}
                   min={0}
-                  max={200000}
+                  max={NUMERIC_LIMITS.feeMax}
                   step={50}
                   unit="EUR"
                 />
@@ -553,7 +554,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                   value={draft.registryFee}
                   onChange={(val) => patchDraft({ registryFee: val })}
                   min={0}
-                  max={200000}
+                  max={NUMERIC_LIMITS.feeMax}
                   step={50}
                   unit="EUR"
                 />
@@ -562,7 +563,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                   value={draft.agencyFee}
                   onChange={(val) => patchDraft({ agencyFee: val })}
                   min={0}
-                  max={200000}
+                  max={NUMERIC_LIMITS.feeMax}
                   step={50}
                   unit="EUR"
                 />
@@ -571,7 +572,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                   value={draft.appraisalFee}
                   onChange={(val) => patchDraft({ appraisalFee: val })}
                   min={0}
-                  max={200000}
+                  max={NUMERIC_LIMITS.feeMax}
                   step={25}
                   unit="EUR"
                 />
@@ -580,7 +581,7 @@ export const PurchasePlanWizard: React.FC<PurchasePlanWizardProps> = ({
                   value={draft.otherFees}
                   onChange={(val) => patchDraft({ otherFees: val })}
                   min={0}
-                  max={200000}
+                  max={NUMERIC_LIMITS.feeMax}
                   step={25}
                   unit="EUR"
                 />

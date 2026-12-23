@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   type AppRoute,
+  NUMERIC_LIMITS,
   formatEUR,
   formatMonthsDuration,
   formatPercentES,
@@ -379,7 +380,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
               value={newScenarioPrice}
               onChange={setNewScenarioPrice}
               min={10000}
-              max={10000000}
+              max={NUMERIC_LIMITS.propertyPriceMax}
               step={1000}
               unit="EUR"
             />
@@ -763,7 +764,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   value={activePlan.currentSavings}
                   onChange={(val) => onUpdatePlan({ currentSavings: val })}
                   min={0}
-                  max={50000000}
+                  max={NUMERIC_LIMITS.savingsMax}
                   step={500}
                   unit="EUR"
                 />
@@ -804,7 +805,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   value={activePlan.notaryFee}
                   onChange={(val) => onUpdatePlan({ notaryFee: val })}
                   min={0}
-                  max={200000}
+                  max={NUMERIC_LIMITS.feeMax}
                   step={50}
                   unit="EUR"
                 />
@@ -813,7 +814,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   value={activePlan.registryFee}
                   onChange={(val) => onUpdatePlan({ registryFee: val })}
                   min={0}
-                  max={200000}
+                  max={NUMERIC_LIMITS.feeMax}
                   step={50}
                   unit="EUR"
                 />
@@ -822,7 +823,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   value={activePlan.agencyFee}
                   onChange={(val) => onUpdatePlan({ agencyFee: val })}
                   min={0}
-                  max={200000}
+                  max={NUMERIC_LIMITS.feeMax}
                   step={50}
                   unit="EUR"
                 />
@@ -831,7 +832,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   value={activePlan.appraisalFee}
                   onChange={(val) => onUpdatePlan({ appraisalFee: val })}
                   min={0}
-                  max={200000}
+                  max={NUMERIC_LIMITS.feeMax}
                   step={25}
                   unit="EUR"
                 />
@@ -840,7 +841,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   value={activePlan.otherFees}
                   onChange={(val) => onUpdatePlan({ otherFees: val })}
                   min={0}
-                  max={200000}
+                  max={NUMERIC_LIMITS.feeMax}
                   step={25}
                   unit="EUR"
                 />
@@ -1022,7 +1023,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
               value={activePlan.plannedMonthlySavings}
               onChange={(val) => onUpdatePlan({ plannedMonthlySavings: val })}
               min={0}
-              max={1000000}
+              max={NUMERIC_LIMITS.incomeMax}
               step={50}
               unit="EUR"
             />
@@ -1117,7 +1118,7 @@ export const PurchasePlanDashboard: React.FC<PurchasePlanDashboardProps> = ({
                   value={snapAmount}
                   onChange={setSnapAmount}
                   min={0}
-                  max={50000000}
+                  max={NUMERIC_LIMITS.savingsMax}
                   step={100}
                   unit="EUR"
                 />

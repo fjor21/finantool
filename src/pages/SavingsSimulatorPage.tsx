@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   AppRoute,
+  NUMERIC_LIMITS,
   SavingsInputs,
   calculateSavingsSimulation,
   formatEUR,
@@ -87,28 +88,28 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
       />
 
       {guidedMode && (
-        <div className="rounded-xl border border-[#BCE3D6] bg-[#ECF7F3] p-5 text-xs sm:text-sm text-[#0C192C] space-y-3">
-          <div className="font-semibold text-sm flex items-center gap-2 text-[#0C7A59]">
+        <div className="ft-panel overflow-hidden border-[#BCE3D6]">
+          <div className="px-5 py-3 bg-[#EEF8F4] border-b border-[#BCE3D6] font-semibold text-xs sm:text-sm flex items-center gap-2 text-[#0A7B59]">
             <HelpCircle className="h-4 w-4 shrink-0" />
             ¿Cómo funciona la capitalización y el ahorro para tu vivienda?
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[#475467]">
-            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
-              <p className="font-semibold text-[#0C192C]">1. Interés compuesto</p>
-              <p>
-                Tus ahorros acumulados generan rentabilidad mes a mes (cuentas remuneradas o letras), acelerando el momento en que alcanzas tu objetivo.
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#EAECEF] text-xs text-[#596579]">
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">1. Interés compuesto</p>
+              <p className="leading-relaxed">
+                Tus ahorros acumulados generan rentabilidad mes a mes (cuentas remuneradas o letras), acelerando la fecha objetivo.
               </p>
             </div>
-            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
-              <p className="font-semibold text-[#0C192C]">2. Aporte constante</p>
-              <p>
-                Apartar una cantidad fija cada mes (ej. 500 €) es el motor principal para reunir la entrada y los gastos notariales sin sobresaltos.
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">2. Aporte constante</p>
+              <p className="leading-relaxed">
+                Apartar una cantidad fija mensual es el motor principal para reunir la entrada y los gastos notariales sin sobresaltos.
               </p>
             </div>
-            <div className="bg-white/80 rounded-lg p-3 space-y-1 border border-[#BCE3D6]/50">
-              <p className="font-semibold text-[#0C192C]">3. Hitos intermedios</p>
-              <p>
-                Divide tu objetivo en cuartos (25%, 50%, 75%) para celebrar pequeños logros de disciplina financiera en tu camino a casa.
+            <div className="p-4 space-y-1">
+              <p className="font-semibold text-[#0A1628]">3. Hitos intermedios</p>
+              <p className="leading-relaxed">
+                Divide tu objetivo en cuartos (25 %, 50 %, 75 %) para seguir tu disciplina financiera en el camino a la firma.
               </p>
             </div>
           </div>
@@ -147,10 +148,10 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
               value={inputs.currentSavings}
               onChange={(v) => onChange({ currentSavings: v })}
               min={0}
-              max={2000000}
+              max={NUMERIC_LIMITS.savingsMax}
               step={500}
               unit="EUR"
-              helper="Capital inicial destinado a la compra de tu vivienda."
+              helper="Capital inicial destinado a la compra de tu vivienda (hasta 250.000.000 €)."
             />
 
             <NumericInputField
@@ -158,13 +159,14 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
               value={inputs.monthlySavings}
               onChange={(v) => onChange({ monthlySavings: v })}
               min={0}
-              max={50000}
+              max={NUMERIC_LIMITS.incomeMax}
               step={50}
               unit="EUR"
               withSlider
               sliderMin={100}
-              sliderMax={4000}
+              sliderMax={10000}
               sliderStep={50}
+              helper="Puedes escribir cualquier capacidad mensual hasta 5.000.000 €/mes."
             />
 
             <NumericInputField
@@ -172,7 +174,7 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
               value={inputs.annualInterestRate}
               onChange={(v) => onChange({ annualInterestRate: v })}
               min={0}
-              max={15}
+              max={25}
               step={0.1}
               unit="%"
               isAssumption
@@ -185,10 +187,32 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
                 value={inputs.targetAmount}
                 onChange={(v) => onChange({ targetAmount: v })}
                 min={1000}
-                max={3000000}
+                max={NUMERIC_LIMITS.propertyPriceMax}
                 step={1000}
                 unit="EUR"
               />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-[#667085] mr-1">Objetivos típicos:</span>
+                {[
+                  { label: '60 k€', amount: 60_000 },
+                  { label: '180 k€', amount: 180_000 },
+                  { label: '450 k€', amount: 450_000 },
+                  { label: '2,1 M€', amount: 2_100_000 },
+                ].map((preset) => (
+                  <button
+                    key={preset.amount}
+                    type="button"
+                    onClick={() => onChange({ targetAmount: preset.amount })}
+                    className={`rounded-md border px-2 py-1 text-[11px] font-mono tabular-nums transition-colors ${
+                      inputs.targetAmount === preset.amount
+                        ? 'border-[#0A1628] bg-[#0A1628] text-white'
+                        : 'border-[#E4E7EC] bg-[#FAFBFC] text-[#344054] hover:border-[#0A1628]'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
 
               {mortgageCashNeeded > 0 && (
                 <button
@@ -364,32 +388,28 @@ export const SavingsSimulatorPage: React.FC<SavingsSimulatorPageProps> = ({
             </p>
           </section>
 
-          <section className="ft-card p-6 space-y-4">
-            <div className="border-b border-[#EAECF0] pb-3.5">
-              <h3 className="font-display text-base font-semibold text-[#0C192C]">
+          <section className="ft-panel overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#EAECEF]">
+              <h3 className="font-display text-base font-semibold text-[#0A1628]">
                 Hitos intermedios hacia tu entrada
               </h3>
               <p className="text-xs text-[#667085] mt-0.5">
                 Cuándo alcanzarás cada cuarto de tu objetivo de {formatEUR(inputs.targetAmount)}
               </p>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#EAECEF]">
               {milestones.map((m) => (
                 <div
                   key={m.pct}
-                  className={`rounded-lg border p-3.5 space-y-1 ${
-                    m.reached
-                      ? 'border-[#BCE3D6] bg-[#ECF7F3]'
-                      : 'border-[#E4E7EC] bg-[#F7F8FA]'
-                  }`}
+                  className={`p-4 space-y-1 ${m.reached ? 'bg-[#EEF8F4]/60' : ''}`}
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono font-semibold text-[#0C7A59]">{m.pct} %</span>
+                    <span className="font-mono font-semibold text-[#0A7B59]">{m.pct} %</span>
                     <span className="font-mono text-[#667085] tabular-nums">
                       {formatEUR(m.threshold)}
                     </span>
                   </div>
-                  <div className="text-xs font-semibold text-[#0C192C] pt-1">
+                  <div className="text-xs font-semibold text-[#0A1628] pt-1">
                     {m.reached
                       ? 'Ya cubierto'
                       : m.month !== null

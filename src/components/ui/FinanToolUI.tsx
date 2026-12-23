@@ -112,19 +112,19 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   className = '',
 }) => (
   <header
-    className={`flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E4E7EC] pb-6 ${className}`}
+    className={`flex flex-col md:flex-row md:items-end justify-between gap-5 border-b border-[#EAECEF] pb-6 ${className}`}
   >
-    <div className="space-y-1.5 max-w-2xl">
+    <div className="space-y-2 max-w-2xl">
       {kicker && <p className="ft-kicker">{kicker}</p>}
-      <h1 className="font-display text-2xl sm:text-[30px] font-bold tracking-[-0.025em] text-[#0C192C] leading-tight text-balance">
+      <h1 className="font-display text-2xl sm:text-[32px] font-bold tracking-[-0.03em] text-[#0A1628] leading-[1.12] text-balance">
         {title}
       </h1>
       {description && (
-        <p className="text-sm text-[#475467] leading-relaxed">{description}</p>
+        <p className="text-sm sm:text-[15px] text-[#475467] leading-relaxed">{description}</p>
       )}
     </div>
     {actions && (
-      <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
+      <div className="flex flex-wrap items-center gap-2.5 shrink-0">{actions}</div>
     )}
   </header>
 );

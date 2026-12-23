@@ -2,6 +2,9 @@ export type SeoRouteKey =
   | 'inicio'
   | 'finanzas'
   | 'plan'
+  | 'analisis'
+  | 'asistente'
+  | 'informes'
   | 'hipoteca'
   | 'gastos'
   | 'ahorro'
@@ -88,6 +91,39 @@ export const ROUTE_SEO_META: Record<SeoRouteKey, RouteSeoMeta> = {
     indexable: true,
     sitemapPriority: '0.8',
     sitemapChangeFreq: 'weekly',
+  },
+  analisis: {
+    route: 'analisis',
+    path: '/analisis-financiero',
+    title: 'Índice de Preparación Financiera y Test de Estrés Hipotecario | FinanTool',
+    description:
+      'Evalúa tu índice de preparación para comprar vivienda (0-100), analiza tus fortalezas y riesgos y simula subidas de tipos, caídas de ingresos o imprevistos.',
+    breadcrumbLabel: 'Análisis y estrés',
+    indexable: true,
+    sitemapPriority: '0.9',
+    sitemapChangeFreq: 'weekly',
+  },
+  asistente: {
+    route: 'asistente',
+    path: '/asistente-ia',
+    title: 'Asistente Financiero IA Contextual para Comprar Vivienda | FinanTool',
+    description:
+      'Consulta dudas concretas sobre tu capacidad de compra, hipoteca, estrés de tipos y ahorros con contexto estructurado de tus simulaciones y consentimiento RGPD.',
+    breadcrumbLabel: 'Asistente IA',
+    indexable: true,
+    sitemapPriority: '0.8',
+    sitemapChangeFreq: 'weekly',
+  },
+  informes: {
+    route: 'informes',
+    path: '/informes',
+    title: 'Informes en PDF y Exportaciones CSV para Comprar Vivienda | FinanTool',
+    description:
+      'Descarga tus informes ejecutivos en PDF y exportaciones CSV: escenario hipotecario, análisis de preparación, test de estrés y comparativa de viviendas.',
+    breadcrumbLabel: 'Informes',
+    indexable: true,
+    sitemapPriority: '0.7',
+    sitemapChangeFreq: 'monthly',
   },
   precios: {
     route: 'precios',
@@ -205,6 +241,9 @@ const LEGACY_HASH_TO_ROUTE: Record<string, SeoRouteKey> = {
   inicio: 'inicio',
   finanzas: 'finanzas',
   plan: 'plan',
+  analisis: 'analisis',
+  asistente: 'asistente',
+  informes: 'informes',
   hipoteca: 'hipoteca',
   gastos: 'gastos',
   ahorro: 'ahorro',
